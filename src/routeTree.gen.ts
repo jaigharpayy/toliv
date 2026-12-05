@@ -37,11 +37,6 @@ import { Route as ExploreSavedRouteImport } from './routes/explore.saved'
 import { Route as ExploreSearchRouteImport } from './routes/explore.search'
 import { Route as ExploreTripsRouteImport } from './routes/explore.trips'
 import { Route as JourneysSlugRouteImport } from './routes/journeys.$slug'
-import { Route as StayHereIndexRouteImport } from './routes/stay-here.index'
-import { Route as StayHereConciergeRouteImport } from './routes/stay-here.concierge'
-import { Route as StayHereGuildRouteImport } from './routes/stay-here.guild'
-import { Route as StayHereLifestyleRouteImport } from './routes/stay-here.lifestyle'
-import { Route as StayHereQuickRouteImport } from './routes/stay-here.quick'
 import { Route as ExploreStayIdRouteImport } from './routes/explore.stay.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -184,31 +179,6 @@ const JourneysSlugRoute = JourneysSlugRouteImport.update({
   path: '/journeys/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StayHereIndexRoute = StayHereIndexRouteImport.update({
-  id: '/stay-here/',
-  path: '/stay-here/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StayHereConciergeRoute = StayHereConciergeRouteImport.update({
-  id: '/stay-here/concierge',
-  path: '/stay-here/concierge',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StayHereGuildRoute = StayHereGuildRouteImport.update({
-  id: '/stay-here/guild',
-  path: '/stay-here/guild',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StayHereLifestyleRoute = StayHereLifestyleRouteImport.update({
-  id: '/stay-here/lifestyle',
-  path: '/stay-here/lifestyle',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StayHereQuickRoute = StayHereQuickRouteImport.update({
-  id: '/stay-here/quick',
-  path: '/stay-here/quick',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ExploreStayIdRoute = ExploreStayIdRouteImport.update({
   id: '/stay/$id',
   path: '/stay/$id',
@@ -242,13 +212,8 @@ export interface FileRoutesByFullPath {
   '/explore/search': typeof ExploreSearchRoute
   '/explore/trips': typeof ExploreTripsRoute
   '/journeys/$slug': typeof JourneysSlugRoute
-  '/stay-here/concierge': typeof StayHereConciergeRoute
-  '/stay-here/guild': typeof StayHereGuildRoute
-  '/stay-here/lifestyle': typeof StayHereLifestyleRoute
-  '/stay-here/quick': typeof StayHereQuickRoute
   '/admin/': typeof AdminIndexRoute
   '/explore/': typeof ExploreIndexRoute
-  '/stay-here/': typeof StayHereIndexRoute
   '/explore/stay/$id': typeof ExploreStayIdRoute
 }
 export interface FileRoutesByTo {
@@ -276,13 +241,8 @@ export interface FileRoutesByTo {
   '/explore/search': typeof ExploreSearchRoute
   '/explore/trips': typeof ExploreTripsRoute
   '/journeys/$slug': typeof JourneysSlugRoute
-  '/stay-here/concierge': typeof StayHereConciergeRoute
-  '/stay-here/guild': typeof StayHereGuildRoute
-  '/stay-here/lifestyle': typeof StayHereLifestyleRoute
-  '/stay-here/quick': typeof StayHereQuickRoute
   '/admin': typeof AdminIndexRoute
   '/explore': typeof ExploreIndexRoute
-  '/stay-here': typeof StayHereIndexRoute
   '/explore/stay/$id': typeof ExploreStayIdRoute
 }
 export interface FileRoutesById {
@@ -313,13 +273,8 @@ export interface FileRoutesById {
   '/explore/search': typeof ExploreSearchRoute
   '/explore/trips': typeof ExploreTripsRoute
   '/journeys/$slug': typeof JourneysSlugRoute
-  '/stay-here/concierge': typeof StayHereConciergeRoute
-  '/stay-here/guild': typeof StayHereGuildRoute
-  '/stay-here/lifestyle': typeof StayHereLifestyleRoute
-  '/stay-here/quick': typeof StayHereQuickRoute
   '/admin/': typeof AdminIndexRoute
   '/explore/': typeof ExploreIndexRoute
-  '/stay-here/': typeof StayHereIndexRoute
   '/explore/stay/$id': typeof ExploreStayIdRoute
 }
 export interface FileRouteTypes {
@@ -351,13 +306,8 @@ export interface FileRouteTypes {
     | '/explore/search'
     | '/explore/trips'
     | '/journeys/$slug'
-    | '/stay-here/concierge'
-    | '/stay-here/guild'
-    | '/stay-here/lifestyle'
-    | '/stay-here/quick'
     | '/admin/'
     | '/explore/'
-    | '/stay-here/'
     | '/explore/stay/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -385,13 +335,8 @@ export interface FileRouteTypes {
     | '/explore/search'
     | '/explore/trips'
     | '/journeys/$slug'
-    | '/stay-here/concierge'
-    | '/stay-here/guild'
-    | '/stay-here/lifestyle'
-    | '/stay-here/quick'
     | '/admin'
     | '/explore'
-    | '/stay-here'
     | '/explore/stay/$id'
   id:
     | '__root__'
@@ -421,13 +366,8 @@ export interface FileRouteTypes {
     | '/explore/search'
     | '/explore/trips'
     | '/journeys/$slug'
-    | '/stay-here/concierge'
-    | '/stay-here/guild'
-    | '/stay-here/lifestyle'
-    | '/stay-here/quick'
     | '/admin/'
     | '/explore/'
-    | '/stay-here/'
     | '/explore/stay/$id'
   fileRoutesById: FileRoutesById
 }
@@ -441,11 +381,6 @@ export interface RootRouteChildren {
   RelocateRoute: typeof RelocateRoute
   StayRequestRoute: typeof StayRequestRoute
   JourneysSlugRoute: typeof JourneysSlugRoute
-  StayHereConciergeRoute: typeof StayHereConciergeRoute
-  StayHereGuildRoute: typeof StayHereGuildRoute
-  StayHereLifestyleRoute: typeof StayHereLifestyleRoute
-  StayHereQuickRoute: typeof StayHereQuickRoute
-  StayHereIndexRoute: typeof StayHereIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -646,41 +581,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JourneysSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/stay-here/': {
-      id: '/stay-here/'
-      path: '/stay-here'
-      fullPath: '/stay-here/'
-      preLoaderRoute: typeof StayHereIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/stay-here/concierge': {
-      id: '/stay-here/concierge'
-      path: '/stay-here/concierge'
-      fullPath: '/stay-here/concierge'
-      preLoaderRoute: typeof StayHereConciergeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/stay-here/guild': {
-      id: '/stay-here/guild'
-      path: '/stay-here/guild'
-      fullPath: '/stay-here/guild'
-      preLoaderRoute: typeof StayHereGuildRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/stay-here/lifestyle': {
-      id: '/stay-here/lifestyle'
-      path: '/stay-here/lifestyle'
-      fullPath: '/stay-here/lifestyle'
-      preLoaderRoute: typeof StayHereLifestyleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/stay-here/quick': {
-      id: '/stay-here/quick'
-      path: '/stay-here/quick'
-      fullPath: '/stay-here/quick'
-      preLoaderRoute: typeof StayHereQuickRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/explore/stay/$id': {
       id: '/explore/stay/$id'
       path: '/stay/$id'
@@ -758,11 +658,6 @@ const rootRouteChildren: RootRouteChildren = {
   RelocateRoute: RelocateRoute,
   StayRequestRoute: StayRequestRoute,
   JourneysSlugRoute: JourneysSlugRoute,
-  StayHereConciergeRoute: StayHereConciergeRoute,
-  StayHereGuildRoute: StayHereGuildRoute,
-  StayHereLifestyleRoute: StayHereLifestyleRoute,
-  StayHereQuickRoute: StayHereQuickRoute,
-  StayHereIndexRoute: StayHereIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -2,8 +2,6 @@
 
 Date: 2026-12-05 UTC. Project: a089512d-1ddf-43cd-a0a2-5bea92218334. Not published.
 
-> Provenance: the addresses below were recorded in project a089512d-1ddf-43cd-a0a2-5bea92218334. This remix is a separate copy whose preview address is https://id-preview--7825dbaa-7cf6-4180-8b00-ff2babec6df3.lovable.app ; shared listing links now use it.
-
 ## Verified result
 
 - Full unit suite: **122/122 pass**, five test files.

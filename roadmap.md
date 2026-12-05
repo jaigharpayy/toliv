@@ -29,8 +29,3 @@ The previous eight-night/relocation-minimum notes are superseded by the final us
 - [x] /stay-request landing with qualification form and direct WhatsApp handoff
 - [x] Shared structured daily budget across customer flows and admin capture
 - [x] Tests, 360/390/1440 checks, ADS_RELEASE.md; no publish
-
-# Remix follow-up
-- [x] Verify the remixed copy: 344 tests pass, photos load, no overflow or page errors on home, a real stay page, /stay-request, /stay-here/guild and /admin
-- [x] Repoint canonical listing links to this copy's preview origin and add a drift test; note the previous project's addresses in the release docs
-- [ ] Decide the remix's purpose — real persistence and staff auth, campaign testing on its own address, a new feature, or a cleanup pass

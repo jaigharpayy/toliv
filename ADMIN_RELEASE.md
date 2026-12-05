@@ -2,8 +2,6 @@
 
 Date: 2026-12-05 UTC. Same unpublished project a089512d-1ddf-43cd-a0a2-5bea92218334.
 
-> Provenance: this remix is a separate copy whose preview address is https://id-preview--7825dbaa-7cf6-4180-8b00-ff2babec6df3.lovable.app . The production security blockers below still apply here.
-
 ## Status: local training only — NOT production ready
 
 **Publication is blocked.** /admin is an unauthenticated local training UI, not a security boundary. No real operational records, real customer PII, secrets, backend writes, external message sends, payment processing or customer confirmations were added. The role matrix is explicitly configuration preview only. No publish action was invoked.

@@ -1,1 +1,97 @@
-export * from "./components/search-controls";
+import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { Search, MapPin, CalendarDays, Users, SlidersHorizontal, Check } from 'lucide-react';
+import { parseISO, isValid, format, addDays } from 'date-fns';
+import type { DateRange } from 'react-day-picker';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { destinations, dateError, iso, nights, stayConfig, amenityOptions, propertyTypes, searchDefaults, money, minimumNightsFor, type SearchValues } from './inventory';
+import { GuestSelector } from './shared';
+import { personas } from './personas';
+import { BudgetFields } from './budget-fields';
+import { accommodationTypes, segments } from '@/features/stay-request/requirement';
+
+export function DateRangePicker({ from, to, onChange, minimum = stayConfig.minimumNights }: { from: string; to: string; minimum?: number; onChange: (from: string, to: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const selected: DateRange | undefined = from && isValid(parseISO(from)) ? { from: parseISO(from), ...(to && isValid(parseISO(to)) ? { to: parseISO(to) } : {}) } : undefined;
+  const error = dateError(from, to, minimum);
+  const count = nights(from, to);
+  const quickDates = (duration: number) => {
+    const start = selected?.from ?? addDays(new Date(), 1);
+    onChange(iso(start), iso(addDays(start, duration)));
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild><Button variant="ghost" className="search-field date-trigger"><CalendarDays /><span><strong>When</strong><small>{selected?.from ? `${format(selected.from, 'd MMM')}${selected.to ? ' – ' + format(selected.to, 'd MMM') : ' – check-out'}` : `Add dates · ${stayConfig.minimumNights}–${stayConfig.maximumNights} nights`}</small></span></Button></PopoverTrigger>
+      <PopoverContent align="center" className="date-popover w-auto p-4">
+        <h3 className="mb-1 font-semibold">Make room for a longer stay</h3>
+        <p className="fine-print mb-3">{stayConfig.minimumNights}–{stayConfig.maximumNights} nights · proposed duration · availability on request</p>
+        <Calendar className="pointer-events-auto" mode="range" selected={selected} onSelect={(range) => onChange(range?.from ? iso(range.from) : '', range?.to ? iso(range.to) : '')} disabled={{ before: new Date() }} defaultMonth={selected?.from ?? new Date()} />
+        <div className="flex gap-2 mt-3 flex-wrap">{stayConfig.presets.map(duration => <Button key={duration} variant="outline" size="sm" onClick={() => quickDates(duration)}>{duration} nights</Button>)}<Button variant="ghost" size="sm" onClick={() => onChange('', '')}>Clear</Button></div>
+        <p className={error ? 'validation-error mt-3' : 'fine-print mt-3'} aria-live="polite">{error || (count > 0 && `${count} nights · duration fits`) || 'Select check-in, then check-out.'}</p>
+        <Button className="mt-3 w-full" disabled={Boolean(error) || !from || !to} onClick={() => setOpen(false)}>Apply dates <Check /></Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues }) {
+  const [search, setSearch] = useState(initial);
+  const [destinationOpen, setDestinationOpen] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const navigate = useNavigate();
+  const matches = destinations.filter((destination) => destination.name.toLowerCase().includes(search.q.toLowerCase())).slice(0, 7);
+  const minimum = minimumNightsFor(search);
+  const error = search.from || search.to ? dateError(search.from, search.to, minimum) : '';
+  const submit = () => { setAttempted(true); if (!error) void navigate({ to: '/explore/search', search }); };
+  return (
+    <div className="search-wrap">
+      <div className="search-bar">
+        <Popover open={destinationOpen} onOpenChange={setDestinationOpen}>
+          <div className="destination-field"><MapPin /><div><label htmlFor="destination">Where in Bengaluru?</label><PopoverTrigger asChild><Input id="destination" value={search.q} autoComplete="off" placeholder="Locality, office or university" onFocus={() => setDestinationOpen(true)} onChange={(event) => { setSearch({ ...search, q: event.target.value }); setDestinationOpen(true); }} onKeyDown={(event) => { if (event.key === 'Enter') { setDestinationOpen(false); submit(); } }} /></PopoverTrigger></div></div>
+          <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()} align="start" className="w-80 p-2"><p className="fine-print px-3 py-2">NEIGHBOURHOODS & NEARBY LANDMARKS</p>{matches.map((destination) => <Button key={destination.name} variant="ghost" className="w-full h-auto justify-start py-3" onClick={() => { setSearch({ ...search, q: destination.name }); setDestinationOpen(false); }}><MapPin /><span className="text-left">{destination.name}<small className="block text-muted-foreground font-normal">{destination.kind} · {destination.locality}</small></span></Button>)}{!matches.length && <p className="p-3 text-sm">No suggestions. Search any locality by name.</p>}</PopoverContent>
+        </Popover>
+        <DateRangePicker from={search.from} to={search.to} minimum={minimum} onChange={(from, to) => setSearch({ ...search, from, to })} />
+        <Popover><PopoverTrigger asChild><Button variant="ghost" className="search-field guest-trigger"><Users /><span><strong>Who</strong><small>{search.guests} guest{search.guests > 1 ? 's' : ''}</small></span></Button></PopoverTrigger><PopoverContent className="w-80"><GuestSelector value={search.guests} onChange={(guests) => setSearch({ ...search, guests })} /></PopoverContent></Popover>
+        <Button className="search-submit" onClick={submit}><Search /><span>Find a stay</span></Button>
+      </div>
+      {search.purpose && <p className="search-purpose">Journey: {personas.find((persona) => persona.slug === search.purpose)?.name ?? search.purpose}{search.programme === 'first-14-days' ? ' · 14-night programme' : ''}</p>}
+      {attempted && error && <p role="alert" className="validation-error mt-2">{error}</p>}
+    </div>
+  );
+}
+
+export function FilterDrawer({ value, onApply }: { value: SearchValues; onApply: (search: SearchValues) => void }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const toggle = (amenity: string) => {
+    const list = draft.amenities.split(',').filter(Boolean);
+    setDraft({ ...draft, amenities: (list.includes(amenity) ? list.filter((item) => item !== amenity) : [...list, amenity]).join(',') });
+  };
+  const choosePurpose = (purpose: string) => {
+    const persona = personas.find((item) => item.slug === purpose);
+    setDraft({ ...draft, purpose, programme: persona?.slug === 'relocating-employee' ? 'first-14-days' : '' });
+  };
+  return (
+    <>
+      <Button variant="outline" onClick={() => { setDraft(value); setOpen(true); }}><SlidersHorizontal />Filters {(value.amenities || value.purpose) && <span>· {value.amenities.split(',').filter(Boolean).length + (value.purpose ? 1 : 0)}</span>}</Button>
+      <Sheet open={open} onOpenChange={setOpen}><SheetContent className="filter-sheet"><SheetHeader><SheetTitle>A stay that fits</SheetTitle><SheetDescription>Room preferences are requests; capacity, amenities and rates need confirmation.</SheetDescription></SheetHeader>
+        <div className="filter-body">
+          <label className="field-label">Trip purpose<select value={draft.purpose} onChange={(event) => choosePurpose(event.target.value)}><option value="">Any chapter</option>{personas.map((persona) => <option key={persona.slug} value={persona.slug}>{persona.name}</option>)}</select><span className="fine-print">Purpose helps you keep journey context in the search and listing links. It does not exclude stays.</span></label>
+          <label className="field-label">Stay type<select value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value })}>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
+          <GuestSelector value={draft.guests} onChange={(guests) => setDraft({ ...draft, guests })} />
+          <h3 className="font-semibold mt-6 mb-3">Requirements to confirm</h3><div className="grid grid-cols-2 gap-3">{amenityOptions.map((amenity) => <label key={amenity} className="checkbox-label"><input type="checkbox" checked={draft.amenities.split(',').includes(amenity)} onChange={() => toggle(amenity)} />{amenity}</label>)}</div>
+          <label className="field-label mt-6">Accommodation preference<select value={draft.accommodation} onChange={(event) => setDraft({ ...draft, accommodation: event.target.value })}><option value="">No preference</option>{accommodationTypes.map((t) => <option key={t}>{t}</option>)}</select></label>
+          <label className="field-label">I am a<select value={draft.segment} onChange={(event) => setDraft({ ...draft, segment: event.target.value })}><option value="">Prefer not to say</option>{segments.map((t) => <option key={t}>{t}</option>)}</select></label>
+          <BudgetFields idPrefix="filter-budget" showTotal={false} value={{ band: draft.band, basis: draft.basis, custom: draft.daily, total: '' }} onChange={(b) => setDraft({ ...draft, band: b.band, basis: b.band && b.band !== 'flexible' ? b.basis || 'per-unit' : '', daily: b.custom })} />
+          <p className="fine-print">Budget and accommodation are carried into your request; they never hide stays because prices aren’t published.</p>
+          <label className="field-label mt-6">Guest policy preference<select value={draft.gender} onChange={(event) => setDraft({ ...draft, gender: event.target.value })}>{['Any', 'All guests', 'Women only', 'Men only'].map((gender) => <option key={gender}>{gender}</option>)}</select></label>
+        </div>
+        <div className="filter-footer"><Button variant="ghost" onClick={() => setDraft({ ...searchDefaults, q: value.q, from: value.from, to: value.to })}>Reset filters</Button><Button onClick={() => { onApply(draft); setOpen(false); }}>Show stays <Search /></Button></div>
+      </SheetContent></Sheet>
+    </>
+  );
+}
