@@ -2,6 +2,8 @@
 
 Date: 2026-12-05 UTC. **Not production ready; no publication.** Customer routes, original design, direct WhatsApp and 5–28-night rules were not changed. Existing admin records and modules were extended.
 
+> Provenance: recorded in project a089512d-1ddf-43cd-a0a2-5bea92218334. This remix's preview address is https://id-preview--7825dbaa-7cf6-4180-8b00-ff2babec6df3.lovable.app ; the route paths below are unchanged here.
+
 ## Exact route manifest
 
 - https://id-preview--a089512d-1ddf-43cd-a0a2-5bea92218334.lovable.app/admin

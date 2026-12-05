@@ -2,6 +2,8 @@
 
 Editor preview only. Nothing was published, the live site is unchanged, and no WhatsApp message was sent: every wa.me request was intercepted in tests.
 
+> Provenance: recorded in project a089512d-1ddf-43cd-a0a2-5bea92218334. This remix's preview address is https://id-preview--7825dbaa-7cf6-4180-8b00-ff2babec6df3.lovable.app .
+
 ## Routes (preview origin https://id-preview--a089512d-1ddf-43cd-a0a2-5bea92218334.lovable.app)
 | Path | Composition |
 | --- | --- |

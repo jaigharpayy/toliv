@@ -1,5 +1,7 @@
 # Ads landing release — /stay-request (editor preview only, NOT published)
 
+> Provenance: recorded in project a089512d-1ddf-43cd-a0a2-5bea92218334. This remix's preview address is https://id-preview--7825dbaa-7cf6-4180-8b00-ff2babec6df3.lovable.app ; replace the host below when re-testing here.
+
 Preview: https://id-preview--a089512d-1ddf-43cd-a0a2-5bea92218334.lovable.app/stay-request
 Example ad link: …/stay-request?utm_source=meta&utm_medium=paid_social&utm_campaign=launch
 No-fit CTA: …/explore/search?q=Bellandur&from=2027-01-05&to=2027-01-04 → "Tell us your requirements" → /stay-request?area=Bellandur

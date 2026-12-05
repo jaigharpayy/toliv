@@ -112,6 +112,13 @@ describe("explicit WhatsApp handoff", () => {
         "https://person:secret@example.com/explore/stay/bell?phone=private#profile",
       ),
     ).toBe("https://example.com/explore/stay/bell"));
+  it("points shared listing links at this copy of the site", () => {
+    const url = new URL(canonicalListingUrl("bellavent-coed"));
+    expect(url.origin).toBe("https://id-preview--7825dbaa-7cf6-4180-8b00-ff2babec6df3.lovable.app");
+    expect(url.pathname).toBe("/explore/stay/bellavent-coed");
+    expect(url.search).toBe("");
+    expect(url.hash).toBe("");
+  });
   it("does not include local-profile data in listing handoffs", () => {
     const text = new URL(contactLink(stay(), searchDefaults)).searchParams.get("text");
     expect(text).not.toContain("Phone:");
