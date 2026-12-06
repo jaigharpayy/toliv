@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Check, ShieldCheck } from 'lucide-react';
 import { isValid, parseISO, startOfDay } from 'date-fns';
 import { allAmenities, cycleAmenity, depositText, mealPreferences, type AmenitySelection } from '@/features/explore/amenities';
@@ -11,6 +11,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
+import { BrandLogo } from '@/components/brand-logo';
 import {
   accommodationTypes,
   areaGroups,
@@ -401,9 +402,8 @@ export function StayRequestPage({
   return (
     <div className="sr-page">
       <header className="sr-header page-width">
-        <a href="/stay-request" className="sr-logo" aria-label="TOLIV">
-          <img src="/favicon.svg" alt="" width={36} height={36} />
-          <span>TOLIV<span className="sr-logo-dot">.</span></span>
+        <a href="/stay-request" className="brand-link" aria-label="TOLIV">
+          <BrandLogo />
         </a>
         <nav aria-label="Help">
           <a href="#how">How it works</a>
@@ -992,7 +992,7 @@ export function StayRequestPage({
 
             <div className="sr-card-foot" data-step={step}>
               {step < 4 ? (
-                <>
+                <Fragment key="step-actions">
                   {(step > 1 || returnToReview) && (
                     <button type="button" className="sr-btn-text" onClick={handleBack}>
                       Back
@@ -1001,9 +1001,9 @@ export function StayRequestPage({
                   <button type="submit" form="sr-step-form" className="sr-btn-primary">
                     {returnToReview ? 'Continue to review' : 'Continue'}
                   </button>
-                </>
+                </Fragment>
               ) : (
-                <>
+                <Fragment key="send-actions">
                   <div className="sr-estimate-box">
                     {estTotal ? (
                       <p className="sr-estimate-amount">
@@ -1038,7 +1038,7 @@ export function StayRequestPage({
                   <p className="fine-print sr-send-note" aria-live="polite">
                     Opens WhatsApp with your request written out. Nothing is sent until you press send there.
                   </p>
-                </>
+                </Fragment>
               )}
             </div>
           </div>
@@ -1210,7 +1210,7 @@ export function StayRequestPage({
       </main>
 
       <footer className="page-width sr-footer">
-        <span>TOLIV · Bengaluru</span>
+        <span className="brand-row"><BrandLogo size="sm" /><span>· Bengaluru</span></span>
         <a href="#privacy">Privacy</a>
       </footer>
     </div>
