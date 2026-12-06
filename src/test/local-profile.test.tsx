@@ -7,19 +7,19 @@ describe('optional local profile privacy',()=>{
   const first=renderHook(()=>useLocalProfile(),{wrapper:LocalProfileProvider});
   await waitFor(()=>expect(first.result.current.ready).toBe(true));
   act(()=>first.result.current.save({name:' Release tester ',phone:'',preferredArea:'Bellandur',budget:'30000'}));
-  await waitFor(()=>expect(JSON.parse(localStorage.getItem('gharpayy-xplore-profile-v1')??'{}')).toEqual({name:'Release tester',phone:'',preferredArea:'Bellandur',budget:'30000'}));
+  await waitFor(()=>expect(JSON.parse(localStorage.getItem('toliv-profile-v1')??'{}')).toEqual({name:'Release tester',phone:'',preferredArea:'Bellandur',budget:'30000'}));
   first.unmount();const second=renderHook(()=>useLocalProfile(),{wrapper:LocalProfileProvider});
   await waitFor(()=>expect(second.result.current.profile.name).toBe('Release tester'));
  });
  it('clear removes personal values from persisted preferences',async()=>{
-  localStorage.setItem('gharpayy-xplore-profile-v1',JSON.stringify({name:'Release tester',phone:'',preferredArea:'Bellandur',budget:'30000'}));
+  localStorage.setItem('toliv-profile-v1',JSON.stringify({name:'Release tester',phone:'',preferredArea:'Bellandur',budget:'30000'}));
   const hook=renderHook(()=>useLocalProfile(),{wrapper:LocalProfileProvider});
   await waitFor(()=>expect(hook.result.current.profile.name).toBe('Release tester'));
   act(()=>hook.result.current.clear());
-  await waitFor(()=>expect(JSON.parse(localStorage.getItem('gharpayy-xplore-profile-v1')??'{}')).toEqual({name:'',phone:'',preferredArea:'',budget:''}));
+  await waitFor(()=>expect(JSON.parse(localStorage.getItem('toliv-profile-v1')??'{}')).toEqual({name:'',phone:'',preferredArea:'',budget:''}));
  });
  it('invalid stored profile does not block optional profile use',async()=>{
-  localStorage.setItem('gharpayy-xplore-profile-v1','not json');const hook=renderHook(()=>useLocalProfile(),{wrapper:LocalProfileProvider});
+  localStorage.setItem('toliv-profile-v1','not json');const hook=renderHook(()=>useLocalProfile(),{wrapper:LocalProfileProvider});
   await waitFor(()=>expect(hook.result.current.ready).toBe(true));expect(hook.result.current.storageError).toBe(true);
  });
 });

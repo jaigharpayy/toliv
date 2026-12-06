@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bandForAmount, budgetBands, budgetError, dailyBudgetText, dailyRange, estimatedTotal, readBudget } from '@/features/explore/budget';
-import { blankRequirement, buildRequirementUrl, requirementErrors, safeUtm, accommodationTypes, stayCategories, type Requirement } from '@/features/stay-request/requirement';
+import { accommodationTypes, areaGroups, blankRequirement, buildRequirementUrl, essentials, formatCheckoutText, formatDisplayDate, parseDisplayDate, requirementErrors, safeUtm, stayCategories, stepErrors, type Requirement } from '@/features/stay-request/requirement';
 import { requestPurposes } from '@/features/stay-request/landing';
 import { personas } from '@/features/explore/personas';
 import { buildWhatsAppUrl, contactLink, inventory, searchDefaults, validateSearch } from '@/features/explore/inventory';
@@ -36,7 +36,21 @@ describe('landing requirement validation', () => {
   it.each([5, 28])('accepts %i nights', n => expect(requirementErrors(valid({ nights: n }), TODAY)).toEqual({}));
   it('requires dates unless flexible', () => { expect(requirementErrors(valid({ from: '' }), TODAY)['from']).toContain('flexible'); expect(requirementErrors(valid({ from: '', flexibleDates: true }), TODAY)).toEqual({}); });
   it('rejects past arrival', () => expect(requirementErrors(valid({ from: '2026-12-01' }), TODAY)['from']).toContain('past'));
-  it('requires area, purpose, budget choice and stay type', () => expect(Object.keys(requirementErrors(blankRequirement(), TODAY)).sort()).toEqual(['area', 'budget', 'from', 'purpose', 'stay']));
+  it('requires area, purpose, dates and stay type, while No preference budget is valid', () => {
+    expect(Object.keys(requirementErrors(blankRequirement(), TODAY)).sort()).toEqual(['area', 'from', 'purpose', 'stay']);
+    expect(requirementErrors(valid({ budget: { band: '', basis: 'per-unit', custom: '', total: '' } }), TODAY)).toEqual({});
+  });
+  it('validates per-step and parses dd/mm/yyyy dates', () => {
+    expect(Object.keys(stepErrors(1, blankRequirement(), TODAY)).sort()).toEqual(['area', 'from']);
+    expect(Object.keys(stepErrors(2, blankRequirement(), TODAY)).sort()).toEqual(['purpose', 'stay']);
+    expect(stepErrors(3, blankRequirement(), TODAY)).toEqual({});
+    expect(stepErrors(1, valid(), TODAY, '01/12/2026')['from']).toContain('past');
+    expect(stepErrors(1, valid(), TODAY, '31/02/2026')['from']).toContain('dd/mm/yyyy');
+    expect(parseDisplayDate('25/12/2026')).toBe('2026-12-25');
+    expect(parseDisplayDate('31/02/2026')).toBe('');
+    expect(formatDisplayDate('2026-12-25')).toBe('25/12/2026');
+    expect(formatCheckoutText('2026-12-13', 14)).toBe('27 Dec 2026');
+  });
   it('Other / not sure is a valid area', () => expect(requirementErrors(valid({ area: 'Other / not sure' }), TODAY)).toEqual({}));
 });
 describe('requirement WhatsApp payload', () => {
@@ -44,7 +58,7 @@ describe('requirement WhatsApp payload', () => {
     const url = buildRequirementUrl(valid({ flexibleDates: true, from: '' }), 'Starting an internship');
     expect(url.startsWith('https://wa.me/918307396042?text=')).toBe(true);
     const text = decode(url);
-    expect(text).toContain('XPLORE STAY REQUIREMENT');
+    expect(text).toContain('TOLIV STAY REQUIREMENT');
     expect(text).not.toMatch(/Arrival:|Checkout:|Segment:|Notes:|utm_/);
     expect(text).toContain('Duration: 14 nights'); expect(text).toContain('Flexibility: Dates flexible');
     expect(text).toContain('Daily budget: ₹600–₹800 per room / bed, per night');
@@ -58,8 +72,21 @@ describe('requirement WhatsApp payload', () => {
   });
   it('encodes special characters', () => expect(buildRequirementUrl(valid({ notes: 'A & B #1' }), 'x')).toContain(encodeURIComponent('Notes: A & B #1')));
 });
-describe('purposes, types and segments', () => {
-  it('lists all 12 personas plus 10 extra purposes', () => { expect(personas).toHaveLength(12); for (const p of personas) expect(requestPurposes.some(r => r.slug === p.slug)).toBe(true); expect(requestPurposes.length).toBeGreaterThanOrEqual(22); });
+describe('purposes, areas, essentials and segments', () => {
+  it('lists all 12 personas plus 10 extra purposes and Something else (23 total)', () => {
+    expect(personas).toHaveLength(12);
+    for (const p of personas) expect(requestPurposes.some(r => r.slug === p.slug && r.label === p.name)).toBe(true);
+    expect(requestPurposes.length).toBe(23);
+  });
+  it('removes repeated landmark names across area optgroups', () => {
+    const allLandmarks = areaGroups.flatMap(g => g.landmarks);
+    expect(new Set(allLandmarks).size).toBe(allLandmarks.length);
+  });
+  it('does not duplicate Kitchen access, Wi-Fi, or Laundry in essentials', () => {
+    expect(essentials).not.toContain('Kitchen access');
+    expect(essentials).not.toContain('Wi-Fi');
+    expect(essentials).not.toContain('Laundry');
+  });
   it('keeps gender/stay category separate from accommodation type', () => { expect(stayCategories.some(c => (accommodationTypes as readonly string[]).includes(c) && c !== 'Open to any')).toBe(false); expect(accommodationTypes).toContain('3 BHK / entire apartment'); });
 });
 describe('unified budget on existing customer requests', () => {

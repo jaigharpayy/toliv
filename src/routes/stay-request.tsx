@@ -9,7 +9,7 @@ export const Route = createFileRoute('/stay-request')({
     const purpose = typeof raw['purpose'] === 'string' && /^[a-z-]{1,40}$/.test(raw['purpose']) ? raw['purpose'] : '';
     return { ...safeUtm(raw), ...(area ? { area } : {}), ...(purpose ? { purpose } : {}) };
   },
-  head: () => exploreHead('Find a furnished stay in Bengaluru', 'Furnished stays for 5–28 nights. Tell us what you need and the Gharpayy team will help you find the right fit.'),
+  head: () => exploreHead('Find a furnished stay in Bengaluru', 'Furnished stays for 5–28 nights. Tell us what you need and the TOLIV team will help you find the right fit.'),
   component: Page,
 });
 function Page() { const { area, purpose, ...utm } = Route.useSearch(); return <StayRequestPage utm={utm as Record<string, string>} initialArea={area ?? ""} initialPurpose={purpose ?? ""} />; }

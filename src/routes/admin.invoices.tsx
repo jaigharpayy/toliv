@@ -6,7 +6,7 @@ export const Route = createFileRoute("/admin/invoices")({
     meta: [
       ...exploreHead(
         "Training invoices & collections",
-        "Gharpayy local training documents, receivables and refundable deposit ledger. No real payment or tax-compliance claim.",
+        "TOLIV local training documents, receivables and refundable deposit ledger. No real payment or tax-compliance claim.",
       ).meta,
       { name: "robots", content: "noindex, nofollow" },
     ],

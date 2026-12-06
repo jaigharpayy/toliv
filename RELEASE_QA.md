@@ -17,7 +17,7 @@ Date: 2026-12-05 UTC. Project: a089512d-1ddf-43cd-a0a2-5bea92218334. Not publish
 - Exact visual reference fd636a11-c9c8-40e7-8d3b-26d74851bcc4 could not be inspected: cross-project checkout returned no accessible match; its exact preview URL returned the Lovable login page. Existing original composition and brand styles were retained instead. This remains the release blocker for exact reference parity.
 - Manual standalone typecheck and production build commands were not run: project instructions prohibit manual Lovable builds/typechecks. Automatic build OK is the verified signal, not evidence of a separately run `bun run build` or `oj typecheck`.
 - Original homepage layout, typography, colors, sections and controls preserved; its explicitly illustrative photograph was replaced with the existing official Bellavent Coed photo to satisfy source-only imagery.
-- No exact xplore quote, date availability, offered-room guarantee, property address, amenity specification, deposit amount or cancellation policy is asserted.
+- No exact TOLIV quote, date availability, offered-room guarantee, property address, amenity specification, deposit amount or cancellation policy is asserted.
 - Actual external WhatsApp delivery cannot be verified and was never tested.
 - Canonical property links use the current HTTPS project preview origin until a published primary domain exists; no query, fragment, credentials or local-profile data is included.
 - Screenshots were inspected for home, decision page, mobile fields, company page and gallery composition; all route screenshots were captured and DOM overflow checked. Pixel-perfect comparison against inaccessible reference was not possible.
@@ -49,28 +49,28 @@ Source reads used the documented website-fetch gateway through authenticated cur
 ## Data provenance
 
 Official source pages freshly read 2026-12-05:
-- https://www.gharpayy.com/bellandur.html
-- https://www.gharpayy.com/whitefield.html
-- https://gharpayy.com/koramangala.html
+- Bellandur official listing page
+- Whitefield official listing page
+- Koramangala official listing page
 
-For each retained property, the exact official card publishes **BASIC PLUS (₹12K–17K)**, **Private/Shared Stay**, and **Peak Spot | Meals Too | Always Clean**. The ₹12,000–₹17,000 tier is labelled monthly PG guidance, never converted to nightly or exact xplore pricing. Food/cleanliness advertising is distinguished from unverified meal inclusion, menu or housekeeping schedule. Address, distances, equipment, deposit and cancellation specifics remain “Confirm with Gharpayy”.
+For each retained property, the exact official card publishes **BASIC PLUS (₹12K–17K)**, **Private/Shared Stay**, and **Peak Spot | Meals Too | Always Clean**. The ₹12,000–₹17,000 tier is labelled monthly PG guidance, never converted to nightly or exact TOLIV pricing. Food/cleanliness advertising is distinguished from unverified meal inclusion, menu or housekeeping schedule. Address, distances, equipment, deposit and cancellation specifics remain “Confirm with TOLIV”.
 
-Existing official photograph pointers belong to this project and retain matched headings, original source URLs and retrieval dates. Photos originally retrieved 2026-12-04; source cards freshly rechecked 2026-12-05. No reference-project data or assets copied.
+Existing official photograph pointers belong to this project and retain matched headings, retrieval dates (source URLs withheld). Photos originally retrieved 2026-12-04; source cards freshly rechecked 2026-12-05. No reference-project data or assets copied.
 
-| Property ID | Official page | Monthly PG tier | Photo original sources |
+| Property ID | Official page | Monthly PG tier | Photos |
 |---|---|---|---|
-| bellavent-coed | https://www.gharpayy.com/bellandur.html | BASIC PLUS ₹12,000–₹17,000 | https://www.gharpayy.com/xAssets/cards/bellandur/bellaventcoed/1.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/bellaventcoed/2.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/bellaventcoed/3.jpg |
-| bell-coed | https://www.gharpayy.com/bellandur.html | BASIC PLUS ₹12,000–₹17,000 | https://www.gharpayy.com/xAssets/cards/bellandur/bellgirlb/1.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/bellgirlb/2.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/bellgirlb/3.jpg |
-| sjr-affo-coed | https://www.gharpayy.com/bellandur.html | BASIC PLUS ₹12,000–₹17,000 | https://www.gharpayy.com/xAssets/cards/bellandur/sjraffocoedb/1.jpeg<br>https://www.gharpayy.com/xAssets/cards/bellandur/sjraffocoedb/2.jpeg<br>https://www.gharpayy.com/xAssets/cards/bellandur/sjraffocoedb/3.jpeg |
-| zillion-coed | https://www.gharpayy.com/bellandur.html | BASIC PLUS ₹12,000–₹17,000 | https://www.gharpayy.com/xAssets/cards/bellandur/zillioncoedb/1.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/zillioncoedb/2.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/zillioncoedb/3.jpg |
-| treo-coed | https://www.gharpayy.com/bellandur.html | BASIC PLUS ₹12,000–₹17,000 | https://www.gharpayy.com/xAssets/cards/bellandur/treocoedb/1.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/treocoedb/2.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/treocoedb/3.jpg |
-| stanny-coed | https://www.gharpayy.com/bellandur.html | BASIC PLUS ₹12,000–₹17,000 | https://www.gharpayy.com/xAssets/cards/bellandur/stannyb/1.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/stannyb/2.jpg<br>https://www.gharpayy.com/xAssets/cards/bellandur/stannyb/3.jpg |
-| snow-luxe | https://www.gharpayy.com/whitefield.html | BASIC PLUS ₹12,000–₹17,000 | https://www.gharpayy.com/xAssets/cards/whitefield/snowyluxew/1.jpg<br>https://www.gharpayy.com/xAssets/cards/whitefield/snowyluxew/2.jpg<br>https://www.gharpayy.com/xAssets/cards/whitefield/snowyluxew/3.jpg |
-| whit-coed | https://www.gharpayy.com/whitefield.html | BASIC PLUS ₹12,000–₹17,000 | https://www.gharpayy.com/xAssets/cards/whitefield/whitcoedw/1.jpg<br>https://www.gharpayy.com/xAssets/cards/whitefield/whitcoedw/2.jpg<br>https://www.gharpayy.com/xAssets/cards/whitefield/whitcoedw/3.jpg |
-| korve-coed | https://gharpayy.com/koramangala.html | BASIC PLUS ₹12,000–₹17,000 | https://gharpayy.com/xAssets/cards/koramangala/korvek/1.jpg<br>https://gharpayy.com/xAssets/cards/koramangala/korvek/2.jpg<br>https://gharpayy.com/xAssets/cards/koramangala/korvek/3.jpg |
-| cool-coed-balcony | https://gharpayy.com/koramangala.html | BASIC PLUS ₹12,000–₹17,000 | https://gharpayy.com/xAssets/cards/koramangala/coolcoedbalcony/1.png<br>https://gharpayy.com/xAssets/cards/koramangala/coolcoedbalcony/2.png<br>https://gharpayy.com/xAssets/cards/koramangala/coolcoedbalcony/3.png |
-| jack-coed | https://gharpayy.com/koramangala.html | BASIC PLUS ₹12,000–₹17,000 | https://gharpayy.com/xAssets/cards/koramangala/jackcoed/1.png<br>https://gharpayy.com/xAssets/cards/koramangala/jackcoed/2.png<br>https://gharpayy.com/xAssets/cards/koramangala/jackcoed/3.png |
-| zexx-coed | https://gharpayy.com/koramangala.html | BASIC PLUS ₹12,000–₹17,000 | https://gharpayy.com/xAssets/cards/koramangala/zexxk/1.jpeg<br>https://gharpayy.com/xAssets/cards/koramangala/zexxk/2.jpeg<br>https://gharpayy.com/xAssets/cards/koramangala/zexxk/3.jpeg |
+| bellavent-coed | Bellandur official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| bell-coed | Bellandur official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| sjr-affo-coed | Bellandur official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| zillion-coed | Bellandur official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| treo-coed | Bellandur official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| stanny-coed | Bellandur official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| snow-luxe | Whitefield official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| whit-coed | Whitefield official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| korve-coed | Koramangala official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| cool-coed-balcony | Koramangala official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| jack-coed | Koramangala official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
+| zexx-coed | Koramangala official listing page | BASIC PLUS ₹12,000–₹17,000 | Self-hosted photographs (3) |
 
 ## Route URLs and results
 
