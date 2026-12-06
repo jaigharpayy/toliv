@@ -7,7 +7,6 @@ export const stayConfig = { minimumNights: 5, maximumNights: 28, presets: [5, 7,
 export const relocationProgrammeNights = 14;
 export const photos = [propertyCatalogue[0]?.images[0]?.url];
 export const retrievedAt = '2026-12-04';
-export const officialBookingUrl = 'https://cal.com/gharpayy.com/stay';
 export const officialContactNumber = '+918307396042';
 export const officialContactUrl = 'https://wa.me/918307396042?text=';
 export const listingOrigin = 'https://id-preview--a089512d-1ddf-43cd-a0a2-5bea92218334.lovable.app';
@@ -15,7 +14,7 @@ export function canonicalListingUrl(id: string) { return `${listingOrigin}/explo
 export function cleanPropertyLink(value: string) {
  try { const url = new URL(value); if (url.protocol !== 'https:') return ''; return `${url.origin}${url.pathname}`; } catch { return ''; }
 }
-export const officialContactSource = { url: 'https://gharpayy.com/', retrievedAt };
+export const officialContactSource = { url: '', retrievedAt };
 export const monthlyPgBands = [
  { name: 'BASIC', min: 7000, max: 11000 },
  { name: 'CLASSICS', min: 12000, max: 17000 },
@@ -36,7 +35,7 @@ export const localityGuide = [
  { name: 'Brookfield', landmarks: ['ITPL', 'EPIP Zone', 'Hope Farm'] },
  { name: 'YPR', landmarks: ['Yeshwanthpur', 'Peenya', 'Rajajinagar'] },
  { name: 'Electronic City', landmarks: ['Infosys', 'Wipro', 'TCS', 'Biocon'] },
-].map(item => ({ ...item, sourceUrl: 'https://gharpayy.com/', retrievedAt }));
+].map(item => ({ ...item, sourceUrl: '', retrievedAt }));
 export const localities = localityGuide.map(item => item.name);
 export const destinations = [
  ...localities.map(name => ({ name, locality: name, kind: 'Locality' })),
@@ -51,7 +50,7 @@ export interface Stay {
  images: readonly { url: string; sourceUrl: string; matchedHeading: string; verifiedAt: string }[];
 }
 // Locality discovery rows carry no photographs of their own: a specific property,
-// room and matching photographs still have to be confirmed with Gharpayy directly.
+// room and matching photographs still have to be confirmed with TOLIV directly.
 const localityRows: Stay[] = localityGuide.map((item) => ({
  id: `locality-${item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
  name: `${item.name} locality`,
@@ -94,7 +93,7 @@ export function dateError(from: string, to: string, minimum: number = stayConfig
  if (count > stayConfig.maximumNights) return `Extended stays run to ${stayConfig.maximumNights} nights. ${count} nights is too long.`;
  return '';
 }
-// No public source confirms date-level availability or an exact xplore quote.
+// No public source confirms date-level availability or an exact TOLIV quote.
 export function availabilityFor(_stay: Stay) { return 'on-request' as const; }
 export function quoteFor(_stay: Stay, _count: number) { return { total: null, deposit: null, status: 'on-request' as const }; }
 export function filterStays(search: SearchValues) {
@@ -116,7 +115,7 @@ export interface WhatsAppFields {
  guests?: number; budget?: string | number; dailyBudget?: string; segment?: string; accommodation?: string; category?: string; journey?: string; request?: string; propertyLink?: string;
 }
 export function buildWhatsAppUrl(fields: WhatsAppFields = {}) {
- const lines = ['Hi Gharpayy! I’m interested in an xplore stay.', '', 'STAY REQUEST'];
+ const lines = ['Hi TOLIV! I’m interested in a TOLIV stay.', '', 'STAY REQUEST'];
  const add = (label: string, value: string | number | undefined) => {
   const text = String(value ?? '').trim(); if (text) lines.push(`${label}: ${text}`);
  };
@@ -134,7 +133,7 @@ export function buildWhatsAppUrl(fields: WhatsAppFields = {}) {
 export function requestError(stay: Stay, search: SearchValues, today = iso(new Date())) {
  const dates = dateError(search.from, search.to, stayConfig.minimumNights, today); if (dates) return dates;
  if (!Number.isInteger(search.guests) || search.guests < 1 || search.guests > 6) return 'Choose 1–6 guests; room capacity needs confirmation.';
- if (search.room && !stay.roomOptions.includes(search.room)) return 'Select a published room type or confirm with Gharpayy.';
+ if (search.room && !stay.roomOptions.includes(search.room)) return 'Select a published room type or confirm with TOLIV.';
  if (search.budget.trim() && (!Number.isFinite(Number(search.budget)) || Number(search.budget) < 0)) return 'Enter a valid non-negative total budget in INR.';
  const budget = budgetError({ band: search.band ?? '', basis: search.basis ?? '', custom: search.daily ?? '', total: '' }); if (budget) return budget;
  return '';

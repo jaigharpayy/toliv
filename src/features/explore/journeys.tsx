@@ -72,7 +72,7 @@ export function PersonaPage({ slug }: { slug: string }) {
         <div><span className="eyebrow">WHAT A GOOD BASE MAKES POSSIBLE</span><ul>{persona.outcomes.map((outcome) => <li key={outcome}><Check />{outcome}</li>)}</ul></div>
       </section>
       <section className="page-width inventory-section">
-        <div className="section-heading"><div><span className="eyebrow">GHARPAYY CATALOGUE</span><h2>A few places to begin.</h2><p>Public properties and locality discovery. Ask for a quote and confirm your room requirements.</p></div><Button variant="outline" asChild><Link to="/explore/search" search={search}>Apply all journey filters <ArrowRight /></Link></Button></div>
+        <div className="section-heading"><div><span className="eyebrow">TOLIV CATALOGUE</span><h2>A few places to begin.</h2><p>Public properties and locality discovery. Ask for a quote and confirm your room requirements.</p></div><Button variant="outline" asChild><Link to="/explore/search" search={search}>Apply all journey filters <ArrowRight /></Link></Button></div>
         <div className="stay-grid">{stays.map((stay) => <StayCard key={stay.id} stay={stay} search={search} />)}</div>
       </section>
       <WhyXplore />

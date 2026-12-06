@@ -128,7 +128,7 @@ export function InvoicesPage() {
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = "xplore-training-finance.csv";
+    a.download = "toliv-training-finance.csv";
     a.click();
     URL.revokeObjectURL(url);
     setNotice(`${rows.length} training document records exported.`);

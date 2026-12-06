@@ -33,7 +33,11 @@ use the editor.
 - Keep sourced catalogue records in `catalogue.ts` and shared request/date/search rules in `inventory.ts`; exact quotes and date availability remain unknown so all journeys stay truthful.
 - Keep Explore routes as thin typed adapters; the `/explore` parent renders Outlet and shared presentation lives in feature modules to avoid duplicate shells.
 - Persist only saved IDs, comparison IDs and non-sensitive unsent plans in a versioned browser provider; never mark contact handoffs as sent because external delivery cannot be verified.
-- Store official photograph assets as pointers with source URL, matched public heading and retrieval date; galleries must never borrow images from other properties.
+- Store photograph assets as self-hosted pointers with matched listing heading and retrieval date; keep `sourceUrl` fields empty and never render outbound source links. Galleries must never borrow images from other properties.
+
+## Brand
+- The site name is TOLIV (favicon and header mark: `public/favicon.svg`). Never put the former brand name, its domains or its booking links in shipped code, copy, comments, tests or browser storage keys; a production build's client output must contain no reference to it.
+- Browser storage keys use the `toliv-` prefix.
 
 - Build every enquiry with the shared WhatsApp URL builder; stay-detail requests validate dates before an explicit outbound click, while context-only enquiries omit unknown fields. This keeps handoffs consistent without inventing delivery.
 - Canonical listing links use the current project preview origin until a published primary domain exists; strip queries and fragments so shared links never carry profile/search data.

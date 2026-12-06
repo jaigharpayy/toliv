@@ -8,7 +8,7 @@ import { localities } from './inventory';
 
 export interface LocalProfile { name: string; phone: string; preferredArea: string; budget: string; dailyBand?: string; }
 export const emptyProfile: LocalProfile = { name: '', phone: '', preferredArea: '', budget: '' };
-const storageKey = 'gharpayy-xplore-profile-v1';
+const storageKey = 'toliv-profile-v1';
 const Context = createContext<{ profile: LocalProfile; ready: boolean; storageError: boolean; save: (profile: LocalProfile) => void; clear: () => void } | null>(null);
 
 export function LocalProfileProvider({ children }: { children: ReactNode }) {

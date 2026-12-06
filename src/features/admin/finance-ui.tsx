@@ -212,7 +212,7 @@ export function TotalStrip({
 }
 export function invoiceMessage(w: ReturnType<typeof useAdmin>["w"], i: Invoice, p?: Payment) {
   const l = invoiceLedger(w, i);
-  return `GHARPAYY — TRAINING ${p ? (p.kind === "Refund" ? "REFUND RECORD" : "RECEIPT") : i.kind.toUpperCase()}\n${p?.number ?? (i.number || "Unissued draft")}\nCustomer alias: ${i.snapshot.alias}\nProperty: ${i.snapshot.propertyName}\nDocument: ${i.number || "Draft"}\nStay charges: ${inr(i.snapshot.charges)}\nRefundable deposit (not revenue): ${inr(i.snapshot.deposit)}\n${p ? `Recorded ${p.kind.toLowerCase()}: ${inr(p.charges + p.deposit)}\nCharge allocation: ${inr(p.charges)} · deposit allocation: ${inr(p.deposit)}\nMethod: ${p.method}\nDate: ${p.date}\nSynthetic reference: ${p.reference}\n` : ""}Net charge collections: ${inr(l.paid)}\nDeposit held: ${inr(l.held)}\nBalance: ${inr(l.balance)}\nStatus: ${l.status}\nLocal training record only — no actual payment or delivery.`;
+  return `TOLIV — TRAINING ${p ? (p.kind === "Refund" ? "REFUND RECORD" : "RECEIPT") : i.kind.toUpperCase()}\n${p?.number ?? (i.number || "Unissued draft")}\nCustomer alias: ${i.snapshot.alias}\nProperty: ${i.snapshot.propertyName}\nDocument: ${i.number || "Draft"}\nStay charges: ${inr(i.snapshot.charges)}\nRefundable deposit (not revenue): ${inr(i.snapshot.deposit)}\n${p ? `Recorded ${p.kind.toLowerCase()}: ${inr(p.charges + p.deposit)}\nCharge allocation: ${inr(p.charges)} · deposit allocation: ${inr(p.deposit)}\nMethod: ${p.method}\nDate: ${p.date}\nSynthetic reference: ${p.reference}\n` : ""}Net charge collections: ${inr(l.paid)}\nDeposit held: ${inr(l.held)}\nBalance: ${inr(l.balance)}\nStatus: ${l.status}\nLocal training record only — no actual payment or delivery.`;
 }
 export function DocumentDialog({
   quote,
@@ -269,8 +269,8 @@ export function DocumentDialog({
               <>
                 <header className="finance-paper-header">
                   <div>
-                    <strong>Gharpayy</strong>
-                    <small>xplore operations</small>
+                    <strong>TOLIV</strong>
+                    <small>TOLIV operations</small>
                   </div>
                   <div>
                     <h2>{title}</h2>

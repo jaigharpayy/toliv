@@ -1,106 +1,1218 @@
-import { useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, Copy, MessageCircle, ShieldCheck, icons, Wallet, Sofa, CalendarRange, HeartHandshake } from 'lucide-react';
-import { amenityGroups, amenityLists, amenitySourceLabel, cycleAmenity, kitchenPreferences, laundryPreferences, mealPreferences } from '@/features/explore/amenities';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { addNights, iso, localityGuide, stayConfig } from '@/features/explore/inventory';
-import { personas } from '@/features/explore/personas';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, CalendarDays, Check, ShieldCheck } from 'lucide-react';
+import { isValid, parseISO, startOfDay } from 'date-fns';
+import { allAmenities, cycleAmenity, depositText, mealPreferences, type AmenitySelection } from '@/features/explore/amenities';
+import { dailyBudgetText, estimatedTotal } from '@/features/explore/budget';
 import { BudgetFields } from '@/features/explore/budget-fields';
-import { accommodationTypes, blankRequirement, buildRequirementUrl, essentials, extraPurposes, markFunnel, requirementErrors, segments, stayCategories, type Requirement } from './requirement';
+import { iso, stayConfig } from '@/features/explore/inventory';
+import { personas } from '@/features/explore/personas';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  accommodationTypes,
+  areaGroups,
+  blankRequirement,
+  buildRequirementMessage,
+  buildRequirementUrl,
+  essentials,
+  extraPurposes,
+  formatCheckoutText,
+  formatDisplayDate,
+  markFunnel,
+  parseDisplayDate,
+  requirementErrors,
+  segments,
+  stayCategories,
+  stepErrors,
+  type Requirement,
+} from './requirement';
 
-export const requestPurposes: { slug: string; label: string }[] = [...personas.map(p => ({ slug: p.slug, label: p.name })), ...extraPurposes.map(([slug, label]) => ({ slug, label })), { slug: 'other', label: 'Something else' }];
+export const requestPurposes: { slug: string; label: string }[] = [
+  ...personas.map(p => ({ slug: p.slug, label: p.name })),
+  ...extraPurposes.map(([slug, label]) => ({ slug, label })),
+  { slug: 'other', label: 'Something else' },
+];
 
-export function StayRequestPage({ utm, initialArea = '', initialPurpose = '' }: { utm: Record<string, string>; initialArea?: string; initialPurpose?: string }) {
-  const [r, setR] = useState<Requirement>(() => ({ ...blankRequirement(), area: initialArea, purpose: requestPurposes.some(p => p.slug === initialPurpose) ? initialPurpose : '', nights: 14 }));
-  const [attempted, setAttempted] = useState(false);
-  const [copied, setCopied] = useState('');
+type Step = 1 | 2 | 3 | 4;
+const STEPS: Step[] = [1, 2, 3, 4];
+
+const STEP_META: Record<Step, { title: string }> = {
+  1: { title: 'Where and when' },
+  2: { title: 'Who and why' },
+  3: { title: 'Budget and extras' },
+  4: { title: 'Review and send' },
+};
+
+function parseHashStep(hash: string): Step | null {
+  const m = hash.match(/^#step-([1-4])$/);
+  return m ? (Number(m[1]) as Step) : null;
+}
+
+function formatDateInput(nextRaw: string, prevRaw: string): string {
+  const cleaned = nextRaw.replace(/[^\d/]/g, '');
+  if (cleaned.length < prevRaw.length) return cleaned.slice(0, 10);
+  const digits = cleaned.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits.length === 2 && cleaned.endsWith('/') ? `${digits}/` : digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}${digits.length === 4 && cleaned.endsWith('/') ? '/' : ''}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+function SelectedAmenityGroups({
+  amenities,
+  onRemove,
+}: {
+  amenities: AmenitySelection;
+  onRemove?: (id: string) => void;
+}) {
+  const [expandedMust, setExpandedMust] = useState(false);
+  const [expandedNice, setExpandedNice] = useState(false);
+
+  const mustItems = allAmenities.filter(a => amenities[a.id] === 'must');
+  const niceItems = allAmenities.filter(a => amenities[a.id] === 'nice');
+
+  if (mustItems.length === 0 && niceItems.length === 0) {
+    return <p className="sr-amenity-empty">No amenities selected</p>;
+  }
+
+  const renderGroup = (
+    label: string,
+    priority: 'must' | 'nice',
+    items: typeof allAmenities,
+    expanded: boolean,
+    setExpanded: (v: boolean) => void,
+  ) => {
+    if (items.length === 0) return null;
+    const hasMore = items.length > 8;
+    const visible = hasMore && !expanded ? items.slice(0, 8) : items;
+    return (
+      <div className="sr-amenity-group-block">
+        <p className="sr-amenity-group-label">{label}</p>
+        <ul className="sr-selected-chips" aria-label={label}>
+          {visible.map(a => (
+            <li key={a.id} className="sr-selected-chip" data-priority={priority}>
+              <span>{a.label}</span>
+              {onRemove && (
+                <button
+                  type="button"
+                  className="sr-chip-remove"
+                  aria-label={`Remove ${a.label}`}
+                  onClick={() => onRemove(a.id)}
+                >
+                  ×
+                </button>
+              )}
+            </li>
+          ))}
+          {hasMore && (
+            <li>
+              <button type="button" className="sr-chip-more" onClick={() => setExpanded(!expanded)}>
+                {expanded ? 'Show less' : `+${items.length - 8} more`}
+              </button>
+            </li>
+          )}
+        </ul>
+      </div>
+    );
+  };
+
+  return (
+    <div className="sr-selected-amenities" aria-live="polite">
+      {renderGroup('Must have', 'must', mustItems, expandedMust, setExpandedMust)}
+      {renderGroup('Nice to have', 'nice', niceItems, expandedNice, setExpandedNice)}
+    </div>
+  );
+}
+
+export function StayRequestPage({
+  utm,
+  initialArea = '',
+  initialPurpose = '',
+}: {
+  utm: Record<string, string>;
+  initialArea?: string;
+  initialPurpose?: string;
+}) {
+  const [r, setR] = useState<Requirement>(() => ({
+    ...blankRequirement(),
+    area: initialArea,
+    purpose: requestPurposes.some(p => p.slug === initialPurpose) ? initialPurpose : '',
+    nights: 14,
+  }));
+  const [step, setStep] = useState<Step>(1);
+  const [returnToReview, setReturnToReview] = useState(false);
+  const [attemptedSteps, setAttemptedSteps] = useState<Partial<Record<Step, boolean>>>({});
+  const [customNights, setCustomNights] = useState(false);
+  const [arrivalText, setArrivalText] = useState('');
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [copied, setCopied] = useState<'idle' | 'copied' | 'fallback'>('idle');
+
   const started = useRef(false);
+  const prevStepRef = useRef<Step>(1);
   const formRef = useRef<HTMLFormElement>(null);
-  const errors = requirementErrors(r);
-  const valid = Object.keys(errors).length === 0;
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const nightsInputRef = useRef<HTMLInputElement>(null);
+  const fallbackCopyRef = useRef<HTMLTextAreaElement>(null);
+
+  const today = iso(new Date());
   const purposeLabel = requestPurposes.find(p => p.slug === r.purpose)?.label ?? '';
+  const messageText = useMemo(() => buildRequirementMessage(r, purposeLabel, utm), [r, purposeLabel, utm]);
   const url = useMemo(() => buildRequirementUrl(r, purposeLabel, utm), [r, purposeLabel, utm]);
-  const set = (next: Partial<Requirement>) => { if (!started.current) { started.current = true; markFunnel('form_start'); } setR({ ...r, ...next }); };
-  const err = (k: string) => attempted && errors[k] ? <p className="validation-error" id={`err-${k}`} role="alert">{errors[k]}</p> : null;
-  const describedBy = (k: string) => attempted && errors[k] ? `err-${k}` : undefined;
-  const focusFirst = () => { const k = Object.keys(errors)[0]; const el = formRef.current?.querySelector<HTMLElement>(`[data-field="${k}"]`); el?.focus(); };
-  const onSend = (e: React.MouseEvent) => { setAttempted(true); if (!valid) { e.preventDefault(); setTimeout(focusFirst, 0); return; } markFunnel('form_valid'); markFunnel('whatsapp_click'); };
-  const copy = async () => { setAttempted(true); if (!valid) { focusFirst(); return; } try { await navigator.clipboard.writeText(decodeURIComponent(url.split('?text=')[1] ?? '')); setCopied('Request copied'); } catch { setCopied('Copy unavailable — use WhatsApp'); } };
-  const amenitySel = amenityLists(r.amenities); const amenityCount = amenitySel.must.length + amenitySel.nice.length;
-  const toggle = (item: string) => set({ essentials: r.essentials.includes(item) ? r.essentials.filter(x => x !== item) : [...r.essentials, item] });
-  const scrollToForm = () => { formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => formRef.current?.querySelector<HTMLElement>('[data-field="area"]')?.focus({ preventScroll: true }), 400); };
+
+  const currentStepErrors = step < 4 ? stepErrors(step as 1 | 2 | 3, r, today, arrivalText) : {};
+  const allErrors = requirementErrors(r, today, arrivalText);
+  const valid = Object.keys(allErrors).length === 0;
+
+  const typedDateComplete = /^\d{2}\/\d{2}\/\d{4}$/.test(arrivalText.trim());
+  const immediateFromError = !r.flexibleDates && typedDateComplete ? stepErrors(1, r, today, arrivalText)['from'] : undefined;
+  const showFromError = !r.flexibleDates && (Boolean(immediateFromError) || Boolean(attemptedSteps[1] && currentStepErrors['from']));
+  const fromErrorMessage = immediateFromError || (attemptedSteps[1] ? currentStepErrors['from'] : undefined);
+
+  const set = (next: Partial<Requirement>) => {
+    if (!started.current) {
+      started.current = true;
+      markFunnel('form_start');
+    }
+    setR(prev => ({ ...prev, ...next }));
+  };
+
+  useEffect(() => {
+    const initialHashStep = parseHashStep(window.location.hash);
+    if (initialHashStep && initialHashStep > 1) {
+      const s1Ok = Object.keys(stepErrors(1, r, today, arrivalText)).length === 0;
+      const s2Ok = Object.keys(stepErrors(2, r, today, arrivalText)).length === 0;
+      if (initialHashStep === 2 && s1Ok) setStep(2);
+      else if (initialHashStep >= 3 && s1Ok && s2Ok) setStep(initialHashStep);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (prevStepRef.current !== step) {
+      prevStepRef.current = step;
+      formRef.current?.scrollTo({ top: 0 });
+      stepHeadingRef.current?.focus();
+    }
+  }, [step]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const h = window.location.hash;
+      if (h === '' || h === '#step-1') {
+        setStep(1);
+        setReturnToReview(false);
+        return;
+      }
+      const next = parseHashStep(h);
+      if (!next) return;
+      if (next > 1 && Object.keys(stepErrors(1, r, today, arrivalText)).length > 0) {
+        setStep(1);
+        return;
+      }
+      if (next > 2 && Object.keys(stepErrors(2, r, today, arrivalText)).length > 0) {
+        setStep(2);
+        return;
+      }
+      setStep(next);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [r, today, arrivalText]);
+
+  const navigateStep = (next: Step) => {
+    const targetHash = `#step-${next}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
+    }
+    setStep(next);
+  };
+
+  const focusFirstInvalid = (errs: Record<string, string>) => {
+    const firstKey = Object.keys(errs)[0];
+    if (!firstKey) return;
+    if (firstKey === 'budget' && r.budget.band === 'custom') {
+      formRef.current?.querySelector<HTMLElement>('[data-field="budget-custom"]')?.focus();
+      return;
+    }
+    const el = formRef.current?.querySelector<HTMLElement>(`[data-field="${firstKey}"]`);
+    if (el) {
+      el.focus();
+    } else if (firstKey === 'nights') {
+      formRef.current?.querySelector<HTMLElement>('.sr-segmented button')?.focus();
+    }
+  };
+
+  const handleContinue = () => {
+    if (step === 4) return;
+    const s = step as 1 | 2 | 3;
+    const errs = stepErrors(s, r, today, arrivalText);
+    if (Object.keys(errs).length > 0) {
+      setAttemptedSteps(prev => ({ ...prev, [s]: true }));
+      focusFirstInvalid(errs);
+      return;
+    }
+    setAttemptedSteps(prev => ({ ...prev, [s]: false }));
+    if (returnToReview) {
+      setReturnToReview(false);
+      navigateStep(4);
+      return;
+    }
+    navigateStep((s + 1) as Step);
+  };
+
+  const handleBack = () => {
+    if (step === 1) return;
+    if (returnToReview && step < 4) {
+      setReturnToReview(false);
+      navigateStep(4);
+      return;
+    }
+    navigateStep((step - 1) as Step);
+  };
+
+  const editFromReview = (target: 1 | 2 | 3) => {
+    setReturnToReview(true);
+    navigateStep(target);
+  };
+
+  const handleArrivalTextChange = (raw: string) => {
+    const formatted = formatDateInput(raw, arrivalText);
+    setArrivalText(formatted);
+    if (formatted.trim() === '') {
+      set({ from: '' });
+      return;
+    }
+    const isoValue = parseDisplayDate(formatted);
+    if (isoValue && isoValue >= today) {
+      set({ from: isoValue });
+    } else {
+      set({ from: '' });
+    }
+  };
+
+  const handleCalendarSelect = (d: Date | undefined) => {
+    if (!d) return;
+    const nextIso = iso(d);
+    if (nextIso < today) return;
+    setArrivalText(formatDisplayDate(nextIso));
+    set({ from: nextIso });
+    setCalendarOpen(false);
+  };
+
+  const handleWhatsAppSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid) {
+      const s1Errs = stepErrors(1, r, today, arrivalText);
+      const s2Errs = stepErrors(2, r, today, arrivalText);
+      const s3Errs = stepErrors(3, r, today, arrivalText);
+      if (Object.keys(s1Errs).length) {
+        setAttemptedSteps(prev => ({ ...prev, 1: true }));
+        navigateStep(1);
+        focusFirstInvalid(s1Errs);
+      } else if (Object.keys(s2Errs).length) {
+        setAttemptedSteps(prev => ({ ...prev, 2: true }));
+        navigateStep(2);
+        focusFirstInvalid(s2Errs);
+      } else {
+        setAttemptedSteps(prev => ({ ...prev, 3: true }));
+        navigateStep(3);
+        focusFirstInvalid(s3Errs);
+      }
+      return;
+    }
+    markFunnel('form_valid');
+    markFunnel('whatsapp_click');
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const copyRequest = async () => {
+    if (!valid) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(messageText);
+        setCopied('copied');
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = messageText;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) {
+        setCopied('copied');
+        return;
+      }
+    } catch {
+      // Reveal selectable textarea fallback
+    }
+    setCopied('fallback');
+    setTimeout(() => fallbackCopyRef.current?.select(), 0);
+  };
+
+  const toggleEssential = (item: string) =>
+    set({ essentials: r.essentials.includes(item) ? r.essentials.filter(x => x !== item) : [...r.essentials, item] });
+
+  const scrollBehavior = (): ScrollBehavior =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+  const scrollToForm = () => {
+    document.getElementById('find-my-stay')?.closest('section')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+  };
+
+  const removeAmenity = (id: string) => {
+    const next = { ...r.amenities };
+    delete next[id];
+    set({ amenities: next });
+  };
+
+  const scrollToAmenities = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    document.getElementById('amenities')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+    document.getElementById('amenities-h')?.focus({ preventScroll: true });
+  };
+
+  const checkoutText = formatCheckoutText(r.from, r.nights);
+  const unitsNum = Number(r.units);
+  const validUnits = Number.isInteger(unitsNum) && unitsNum > 0 ? unitsNum : undefined;
+  const estTotal = r.budget.band && r.budget.band !== 'flexible' ? estimatedTotal(r.budget, r.nights, validUnits) : null;
+  const dailyBudgetSummary = dailyBudgetText({ ...r.budget, flexible: false });
+  const depositSummary = depositText({ low: r.lowDeposit, max: r.maxDeposit });
+  const selectedCalendarDate = r.from && isValid(parseISO(r.from)) ? parseISO(r.from) : undefined;
+
+  const stepErr = (k: string) =>
+    attemptedSteps[step] && currentStepErrors[k] ? (
+      <p className="validation-error" id={`err-${k}`} role="alert">
+        {currentStepErrors[k]}
+      </p>
+    ) : null;
+
+  const describedBy = (k: string) => (attemptedSteps[step] && currentStepErrors[k] ? `err-${k}` : undefined);
+
   return (
     <div className="sr-page">
-      <header className="sr-header page-width"><a href="/stay-request" className="wordmark" aria-label="xplore by Gharpayy">xplore<small>BY GHARPAYY</small></a><nav aria-label="Help"><a href="#how">How it works</a><a href="#privacy">Privacy</a></nav></header>
+      <header className="sr-header page-width">
+        <a href="/stay-request" className="sr-logo" aria-label="TOLIV">
+          <img src="/favicon.svg" alt="" width={36} height={36} />
+          <span>TOLIV<span className="sr-logo-dot">.</span></span>
+        </a>
+        <nav aria-label="Help">
+          <a href="#how">How it works</a>
+          <a href="#privacy">Privacy</a>
+        </nav>
+      </header>
+
       <main>
         <section className="sr-hero page-width">
           <div className="sr-hero-copy">
             <span className="hero-kicker">BENGALURU · 5–28 NIGHTS</span>
-            <h1>A place to stay. <em>Whatever brings you to Bengaluru.</em></h1>
+            <h1>
+              A place to stay. <em>Whatever brings you to Bengaluru.</em>
+            </h1>
             <p>Furnished stays for 5–28 nights. Tell us what you need. We’ll help you find the right fit.</p>
-            <ul className="sr-trust" aria-label="What xplore offers"><li><Wallet />Low-deposit options</li><li><Sofa />Furnished stays</li><li><CalendarRange />5–28 nights</li><li><HeartHandshake />Personalised assistance</li></ul>
-            <ul className="sr-points"><li><Check />No login, no payment</li><li><Check />Options curated by the Gharpayy team</li><li><Check />Availability and complete price confirmed with you</li></ul>
+            <ul className="sr-points">
+              <li>
+                <Check aria-hidden />
+                No login, no payment
+              </li>
+              <li>
+                <Check aria-hidden />
+                Options curated by the TOLIV team
+              </li>
+              <li>
+                <Check aria-hidden />
+                Availability and complete price confirmed with you
+              </li>
+            </ul>
+            <ol className="sr-steplist" aria-label="Form progress">
+              {STEPS.map(s => {
+                const state = s === step ? 'current' : s < step || returnToReview ? 'done' : 'upcoming';
+                return (
+                  <li key={s} data-state={state} aria-current={s === step ? 'step' : undefined}>
+                    <span>{STEP_META[s].title}</span>
+                    {state === 'done' && <Check aria-hidden className="sr-steplist-check" />}
+                  </li>
+                );
+              })}
+            </ol>
           </div>
-          <form ref={formRef} className="sr-form" id="find-my-stay" noValidate onSubmit={e => e.preventDefault()} aria-labelledby="sr-form-title">
-            <h2 id="sr-form-title">Tell us what you need</h2>
-            <label className="field-label">Area or landmark<select data-field="area" aria-invalid={Boolean(attempted && errors['area'])} aria-describedby={describedBy('area')} value={r.area} onChange={e => set({ area: e.target.value })}><option value="">Choose an area</option><option>Other / not sure</option>{localityGuide.map(l => <optgroup key={l.name} label={l.name}><option value={l.name}>{l.name} (anywhere)</option>{l.landmarks.map(m => <option key={m} value={`${l.name} · near ${m}`}>Near {m}</option>)}</optgroup>)}</select></label>{err('area')}
-            <div className="sr-row">
-              <label className="field-label">Arrival date<Input data-field="from" type="date" min={iso(new Date())} disabled={r.flexibleDates} aria-invalid={Boolean(attempted && errors['from'])} aria-describedby={describedBy('from')} value={r.from} onChange={e => set({ from: e.target.value })} /></label>
-              <label className="field-label">Checkout<Input type="date" readOnly value={!r.flexibleDates && r.from && Number.isInteger(r.nights) ? addNights(r.from, r.nights) : ''} aria-label="Checkout, calculated from duration" /></label>
+
+          <div className="sr-form-card" id="find-my-stay">
+            <div className="sr-card-head">
+              <h2 id="sr-step-heading" ref={stepHeadingRef} tabIndex={-1} className="sr-step-heading" aria-live="polite">
+                {STEP_META[step].title}
+              </h2>
             </div>
-            <label className="checkbox-label"><input type="checkbox" checked={r.flexibleDates} onChange={e => set({ flexibleDates: e.target.checked, from: e.target.checked ? '' : r.from })} />My dates are flexible</label>{err('from')}
-            <label className="field-label">Nights ({stayConfig.minimumNights}–{stayConfig.maximumNights}, inclusive)<Input data-field="nights" type="number" inputMode="numeric" min={5} max={28} step={1} aria-invalid={Boolean(attempted && errors['nights'])} aria-describedby={describedBy('nights')} value={Number.isFinite(r.nights) ? r.nights : ''} onChange={e => set({ nights: e.target.value === '' ? NaN : Number(e.target.value) })} /></label>
-            <div className="duration-presets" aria-label="Duration presets">{stayConfig.presets.map(n => <Button type="button" key={n} size="sm" variant={r.nights === n ? 'default' : 'outline'} onClick={() => set({ nights: n })}>{n === 28 ? '1 month' : `${n} nights`}</Button>)}</div><p className="fine-print">1 month = 28 nights</p>{err('nights')}
-            <div className="sr-row">
-              <label className="field-label">Guests<Input data-field="guests" type="number" inputMode="numeric" min={1} max={12} value={Number.isFinite(r.guests) ? r.guests : ''} aria-invalid={Boolean(attempted && errors['guests'])} onChange={e => set({ guests: e.target.value === '' ? NaN : Number(e.target.value) })} /></label>
-              <label className="field-label">What brings you here?<select data-field="purpose" value={r.purpose} aria-invalid={Boolean(attempted && errors['purpose'])} aria-describedby={describedBy('purpose')} onChange={e => set({ purpose: e.target.value })}><option value="">Choose a purpose</option>{requestPurposes.map(p => <option key={p.slug} value={p.slug}>{p.label}</option>)}</select></label>
-            </div>{err('guests')}{err('purpose')}
-            <div className="sr-row">
-              <label className="field-label">Stay type<select data-field="stay" value={r.category} aria-invalid={Boolean(attempted && errors['stay'])} aria-describedby={describedBy('stay')} onChange={e => set({ category: e.target.value })}><option value="">Choose</option>{stayCategories.map(c => <option key={c}>{c}</option>)}</select></label>
-              <label className="field-label">Accommodation<select value={r.accommodation} onChange={e => set({ accommodation: e.target.value })}><option value="">Choose</option>{accommodationTypes.map(c => <option key={c}>{c}</option>)}</select></label>
-            </div>{err('stay')}
-            <div data-field="budget" tabIndex={-1}><BudgetFields idPrefix="sr-budget" value={r.budget} nights={Number.isInteger(r.nights) ? r.nights : undefined} onChange={budget => set({ budget })} showTotal={false} showError={attempted} /></div>
-            {attempted && errors['budget'] && !r.budget.band && err('budget')}
-            <label className="checkbox-label"><input type="checkbox" checked={r.budgetFlexible} onChange={e => set({ budgetFlexible: e.target.checked })} />My budget is flexible</label>
-            <label className="checkbox-label"><input type="checkbox" checked={r.lowDeposit} onChange={e => set({ lowDeposit: e.target.checked })} />I’d prefer low-deposit options</label>
-            <p className="fine-print sr-amenity-summary" aria-live="polite">{amenityCount ? `${amenityCount} amenit${amenityCount === 1 ? 'y' : 'ies'} selected (${amenitySel.must.length} must have, ${amenitySel.nice.length} nice to have).` : 'Want specific amenities?'} <a href="#amenities">{amenityCount ? 'Edit' : 'Choose amenities'}</a></p>
-            <details className="sr-more"><summary>More details (optional) <ChevronDown /></summary>
-              <label className="field-label">Maximum refundable deposit (₹, optional)<Input data-field="deposit" type="number" inputMode="numeric" min={0} value={r.maxDeposit} aria-invalid={Boolean(attempted && errors['deposit'])} aria-describedby={describedBy('deposit')} onChange={e => set({ maxDeposit: e.target.value })} /></label>{err('deposit')}
-              <div className="sr-row">
-                <label className="field-label">Meals<select value={r.meal} onChange={e => set({ meal: e.target.value })}><option value="">No preference</option>{mealPreferences.map(x => <option key={x}>{x}</option>)}</select></label>
-                <label className="field-label">Kitchen<select value={r.kitchen} onChange={e => set({ kitchen: e.target.value })}><option value="">No preference</option>{kitchenPreferences.map(x => <option key={x}>{x}</option>)}</select></label>
-              </div>
-              <label className="field-label">Laundry<select value={r.laundry} onChange={e => set({ laundry: e.target.value })}><option value="">No preference</option>{laundryPreferences.map(x => <option key={x}>{x}</option>)}</select></label>
-              <label className="field-label">I am a<select value={r.segment} onChange={e => set({ segment: e.target.value })}><option value="">Prefer not to say</option>{segments.map(s => <option key={s}>{s}</option>)}</select></label>
-              <label className="field-label">Rooms / beds needed (optional)<Input data-field="units" type="number" inputMode="numeric" min={1} value={r.units} onChange={e => set({ units: e.target.value })} /></label>{err('units')}
-              <label className="field-label">Total budget for the stay (₹, optional)<Input type="number" inputMode="numeric" min={0} value={r.budget.total} onChange={e => set({ budget: { ...r.budget, total: e.target.value } })} /></label>
-              <fieldset><legend className="field-label">Other needs</legend><div className="grid grid-cols-2 gap-2">{essentials.map(x => <label key={x} className="checkbox-label"><input type="checkbox" checked={r.essentials.includes(x)} onChange={() => toggle(x)} />{x}</label>)}</div></fieldset>
-              <label className="field-label">Expected arrival time<Input type="time" value={r.arrival} onChange={e => set({ arrival: e.target.value })} /></label>
-              <label className="field-label">Workplace, college or landmark<Input maxLength={80} value={r.landmark} onChange={e => set({ landmark: e.target.value })} /></label>
-              <label className="field-label">Notes<Textarea maxLength={300} value={r.notes} onChange={e => set({ notes: e.target.value })} placeholder="Anything that helps us shortlist" /></label>
-              <p className="fine-print">Please don’t share medical, financial or other sensitive details here.</p>
-            </details>
-            <Button asChild size="lg" className="w-full sr-send"><a href={valid ? url : '#find-my-stay'} target="_blank" rel="noopener noreferrer" onClick={onSend}><MessageCircle />Send on WhatsApp</a></Button>
-            <Button type="button" variant="ghost" className="w-full" onClick={copy}><Copy />{copied || 'Copy my request instead'}</Button>
-            <p className="fine-print text-center" aria-live="polite">Opens WhatsApp with your request written out. Nothing is sent until you press send there.</p>
-          </form>
+            <form
+              id="sr-step-form"
+              ref={formRef}
+              className="sr-form sr-card-body"
+              noValidate
+              aria-labelledby="sr-step-heading"
+              onSubmit={e => {
+                e.preventDefault();
+                if (step < 4) handleContinue();
+              }}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && e.target instanceof HTMLElement && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') {
+                  if (step < 4) {
+                    e.preventDefault();
+                    handleContinue();
+                  }
+                }
+              }}
+            >
+                {step === 1 && (
+                  <div className="sr-fields">
+                    <div className="sr-field">
+                      <label className="field-label" htmlFor="sr-area">
+                        Area or landmark{' '}<span className="sr-req">*</span>
+                      </label>
+                      <select
+                        id="sr-area"
+                        data-field="area"
+                        aria-invalid={Boolean(attemptedSteps[1] && currentStepErrors['area'])}
+                        aria-describedby={describedBy('area')}
+                        value={r.area}
+                        onChange={e => set({ area: e.target.value })}
+                      >
+                        <option value="" disabled>
+                          Select one
+                        </option>
+                        <option value="Other / not sure">Other / not sure</option>
+                        {areaGroups.map(l => (
+                          <optgroup key={l.name} label={l.name}>
+                            <option value={l.name}>{l.name} (anywhere)</option>
+                            {l.landmarks.map(m => (
+                              <option key={m} value={`${l.name} · near ${m}`}>
+                                Near {m}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                      {stepErr('area')}
+                    </div>
+
+                    <div className="sr-field">
+                      <label className="field-label" htmlFor="sr-from">
+                        Arrival date{r.flexibleDates ? null : <>{' '}<span className="sr-req">*</span></>}
+                      </label>
+                      <div className="sr-date-row">
+                        <Input
+                          id="sr-from"
+                          data-field="from"
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="dd/mm/yyyy"
+                          aria-label="Arrival date"
+                          disabled={r.flexibleDates}
+                          aria-invalid={showFromError}
+                          aria-describedby={showFromError ? 'err-from' : undefined}
+                          value={r.flexibleDates ? '' : arrivalText}
+                          onChange={e => handleArrivalTextChange(e.target.value)}
+                        />
+                        <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                          <PopoverTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="sr-cal-btn"
+                              disabled={r.flexibleDates}
+                              aria-label="Choose arrival date from calendar"
+                            >
+                              <CalendarDays aria-hidden />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent align="end" className="w-auto p-3">
+                            <Calendar
+                              mode="single"
+                              selected={selectedCalendarDate}
+                              onSelect={handleCalendarSelect}
+                              disabled={{ before: startOfDay(new Date()) }}
+                              defaultMonth={selectedCalendarDate ?? new Date()}
+                            />
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                      <label className="checkbox-label">
+                        <input
+                          type="checkbox"
+                          checked={r.flexibleDates}
+                          onChange={e => {
+                            const checked = e.target.checked;
+                            if (checked) {
+                              setArrivalText('');
+                              set({ flexibleDates: true, from: '' });
+                            } else {
+                              set({ flexibleDates: false });
+                            }
+                          }}
+                        />
+                        My dates are flexible
+                      </label>
+                      {showFromError && fromErrorMessage && (
+                        <p className="validation-error" id="err-from" role="alert">
+                          {fromErrorMessage}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="sr-field sr-field--full">
+                      <span className="field-label">
+                        Nights ({stayConfig.minimumNights}–{stayConfig.maximumNights}, inclusive){' '}<span className="sr-req">*</span>
+                      </span>
+                      <div className="sr-segmented" role="group" aria-label="Duration presets">
+                        {stayConfig.presets.map(n => {
+                          const pressed = !customNights && r.nights === n;
+                          return (
+                            <button
+                              type="button"
+                              key={n}
+                              aria-pressed={pressed}
+                              onClick={() => {
+                                setCustomNights(false);
+                                set({ nights: n });
+                              }}
+                            >
+                              {n === 28 ? '1 month' : `${n}`}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          aria-pressed={customNights}
+                          onClick={() => {
+                            setCustomNights(true);
+                            setTimeout(() => nightsInputRef.current?.focus(), 0);
+                          }}
+                        >
+                          Other
+                        </button>
+                      </div>
+                      {customNights && (
+                        <div className="sr-nights-other">
+                          <label className="field-label" htmlFor="sr-nights">
+                            Nights ({stayConfig.minimumNights}–{stayConfig.maximumNights}, inclusive){' '}<span className="sr-req">*</span>
+                          </label>
+                          <Input
+                            ref={nightsInputRef}
+                            id="sr-nights"
+                            data-field="nights"
+                            type="number"
+                            inputMode="numeric"
+                            min={stayConfig.minimumNights}
+                            max={stayConfig.maximumNights}
+                            step={1}
+                            aria-invalid={Boolean(attemptedSteps[1] && currentStepErrors['nights'])}
+                            aria-describedby={describedBy('nights')}
+                            value={Number.isFinite(r.nights) ? r.nights : ''}
+                            onChange={e => set({ nights: e.target.value === '' ? NaN : Number(e.target.value) })}
+                          />
+                        </div>
+                      )}
+                      <div className="sr-nights-meta">
+                        <p className="fine-print">1 month = 28 nights</p>
+                        {!r.flexibleDates && checkoutText && (
+                          <p className="sr-checkout" aria-live="polite">
+                            Checkout: {checkoutText}
+                          </p>
+                        )}
+                      </div>
+                      {stepErr('nights')}
+                    </div>
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="sr-fields">
+                    <div className="sr-field">
+                      <label className="field-label" htmlFor="sr-guests">
+                        Guests{' '}<span className="sr-req">*</span>
+                      </label>
+                      <Input
+                        id="sr-guests"
+                        data-field="guests"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={12}
+                        step={1}
+                        aria-invalid={Boolean(attemptedSteps[2] && currentStepErrors['guests'])}
+                        aria-describedby={describedBy('guests')}
+                        value={Number.isFinite(r.guests) ? r.guests : ''}
+                        onChange={e => set({ guests: e.target.value === '' ? NaN : Number(e.target.value) })}
+                      />
+                      {stepErr('guests')}
+                    </div>
+
+                    <div className="sr-field">
+                      <label className="field-label" htmlFor="sr-purpose">
+                        What brings you here?{' '}<span className="sr-req">*</span>
+                      </label>
+                      <select
+                        id="sr-purpose"
+                        data-field="purpose"
+                        aria-invalid={Boolean(attemptedSteps[2] && currentStepErrors['purpose'])}
+                        aria-describedby={describedBy('purpose')}
+                        value={r.purpose}
+                        onChange={e => set({ purpose: e.target.value })}
+                      >
+                        <option value="" disabled>
+                          Select one
+                        </option>
+                        {requestPurposes.map(p => (
+                          <option key={p.slug} value={p.slug}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                      {stepErr('purpose')}
+                    </div>
+
+                    <div className="sr-row">
+                      <div className="sr-field">
+                        <label className="field-label" htmlFor="sr-stay">
+                          Stay type{' '}<span className="sr-req">*</span>
+                        </label>
+                        <select
+                          id="sr-stay"
+                          data-field="stay"
+                          aria-invalid={Boolean(attemptedSteps[2] && currentStepErrors['stay'])}
+                          aria-describedby={describedBy('stay')}
+                          value={r.category}
+                          onChange={e => set({ category: e.target.value })}
+                        >
+                          <option value="" disabled>
+                            Select one
+                          </option>
+                          {stayCategories.map(c => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="sr-field">
+                        <label className="field-label" htmlFor="sr-accommodation">
+                          Accommodation
+                        </label>
+                        <select
+                          id="sr-accommodation"
+                          data-field="accommodation"
+                          value={r.accommodation}
+                          onChange={e => set({ accommodation: e.target.value })}
+                        >
+                          <option value="" disabled>
+                            Select one
+                          </option>
+                          {accommodationTypes.map(c => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    {stepErr('stay')}
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="sr-fields sr-fields--stack">
+                    <div data-field="budget" tabIndex={-1}>
+                      <BudgetFields
+                        idPrefix="sr-budget"
+                        value={r.budget}
+                        nights={Number.isInteger(r.nights) ? r.nights : undefined}
+                        guests={Number.isInteger(r.guests) ? r.guests : 1}
+                        units={validUnits}
+                        onChange={budget => set({ budget })}
+                        showTotal={false}
+                        showError={Boolean(attemptedSteps[3])}
+                      />
+                    </div>
+                    {stepErr('budget')}
+
+                    <label className="checkbox-label">
+                      <input type="checkbox" checked={r.lowDeposit} onChange={e => set({ lowDeposit: e.target.checked })} />
+                      I’d prefer low-deposit options
+                    </label>
+
+                    <div className="sr-amenity-box">
+                      <div className="sr-amenity-box-head">
+                        <span className="field-label">Amenities</span>
+                        <a href="#amenities" className="sr-edit-link" onClick={scrollToAmenities}>
+                          Edit
+                        </a>
+                      </div>
+                      <SelectedAmenityGroups amenities={r.amenities} onRemove={removeAmenity} />
+                    </div>
+
+                    <details className="sr-more">
+                      <summary>
+                        More details (optional)
+                      </summary>
+
+                      <fieldset className="sr-more-group">
+                        <legend>Budget & deposit</legend>
+                        <label className="field-label" htmlFor="sr-max-deposit">
+                          Maximum refundable deposit (₹, optional)
+                          <Input
+                            id="sr-max-deposit"
+                            data-field="deposit"
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            aria-invalid={Boolean(attemptedSteps[3] && currentStepErrors['deposit'])}
+                            aria-describedby={describedBy('deposit')}
+                            value={r.maxDeposit}
+                            onChange={e => set({ maxDeposit: e.target.value })}
+                          />
+                        </label>
+                        {stepErr('deposit')}
+                        <div className="sr-row">
+                          <label className="field-label" htmlFor="sr-total-budget">
+                            Total budget for the stay (₹, optional)
+                            <Input
+                              id="sr-total-budget"
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              value={r.budget.total}
+                              onChange={e => set({ budget: { ...r.budget, total: e.target.value } })}
+                            />
+                          </label>
+                          <label className="field-label" htmlFor="sr-units">
+                            Rooms / beds needed (optional)
+                            <Input
+                              id="sr-units"
+                              data-field="units"
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              aria-invalid={Boolean(attemptedSteps[3] && currentStepErrors['units'])}
+                              aria-describedby={describedBy('units')}
+                              value={r.units}
+                              onChange={e => set({ units: e.target.value })}
+                            />
+                          </label>
+                        </div>
+                        {stepErr('units')}
+                      </fieldset>
+
+                      <fieldset className="sr-more-group">
+                        <legend>Meals & other needs</legend>
+                        <label className="field-label" htmlFor="sr-meal">
+                          Meals
+                          <select id="sr-meal" value={r.meal} onChange={e => set({ meal: e.target.value })}>
+                            <option value="">No preference</option>
+                            {mealPreferences.map(x => (
+                              <option key={x} value={x}>
+                                {x}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <fieldset>
+                          <legend className="field-label">Other needs</legend>
+                          <div className="sr-essentials-grid">
+                            {essentials.map(x => (
+                              <label key={x} className="checkbox-label">
+                                <input type="checkbox" checked={r.essentials.includes(x)} onChange={() => toggleEssential(x)} />
+                                {x}
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      </fieldset>
+
+                      <fieldset className="sr-more-group">
+                        <legend>Arrival & notes</legend>
+                        <div className="sr-row">
+                          <label className="field-label" htmlFor="sr-segment">
+                            I am a
+                            <select id="sr-segment" value={r.segment} onChange={e => set({ segment: e.target.value })}>
+                              <option value="">Prefer not to say</option>
+                              {segments.map(s => (
+                                <option key={s} value={s}>
+                                  {s}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="field-label" htmlFor="sr-arrival-time">
+                            Expected arrival time
+                            <Input id="sr-arrival-time" type="time" value={r.arrival} onChange={e => set({ arrival: e.target.value })} />
+                          </label>
+                        </div>
+                        <label className="field-label" htmlFor="sr-landmark">
+                          Workplace, college or landmark
+                          <Input id="sr-landmark" maxLength={80} value={r.landmark} onChange={e => set({ landmark: e.target.value })} />
+                        </label>
+                        <label className="field-label" htmlFor="sr-notes">
+                          Notes
+                          <Textarea
+                            id="sr-notes"
+                            maxLength={300}
+                            value={r.notes}
+                            onChange={e => set({ notes: e.target.value })}
+                            placeholder="Anything that helps us shortlist"
+                          />
+                        </label>
+                        <p className="fine-print">Please don’t share medical, financial or other sensitive details here.</p>
+                      </fieldset>
+                    </details>
+                  </div>
+                )}
+
+                {step === 4 && (
+                  <div className="sr-review">
+                    <section className="sr-review-group" aria-labelledby="rev-1">
+                      <div className="sr-review-head">
+                        <h3 id="rev-1">Where and when</h3>
+                        <button type="button" className="sr-edit-link" aria-label="Edit Where and when" onClick={() => editFromReview(1)}>
+                          Edit
+                        </button>
+                      </div>
+                      <dl>
+                        <div>
+                          <dt>Area</dt>
+                          <dd>{r.area || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Arrival date</dt>
+                          <dd>{r.flexibleDates ? 'My dates are flexible' : formatDisplayDate(r.from) || '—'}</dd>
+                        </div>
+                        {!r.flexibleDates && checkoutText && (
+                          <div>
+                            <dt>Checkout</dt>
+                            <dd>{checkoutText}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>Nights</dt>
+                          <dd>
+                            {r.nights} nights{r.nights === 28 ? ' (1 month)' : ''}
+                          </dd>
+                        </div>
+                      </dl>
+                    </section>
+
+                    <section className="sr-review-group" aria-labelledby="rev-2">
+                      <div className="sr-review-head">
+                        <h3 id="rev-2">Who and why</h3>
+                        <button type="button" className="sr-edit-link" aria-label="Edit Who and why" onClick={() => editFromReview(2)}>
+                          Edit
+                        </button>
+                      </div>
+                      <dl>
+                        <div>
+                          <dt>Guests</dt>
+                          <dd>{r.guests}</dd>
+                        </div>
+                        <div>
+                          <dt>Purpose</dt>
+                          <dd>{purposeLabel || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Stay type</dt>
+                          <dd>{[r.category, r.accommodation].filter(Boolean).join(' · ') || '—'}</dd>
+                        </div>
+                      </dl>
+                    </section>
+
+                    <section className="sr-review-group" aria-labelledby="rev-3">
+                      <div className="sr-review-head">
+                        <h3 id="rev-3">Budget and extras</h3>
+                        <button type="button" className="sr-edit-link" aria-label="Edit Budget and extras" onClick={() => editFromReview(3)}>
+                          Edit
+                        </button>
+                      </div>
+                      <dl>
+                        <div>
+                          <dt>Budget</dt>
+                          <dd>{dailyBudgetSummary || 'No preference'}</dd>
+                        </div>
+                        {depositSummary && (
+                          <div>
+                            <dt>Deposit</dt>
+                            <dd>{depositSummary}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>Amenities</dt>
+                          <dd>
+                            <SelectedAmenityGroups amenities={r.amenities} />
+                          </dd>
+                        </div>
+                        {(r.meal || r.essentials.length > 0 || r.segment || r.landmark || r.notes || r.budget.total || r.units || r.arrival) && (
+                          <div>
+                            <dt>More details</dt>
+                            <dd>
+                              {[
+                                r.meal,
+                                r.essentials.join(', '),
+                                r.segment,
+                                r.units ? `${r.units} room/bed(s)` : '',
+                                r.budget.total ? `Total ₹${Number(r.budget.total).toLocaleString('en-IN')}` : '',
+                                r.arrival ? `Arrive ${r.arrival}` : '',
+                                r.landmark,
+                                r.notes,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    </section>
+
+                  </div>
+                )}
+
+                {step === 4 && copied === 'fallback' && (
+                  <div className="sr-copy-fallback" role="region" aria-label="Copy request text">
+                    <p className="fine-print">Copy unavailable — use WhatsApp</p>
+                    <Textarea ref={fallbackCopyRef} readOnly rows={4} value={messageText} onFocus={e => e.target.select()} />
+                  </div>
+                )}
+            </form>
+
+            <div className="sr-card-foot" data-step={step}>
+              {step < 4 ? (
+                <>
+                  {(step > 1 || returnToReview) && (
+                    <button type="button" className="sr-btn-text" onClick={handleBack}>
+                      Back
+                    </button>
+                  )}
+                  <button type="submit" form="sr-step-form" className="sr-btn-primary">
+                    {returnToReview ? 'Continue to review' : 'Continue'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="sr-estimate-box">
+                    {estTotal ? (
+                      <p className="sr-estimate-amount">
+                        Estimated total: <strong>{estTotal.label}</strong>
+                      </p>
+                    ) : (
+                      <p className="sr-estimate-amount">
+                        Estimated total: <strong>{r.budget.band === 'flexible' ? 'Flexible / not sure' : 'No preference'}</strong>
+                      </p>
+                    )}
+                    <p className="sr-disclaimer">A preference only — not a quote, price or availability.</p>
+                  </div>
+                  <button type="button" className="sr-btn-text" onClick={handleBack}>
+                    Back
+                  </button>
+                  <button type="button" className="sr-btn-link" onClick={copyRequest}>
+                    {copied === 'copied' ? 'Copied' : 'Copy my request'}
+                  </button>
+                  <form
+                    id="sr-wa-form"
+                    className="sr-wa-form"
+                    action="https://wa.me/918307396042"
+                    method="get"
+                    target="_blank"
+                    onSubmit={handleWhatsAppSubmit}
+                  >
+                    <input type="hidden" name="text" value={messageText} />
+                    <button type="submit" className="sr-btn-primary sr-send">
+                      Send request on WhatsApp
+                    </button>
+                  </form>
+                  <p className="fine-print sr-send-note" aria-live="polite">
+                    Opens WhatsApp with your request written out. Nothing is sent until you press send there.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
         </section>
-        <section className="page-width sr-section" aria-labelledby="who"><span className="eyebrow">WHO IT’S FOR</span><h2 id="who">Whatever the reason, there’s a stay for it.</h2><ul className="sr-chips">{requestPurposes.filter(p => p.slug !== 'other').map(p => <li key={p.slug}><button type="button" onClick={() => { set({ purpose: p.slug }); scrollToForm(); }}>{p.label}</button></li>)}</ul></section>
-        <section className="page-width sr-section sr-deposit" aria-labelledby="deposit-h"><span className="eyebrow">LOW-DEPOSIT OPTIONS</span><h2 id="deposit-h">Move in with less. Live with more.</h2>
-          <div className="sr-deposit-grid"><p>Moving for a few weeks shouldn’t mean locking up a big deposit. Tell us you’d prefer a low deposit — and the most you’re comfortable with — and the team will look for options that fit.</p>
-          <ul><li><Check />Low-deposit options are available at selected properties, depending on the property and your dates.</li><li><Check />Any deposit amount is stated in your written quote before you decide — we don’t promise a fixed or zero deposit.</li><li><Check />Refund terms for any refundable deposit are confirmed with you separately, in writing.</li></ul>
-          <Button type="button" variant="outline" onClick={() => { set({ lowDeposit: true }); scrollToForm(); }}>Ask for low-deposit options <ArrowRight /></Button></div></section>
-        <section className="page-width sr-section" id="amenities" aria-labelledby="amenities-h"><span className="eyebrow">AMENITIES</span><h2 id="amenities-h">Everything you need for everyday life.</h2>
-          <p className="sr-lede">Tap what matters to you: once for <strong>Must have</strong>, again for <strong>Nice to have</strong>, again to clear. These are your preferences — what each property actually includes is confirmed with you before you book.</p>
-          <div className="sr-amenities">{amenityGroups.map(g => <div key={g.id} className="sr-amenity-group"><h3>{g.title}</h3><ul>{g.items.map(a => { const Icon = icons[a.icon as keyof typeof icons]; const pr = r.amenities[a.id]; return <li key={a.id}><button type="button" className="sr-amenity" data-priority={pr ?? 'none'} aria-pressed={Boolean(pr)} aria-label={`${a.label}${pr === 'must' ? ', must have' : pr === 'nice' ? ', nice to have' : ''}`} onClick={() => set({ amenities: cycleAmenity(r.amenities, a.id) })}>{Icon && <Icon aria-hidden />}<span className="sr-amenity-text"><strong>{a.label}</strong><span>{a.benefit}</span><small>{amenitySourceLabel(a.source)}</small></span>{pr && <em className="sr-priority">{pr === 'must' ? 'Must have' : 'Nice to have'}</em>}</button></li>; })}</ul></div>)}</div>
-          <div className="sr-amenity-cta"><p className="fine-print">No amenity is included everywhere. Selected amenities go into your WhatsApp request so the team can shortlist accordingly.</p><Button type="button" onClick={scrollToForm}>Find my stay <ArrowRight /></Button></div></section>
-        <section className="page-width sr-section" aria-labelledby="types"><span className="eyebrow">TYPES OF STAY</span><h2 id="types">Tell us how you like to live.</h2><div className="sr-types"><div><h3>Stay type</h3><p>{stayCategories.slice(0, 3).join(' · ')}</p></div><div><h3>Accommodation</h3><p>{accommodationTypes.slice(0, 8).join(' · ')}</p></div><div><h3>Family-friendly</h3><p>Share it as a preference. Suitability is confirmed by the team; it is not a promise that one is available.</p></div></div></section>
-        <section className="page-width sr-section" id="how" aria-labelledby="how-h"><span className="eyebrow">HOW IT WORKS</span><h2 id="how-h">Three simple steps.</h2><ol className="sr-steps"><li><strong>1</strong><h3>Tell us your needs</h3><p>Area, dates, guests, purpose and budget — a minute or two.</p></li><li><strong>2</strong><h3>Our team curates options</h3><p>People, not an algorithm, shortlist stays that could fit.</p></li><li><strong>3</strong><h3>Confirm availability and quote</h3><p>You get the complete price and terms before deciding anything.</p></li></ol></section>
-        <section className="page-width sr-section sr-privacy" id="privacy"><ShieldCheck /><div><h2>Your details stay with you.</h2><p>This page doesn’t ask for your name, phone or login, and keeps nothing about you in its address. Your request only reaches Gharpayy if you send it from WhatsApp yourself. Budgets are preferences, not quotes; availability and prices are always confirmed by the team.</p></div></section>
+
+        <section className="page-width sr-section" aria-labelledby="who">
+          <span className="eyebrow">WHO IT’S FOR</span>
+          <h2 id="who">Whatever the reason, there’s a stay for it.</h2>
+          <ul className="sr-chips">
+            {requestPurposes
+              .filter(p => p.slug !== 'other')
+              .map(p => (
+                <li key={p.slug}>
+                  <button
+                    type="button"
+                    aria-pressed={r.purpose === p.slug}
+                    onClick={() => {
+                      set({ purpose: p.slug });
+                      scrollToForm();
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </section>
+
+        <section className="page-width sr-section sr-deposit" aria-labelledby="deposit-h">
+          <span className="eyebrow">LOW-DEPOSIT OPTIONS</span>
+          <h2 id="deposit-h">Move in with less. Live with more.</h2>
+          <div className="sr-deposit-grid">
+            <p>
+              Moving for a few weeks shouldn’t mean locking up a big deposit. Tell us you’d prefer a low deposit — and the most you’re comfortable with — and the
+              team will look for options that fit.
+            </p>
+            <ul>
+              <li>
+                <Check aria-hidden />
+                Low-deposit options are available at selected properties, depending on the property and your dates.
+              </li>
+              <li>
+                <Check aria-hidden />
+                Any deposit amount is stated in your written quote before you decide — we don’t promise a fixed or zero deposit.
+              </li>
+              <li>
+                <Check aria-hidden />
+                Refund terms for any refundable deposit are confirmed with you separately, in writing.
+              </li>
+            </ul>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                set({ lowDeposit: true });
+                scrollToForm();
+              }}
+            >
+              Ask for low-deposit options <ArrowRight aria-hidden />
+            </Button>
+          </div>
+        </section>
+
+        <section className="page-width sr-section" id="amenities" aria-labelledby="amenities-h">
+          <span className="eyebrow">AMENITIES</span>
+          <h2 id="amenities-h" tabIndex={-1}>
+            Everything you need for everyday life.
+          </h2>
+          <p className="sr-lede sr-amenity-instruction">
+            Tap what matters to you: once for <strong>Must have</strong>, again for <strong>Nice to have</strong>, again to clear. These are your preferences —
+            what each property actually includes is confirmed with you before you book.
+          </p>
+          <ul className="sr-amenity-legend" aria-label="Amenity chip states">
+            <li>
+              <span className="sr-amenity-chip" data-priority="none">
+                <span>Tap</span>
+              </span>
+            </li>
+            <li>
+              <span className="sr-amenity-chip" data-priority="must">
+                <span>Tap once</span>
+                <em className="sr-chip-badge">Must have</em>
+              </span>
+            </li>
+            <li>
+              <span className="sr-amenity-chip" data-priority="nice">
+                <span>Tap twice</span>
+                <em className="sr-chip-badge">Nice to have</em>
+              </span>
+            </li>
+          </ul>
+          <ul className="sr-amenity-chips">
+            {allAmenities.map(a => {
+              const pr = r.amenities[a.id];
+              return (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    className="sr-amenity-chip"
+                    data-priority={pr ?? 'none'}
+                    aria-pressed={Boolean(pr)}
+                    aria-label={`${a.label}${pr === 'must' ? ', must have' : pr === 'nice' ? ', nice to have' : ''}`}
+                    onClick={() => set({ amenities: cycleAmenity(r.amenities, a.id) })}
+                  >
+                    <span>{a.label}</span>
+                    {pr && <em className="sr-chip-badge">{pr === 'must' ? 'Must have' : 'Nice to have'}</em>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="fine-print sr-amenity-note">
+            Available at selected properties. No amenity is included everywhere. Selected amenities go into your WhatsApp request so the team can shortlist
+            accordingly.
+          </p>
+        </section>
+
+        <section className="page-width sr-section" aria-labelledby="types">
+          <span className="eyebrow">TYPES OF STAY</span>
+          <h2 id="types">Tell us how you like to live.</h2>
+          <div className="sr-types">
+            <div>
+              <h3>Stay type</h3>
+              <p>{stayCategories.slice(0, 3).join(' · ')}</p>
+            </div>
+            <div>
+              <h3>Accommodation</h3>
+              <p>{accommodationTypes.slice(0, 8).join(' · ')}</p>
+            </div>
+            <div>
+              <h3>Family-friendly</h3>
+              <p>Share it as a preference. Suitability is confirmed by the team; it is not a promise that one is available.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="page-width sr-section" id="how" aria-labelledby="how-h">
+          <span className="eyebrow">HOW IT WORKS</span>
+          <h2 id="how-h">Three simple steps.</h2>
+          <ol className="sr-steps">
+            <li>
+              <strong>1</strong>
+              <h3>Tell us your needs</h3>
+              <p>Area, dates, guests, purpose and budget — a minute or two.</p>
+            </li>
+            <li>
+              <strong>2</strong>
+              <h3>Our team curates options</h3>
+              <p>People, not an algorithm, shortlist stays that could fit.</p>
+            </li>
+            <li>
+              <strong>3</strong>
+              <h3>Confirm availability and quote</h3>
+              <p>You get the complete price and terms before deciding anything.</p>
+            </li>
+          </ol>
+        </section>
+
+        <section className="page-width sr-section sr-privacy" id="privacy">
+          <ShieldCheck aria-hidden />
+          <div>
+            <h2>Your details stay with you.</h2>
+            <p>
+              This page doesn’t ask for your name, phone or login, and keeps nothing about you in its address. Your request only reaches TOLIV if you send it
+              from WhatsApp yourself. Budgets are preferences, not quotes; availability and prices are always confirmed by the team.
+            </p>
+          </div>
+        </section>
       </main>
-      <footer className="page-width sr-footer"><span>xplore by Gharpayy · Bengaluru</span><a href="#privacy">Privacy</a></footer>
-      <div className="sr-sticky"><Button size="lg" className="w-full" onClick={scrollToForm}>Find my stay <ArrowRight /></Button></div>
+
+      <footer className="page-width sr-footer">
+        <span>TOLIV · Bengaluru</span>
+        <a href="#privacy">Privacy</a>
+      </footer>
     </div>
   );
 }

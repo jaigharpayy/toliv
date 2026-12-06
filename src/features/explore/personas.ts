@@ -100,7 +100,7 @@ const journeyDefinitions: Persona[] = [
   {
     slug: 'caregiver-visitor', name: 'Supporting someone you care for', shortName: 'Caregiver',
     headline: 'A calmer base while you show up for someone.',
-    intro: 'A practical furnished stay for family caregivers and visitors. xplore provides accommodation discovery only, not medical advice or services.',
+    intro: 'A practical furnished stay for family caregivers and visitors. TOLIV provides accommodation discovery only, not medical advice or services.',
     job: 'Find a practical temporary home base while supporting a family member or visiting someone in Bengaluru.', pain: 'Unfamiliar dates and daily responsibilities leave little energy for complex accommodation arrangements.',
     outcomes: ['Clear house policies', 'Kitchen and laundry options', 'A transparent stay duration and total'], duration: '5–28 nights; choose dates around your own plans', suggestedNights: 14,
     q: 'YPR', type: 'All stays', amenities: ['Kitchen', 'Laundry'], collection: '', inventoryIds: [],
@@ -149,8 +149,8 @@ export function personaSearch(persona: Persona, from = ''): SearchValues {
 }
 
 export const commonFaqs = [
- { question: 'What does the displayed price mean?', answer: 'General monthly PG bands are published by Gharpayy, not nightly rates or exact xplore quotes. A property price appears only when its official source ties that range to the property. Request the total for your dates, room, deposit and inclusions directly. Public location pages advertise 1–12 month stays; shorter requests require confirmation.' },
+ { question: 'What does the displayed price mean?', answer: 'General monthly PG bands are published by TOLIV, not nightly rates or exact TOLIV quotes. A property price appears only when its official source ties that range to the property. Request the total for your dates, room, deposit and inclusions directly. Public location pages advertise 1–12 month stays; shorter requests require confirmation.' },
  { question: 'Why not a hotel or a standard rental?', answer: 'Hotels can suit short visits; rentals can suit a settled long-term address. Compare your actual dates, location, setup costs, deposit and written agreement. No option is universally better or cheaper.' },
- { question: 'Can I extend the stay?', answer: 'Propose extra dates in your local plan, then ask Gharpayy for availability, a fresh quote and approval. No extension is guaranteed.' },
- { question: 'Where do these listings and photos come from?', answer: 'Property names and matched photographs come from official Gharpayy location pages, with source links and retrieval dates. Room suitability and availability still need confirmation. No ratings or verification claims are supplied.' },
+ { question: 'Can I extend the stay?', answer: 'Propose extra dates in your local plan, then ask TOLIV for availability, a fresh quote and approval. No extension is guaranteed.' },
+ { question: 'Where do these listings and photos come from?', answer: 'Property names and matched photographs come from official TOLIV location pages, with source links and retrieval dates. Room suitability and availability still need confirmation. No ratings or verification claims are supplied.' },
 ];

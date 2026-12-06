@@ -21,12 +21,12 @@ describe('final release duration rules', () => {
 });
 describe('explicit WhatsApp handoff',()=>{
  it('uses the exact single phone and encoded message contract',()=>{
-  const text='Hi Gharpayy! I’m interested in an xplore stay.\n\nSTAY REQUEST\nProperty: Bellavent Coed\nArea: Bellandur\nRoom type: Private\nCheck-in: 2027-01-05\nCheck-out: 2027-02-02\nDuration: 28 nights (1 month)\nGuests: 2\nBudget: ₹30,000 total INR\nPurpose: internship\nProperty link: '+canonicalListingUrl('bellavent-coed')+'\nPlease confirm availability and the complete stay price.';
+  const text='Hi TOLIV! I’m interested in a TOLIV stay.\n\nSTAY REQUEST\nProperty: Bellavent Coed\nArea: Bellandur\nRoom type: Private\nCheck-in: 2027-01-05\nCheck-out: 2027-02-02\nDuration: 28 nights (1 month)\nGuests: 2\nBudget: ₹30,000 total INR\nPurpose: internship\nProperty link: '+canonicalListingUrl('bellavent-coed')+'\nPlease confirm availability and the complete stay price.';
   expect(contactLink(stay(),{...searchDefaults,room:'Private',from:FROM,to:'2027-02-02',guests:2,budget:'30000',purpose:'internship'})).toBe('https://wa.me/918307396042?text='+encodeURIComponent(text));
  });
  it('omits unknown and empty fields',()=>{
   const text=new URL(buildWhatsAppUrl({property:' ',area:'Bellandur',budget:'',journey:'',guests:NaN})).searchParams.get('text');
-  expect(text).toBe('Hi Gharpayy! I’m interested in an xplore stay.\n\nSTAY REQUEST\nArea: Bellandur\nPlease confirm availability and the complete stay price.');
+  expect(text).toBe('Hi TOLIV! I’m interested in a TOLIV stay.\n\nSTAY REQUEST\nArea: Bellandur\nPlease confirm availability and the complete stay price.');
  });
  it('removes query/private data, hash and URL credentials from property links',()=>expect(cleanPropertyLink('https://person:secret@example.com/explore/stay/bell?phone=private#profile')).toBe('https://example.com/explore/stay/bell'));
  it('does not include local-profile data in listing handoffs',()=>{

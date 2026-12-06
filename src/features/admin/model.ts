@@ -974,7 +974,7 @@ export function applyAction(previous: Workspace, action: Action): Workspace {
         to: addNights(start, 60),
         nightly: 1000,
         approved: true,
-        source: "Synthetic training rate — not Gharpayy pricing",
+        source: "Synthetic training rate — not TOLIV pricing",
       });
       w.enquiries.push({
         ...blankEnquiry(),

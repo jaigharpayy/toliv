@@ -1,5 +1,5 @@
 // Shared amenity and deposit preferences. These are customer wishes, never confirmed property inclusions.
-// "official-card" = the phrase appears on official Gharpayy property cards ("Meals Too", "Always Clean"),
+// "official-card" = the phrase appears on official TOLIV property cards ("Meals Too", "Always Clean"),
 // which is still property-specific; everything else is "selected" (available at selected properties only).
 export type AmenitySource = 'official-card' | 'selected';
 export interface Amenity { id: string; label: string; icon: string; benefit: string; source: AmenitySource }
@@ -31,7 +31,7 @@ export const amenityGroups: { id: string; title: string; items: Amenity[] }[] = 
   ] },
 ];
 export const allAmenities = amenityGroups.flatMap(g => g.items);
-export const amenitySourceLabel = (s: AmenitySource) => s === 'official-card' ? 'Listed on some Gharpayy property cards — confirm per property' : 'Available at selected properties — tell us what you need';
+export const amenitySourceLabel = (s: AmenitySource) => s === 'official-card' ? 'Listed on some TOLIV property cards — confirm per property' : 'Available at selected properties — tell us what you need';
 
 export type AmenityPriority = 'must' | 'nice';
 export type AmenitySelection = Record<string, AmenityPriority>;
