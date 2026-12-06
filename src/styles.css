@@ -1137,7 +1137,7 @@ select { border: 1px solid var(--border); border-radius: 6px; background: var(--
 }
 @media (min-width:960px) {
   .sr-hero { --pad-x:clamp(24px, 3.4vw, 48px); --pad-y:clamp(16px, 4svh, 40px); flex-direction:row; }
-  .sr-hero-copy { width:clamp(360px, 30vw, 440px); flex:none; display:flex; flex-direction:column; overflow-y:auto; padding:clamp(20px, 4.4svh, 44px) clamp(24px, 2.8vw, 40px); }
+  .sr-hero-copy { width:clamp(360px, 33vw, 484px); flex:none; display:flex; flex-direction:column; overflow-y:auto; padding:clamp(20px, 4.4svh, 44px) clamp(24px, 2.8vw, 40px); }
   .sr-hero h1 { font-size:clamp(24px, 4.2svh, 38px); }
   .sr-steplist { margin-top:auto; padding-top:clamp(20px, 4svh, 40px); display:grid; grid-template-columns:none; gap:clamp(2px, .6svh, 6px); }
   .sr-steplist li { flex-direction:row; align-items:center; gap:8px; font-size:14px; padding:clamp(6px, 1.2svh, 10px) 0 clamp(6px, 1.2svh, 10px) 16px; border-left:3px solid transparent; }
