@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Building2, Check, Home, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -11,12 +12,29 @@ export function DiscoveryPage() {
   const navigate = useNavigate();
   const relocationPersona = personas.find(persona => persona.slug === 'relocating-employee');
   const relocationSearch = relocationPersona ? personaSearch(relocationPersona) : searchDefaults;
+  const heroPhoto = photos[0];
+  const [heroImgFailed, setHeroImgFailed] = useState(!heroPhoto);
+  const heroImgRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    setHeroImgFailed(!heroPhoto);
+    const img = heroImgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) {
+      setHeroImgFailed(true);
+    }
+  }, [heroPhoto]);
   return (
     <>
       <section className="home-hero page-width">
-        <img src={photos[0]} alt="Bellavent Coed, Bellandur — official TOLIV property photograph" />
-        <span className="photo-label">BELLAVENT COED · BELLANDUR</span>
+        {heroPhoto && !heroImgFailed && (
+          <img
+            ref={heroImgRef}
+            src={heroPhoto}
+            alt="Bellavent Coed, Bellandur — official TOLIV property photograph"
+            onError={() => setHeroImgFailed(true)}
+          />
+        )}
         <div className="home-hero-copy">
+          <span className="photo-label">BELLAVENT COED · BELLANDUR</span>
           <span className="hero-kicker">A HOME FOR EVERYTHING LIFE BRINGS NEXT.</span>
           <h1>New city. New chapter.<br /><em>Somewhere to call home.</em></h1>
           <p>Furnished longer stays for the moves, beginnings and in-between moments that bring you to Bengaluru.</p>
@@ -38,7 +56,7 @@ export function DiscoveryPage() {
         <aside><span className="eyebrow">A GENTLER LANDING</span><p>Arrival essentials. First-workday planning. A permanent-home checklist. Optional next steps, only if you ask.</p><Link to="/relocate">See the relocation checklist <ArrowRight /></Link></aside>
       </section>
       <section className="page-width locality-section"><div className="section-heading"><div><span className="eyebrow">FIND YOUR NEIGHBOURHOOD</span><h2>A little closer to everyday life.</h2></div></div><div className="locality-grid">{localities.map(locality => <Link key={locality} to="/explore/search" search={{...searchDefaults,q:locality}}>{locality}<ArrowRight/></Link>)}</div></section>
-      <section className="page-width inventory-section"><div className="section-heading"><div><span className="eyebrow">PUBLISHED MONTHLY PG GUIDANCE</span><h2>A starting point, not your stay quote.</h2><p>Monthly PG categories published by TOLIV. Your dates, room, deposit and inclusions need a separate quote.</p></div></div><div className="stay-grid">{monthlyPgBands.map(band => <div key={band.name}><h3>{band.name}</h3><p>{money(band.min)}–{money(band.max)} / month</p></div>)}</div><p className="fine-print mt-4">TOLIV public pricing · Retrieved 2026-12-04. Location pages advertise 1–12 month stays; 5–28-night requests are subject to confirmation.</p></section>
+      <section className="page-width inventory-section"><div className="section-heading"><div><span className="eyebrow">PUBLISHED MONTHLY PG GUIDANCE</span><h2>A starting point, not your stay quote.</h2><p>Monthly PG categories published by TOLIV. Your dates, room, deposit and inclusions need a separate quote.</p></div></div><div className="stay-grid pg-bands-grid">{monthlyPgBands.map(band => <div key={band.name} className="pg-band-card"><h3>{band.name}</h3><p className="pg-band-price"><span className="pg-band-amount">{money(band.min)}–{money(band.max)}</span><span className="pg-band-unit"> / month</span></p></div>)}</div><p className="fine-print mt-4">TOLIV public pricing · Retrieved 2026-12-04. Location pages advertise 1–12 month stays; 5–28-night requests are subject to confirmation.</p></section>
       <WhyXplore />
       <section className="handoff-section page-width">
         <div><Building2 /><span className="eyebrow">FOR HR & PEOPLE OPS</span><h2>Give every new joiner a softer landing.</h2><p>Plan an arrival window and proposed allowance. Sponsorship and room arrangements remain subject to employer and TOLIV approval.</p><Button variant="outline" asChild><Link to="/companies">Plan company stays <ArrowRight /></Link></Button></div>
