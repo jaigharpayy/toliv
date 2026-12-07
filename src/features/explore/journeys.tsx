@@ -8,14 +8,14 @@ import { commonFaqs, getPersona, personaSearch, personas, type Persona } from '.
 import { personaFaqs } from './persona-faqs';
 
 export function PersonaStrip({ detailed = false }: { detailed?: boolean }) {
-  return (
+  const strip = (
     <div className={detailed ? 'persona-directory' : 'persona-strip'}>
       {personas.map((persona) => (
         <Link
           key={persona.slug}
           to="/journeys/$slug"
           params={{ slug: persona.slug }}
-          className={detailed ? 'persona-directory-card' : `persona-chip ${persona.priority ? 'persona-priority' : ''}`}
+          className={detailed ? 'persona-directory-card' : 'persona-chip'}
         >
           {detailed && <span className="eyebrow">{persona.duration}</span>}
           <strong>{persona.shortName}</strong>
@@ -24,6 +24,7 @@ export function PersonaStrip({ detailed = false }: { detailed?: boolean }) {
       ))}
     </div>
   );
+  return detailed ? strip : <div className="persona-strip-wrap">{strip}</div>;
 }
 
 export function WhyXplore() {

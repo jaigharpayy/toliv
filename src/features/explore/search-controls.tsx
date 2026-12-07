@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Search, MapPin, CalendarDays, Users, SlidersHorizontal, Check } from 'lucide-react';
 import { parseISO, isValid, format, addDays } from 'date-fns';
@@ -6,9 +6,10 @@ import type { DateRange } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { destinations, dateError, iso, nights, stayConfig, amenityOptions, propertyTypes, searchDefaults, money, minimumNightsFor, type SearchValues } from './inventory';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from '@/components/ui/sheet';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { destinations, dateError, iso, nights, stayConfig, amenityOptions, propertyTypes, searchDefaults, minimumNightsFor, type SearchValues } from './inventory';
 import { GuestSelector } from './shared';
 import { personas } from './personas';
 import { BudgetFields } from './budget-fields';
@@ -16,23 +17,106 @@ import { accommodationTypes, segments } from '@/features/stay-request/requiremen
 
 export function DateRangePicker({ from, to, onChange, minimum = stayConfig.minimumNights }: { from: string; to: string; minimum?: number; onChange: (from: string, to: string) => void }) {
   const [open, setOpen] = useState(false);
+  const [applyAttempted, setApplyAttempted] = useState(false);
+  const isMobile = useIsMobile();
   const selected: DateRange | undefined = from && isValid(parseISO(from)) ? { from: parseISO(from), ...(to && isValid(parseISO(to)) ? { to: parseISO(to) } : {}) } : undefined;
   const error = dateError(from, to, minimum);
   const count = nights(from, to);
+  const showValidation = Boolean(error) && (applyAttempted || (Boolean(from) && Boolean(to)));
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) setApplyAttempted(false);
+  };
+
+  const handleDatesChange = (nextFrom: string, nextTo: string) => {
+    onChange(nextFrom, nextTo);
+    if (!dateError(nextFrom, nextTo, minimum)) {
+      setApplyAttempted(false);
+    }
+  };
+
   const quickDates = (duration: number) => {
     const start = selected?.from ?? addDays(new Date(), 1);
-    onChange(iso(start), iso(addDays(start, duration)));
+    handleDatesChange(iso(start), iso(addDays(start, duration)));
   };
+
+  const handleApply = () => {
+    if (error) {
+      setApplyAttempted(true);
+      return;
+    }
+    setApplyAttempted(false);
+    setOpen(false);
+  };
+
+  const triggerButton = (
+    <Button type="button" variant="ghost" className="search-field date-trigger">
+      <CalendarDays />
+      <span className="search-field-copy">
+        <strong>When</strong>
+        <small>{selected?.from ? `${format(selected.from, 'd MMM')}${selected.to ? ' – ' + format(selected.to, 'd MMM') : ' – check-out'}` : `Add dates · ${stayConfig.minimumNights}–${stayConfig.maximumNights} nights`}</small>
+      </span>
+    </Button>
+  );
+
+  const pickerBody = (
+    <>
+      <Calendar
+        className="w-full p-0 [--cell-size:2.5rem]"
+        classNames={{ root: 'w-full', months: 'relative flex w-full flex-col gap-4', month: 'flex w-full flex-col gap-4' }}
+        mode="range"
+        selected={selected}
+        onSelect={(range) => handleDatesChange(range?.from ? iso(range.from) : '', range?.to ? iso(range.to) : '')}
+        disabled={{ before: new Date() }}
+        defaultMonth={selected?.from ?? new Date()}
+      />
+      <div className="flex gap-2 mt-3 flex-wrap">
+        {stayConfig.presets.map((duration) => (
+          <Button key={duration} type="button" variant="outline" size="sm" onClick={() => quickDates(duration)}>
+            {duration} nights
+          </Button>
+        ))}
+        <Button type="button" variant="ghost" size="sm" onClick={() => { onChange('', ''); setApplyAttempted(false); }}>
+          Clear
+        </Button>
+      </div>
+      <p className={showValidation ? 'validation-error mt-3' : 'fine-print mt-3'} aria-live="polite">
+        {showValidation ? error : (count > 0 && !error && `${count} nights · duration fits`) || 'Select check-in, then check-out.'}
+      </p>
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <Sheet open={open} onOpenChange={handleOpenChange}>
+        <SheetTrigger asChild>{triggerButton}</SheetTrigger>
+        <SheetContent side="bottom" className="date-sheet">
+          <SheetHeader className="date-sheet-head text-left">
+            <SheetTitle>Make room for a longer stay</SheetTitle>
+            <SheetDescription>{stayConfig.minimumNights}–{stayConfig.maximumNights} nights · proposed duration · availability on request</SheetDescription>
+          </SheetHeader>
+          <div className="date-sheet-body">{pickerBody}</div>
+          <div className="date-sheet-foot">
+            <Button type="button" className="w-full h-11" onClick={handleApply}>
+              Apply dates <Check />
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild><Button variant="ghost" className="search-field date-trigger"><CalendarDays /><span><strong>When</strong><small>{selected?.from ? `${format(selected.from, 'd MMM')}${selected.to ? ' – ' + format(selected.to, 'd MMM') : ' – check-out'}` : `Add dates · ${stayConfig.minimumNights}–${stayConfig.maximumNights} nights`}</small></span></Button></PopoverTrigger>
-      <PopoverContent align="center" className="date-popover w-auto p-4">
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
+      <PopoverContent align="center" side="bottom" sideOffset={8} collisionPadding={12} className="date-popover p-4">
         <h3 className="mb-1 font-semibold">Make room for a longer stay</h3>
         <p className="fine-print mb-3">{stayConfig.minimumNights}–{stayConfig.maximumNights} nights · proposed duration · availability on request</p>
-        <Calendar className="pointer-events-auto" mode="range" selected={selected} onSelect={(range) => onChange(range?.from ? iso(range.from) : '', range?.to ? iso(range.to) : '')} disabled={{ before: new Date() }} defaultMonth={selected?.from ?? new Date()} />
-        <div className="flex gap-2 mt-3 flex-wrap">{stayConfig.presets.map(duration => <Button key={duration} variant="outline" size="sm" onClick={() => quickDates(duration)}>{duration} nights</Button>)}<Button variant="ghost" size="sm" onClick={() => onChange('', '')}>Clear</Button></div>
-        <p className={error ? 'validation-error mt-3' : 'fine-print mt-3'} aria-live="polite">{error || (count > 0 && `${count} nights · duration fits`) || 'Select check-in, then check-out.'}</p>
-        <Button className="mt-3 w-full" disabled={Boolean(error) || !from || !to} onClick={() => setOpen(false)}>Apply dates <Check /></Button>
+        {pickerBody}
+        <Button type="button" className="mt-3 w-full h-10" onClick={handleApply}>
+          Apply dates <Check />
+        </Button>
       </PopoverContent>
     </Popover>
   );
@@ -41,9 +125,14 @@ export function DateRangePicker({ from, to, onChange, minimum = stayConfig.minim
 export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues }) {
   const [search, setSearch] = useState(initial);
   const [destinationOpen, setDestinationOpen] = useState(false);
+  const [guestOpen, setGuestOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  const destInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const matches = destinations.filter((destination) => destination.name.toLowerCase().includes(search.q.toLowerCase())).slice(0, 7);
+  const query = search.q.trim().toLowerCase();
+  const matches = query
+    ? destinations.filter((destination) => destination.name.toLowerCase().includes(query) || destination.locality.toLowerCase().includes(query)).slice(0, 8)
+    : destinations.filter((destination) => destination.kind === 'Locality');
   const minimum = minimumNightsFor(search);
   const error = search.from || search.to ? dateError(search.from, search.to, minimum) : '';
   const submit = () => { setAttempted(true); if (!error) void navigate({ to: '/explore/search', search }); };
@@ -51,12 +140,88 @@ export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues
     <div className="search-wrap">
       <div className="search-bar">
         <Popover open={destinationOpen} onOpenChange={setDestinationOpen}>
-          <div className="destination-field"><MapPin /><div><label htmlFor="destination">Where in Bengaluru?</label><PopoverTrigger asChild><Input id="destination" value={search.q} autoComplete="off" placeholder="Locality, office or university" onFocus={() => setDestinationOpen(true)} onChange={(event) => { setSearch({ ...search, q: event.target.value }); setDestinationOpen(true); }} onKeyDown={(event) => { if (event.key === 'Enter') { setDestinationOpen(false); submit(); } }} /></PopoverTrigger></div></div>
-          <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()} align="start" className="w-80 p-2"><p className="fine-print px-3 py-2">NEIGHBOURHOODS & NEARBY LANDMARKS</p>{matches.map((destination) => <Button key={destination.name} variant="ghost" className="w-full h-auto justify-start py-3" onClick={() => { setSearch({ ...search, q: destination.name }); setDestinationOpen(false); }}><MapPin /><span className="text-left">{destination.name}<small className="block text-muted-foreground font-normal">{destination.kind} · {destination.locality}</small></span></Button>)}{!matches.length && <p className="p-3 text-sm">No suggestions. Search any locality by name.</p>}</PopoverContent>
+          <PopoverAnchor asChild>
+            <div
+              className="destination-field"
+              onClick={() => {
+                destInputRef.current?.focus();
+                setDestinationOpen(true);
+              }}
+            >
+              <MapPin />
+              <div>
+                <label htmlFor="destination">Where in Bengaluru?</label>
+                <Input
+                  ref={destInputRef}
+                  id="destination"
+                  value={search.q}
+                  autoComplete="off"
+                  placeholder="Locality, office or university"
+                  onFocus={() => setDestinationOpen(true)}
+                  onChange={(event) => {
+                    setSearch({ ...search, q: event.target.value });
+                    setDestinationOpen(true);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      setDestinationOpen(false);
+                    } else if (event.key === 'Enter') {
+                      setDestinationOpen(false);
+                      submit();
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          </PopoverAnchor>
+          <PopoverContent
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            align="start"
+            side="bottom"
+            sideOffset={8}
+            collisionPadding={12}
+            className="dest-popover p-2"
+          >
+            <p className="fine-print px-3 py-2">NEIGHBOURHOODS & NEARBY LANDMARKS</p>
+            <div className="dest-popover-list">
+              {matches.map((destination) => (
+                <Button
+                  key={destination.name}
+                  type="button"
+                  variant="ghost"
+                  className="w-full h-auto min-h-11 justify-start py-2.5"
+                  onClick={() => {
+                    setSearch({ ...search, q: destination.name });
+                    setDestinationOpen(false);
+                  }}
+                >
+                  <MapPin />
+                  <span className="text-left">
+                    {destination.name}
+                    <small className="block text-muted-foreground font-normal">{destination.kind} · {destination.locality}</small>
+                  </span>
+                </Button>
+              ))}
+              {!matches.length && <p className="p-3 text-sm">No suggestions. Search any locality by name.</p>}
+            </div>
+          </PopoverContent>
         </Popover>
         <DateRangePicker from={search.from} to={search.to} minimum={minimum} onChange={(from, to) => setSearch({ ...search, from, to })} />
-        <Popover><PopoverTrigger asChild><Button variant="ghost" className="search-field guest-trigger"><Users /><span><strong>Who</strong><small>{search.guests} guest{search.guests > 1 ? 's' : ''}</small></span></Button></PopoverTrigger><PopoverContent className="w-80"><GuestSelector value={search.guests} onChange={(guests) => setSearch({ ...search, guests })} /></PopoverContent></Popover>
-        <Button className="search-submit" onClick={submit}><Search /><span>Find a stay</span></Button>
+        <Popover open={guestOpen} onOpenChange={setGuestOpen}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="ghost" className="search-field guest-trigger">
+              <Users />
+              <span className="search-field-copy">
+                <strong>Who</strong>
+                <small>{search.guests} guest{search.guests > 1 ? 's' : ''}</small>
+              </span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" side="bottom" sideOffset={8} collisionPadding={12} className="guest-popover z-50 p-4">
+            <GuestSelector value={search.guests} onChange={(guests) => setSearch({ ...search, guests })} />
+          </PopoverContent>
+        </Popover>
+        <Button type="button" className="search-submit" onClick={submit}><Search /><span>Find a stay</span></Button>
       </div>
       {search.purpose && <p className="search-purpose">Journey: {personas.find((persona) => persona.slug === search.purpose)?.name ?? search.purpose}{search.programme === 'first-14-days' ? ' · 14-night programme' : ''}</p>}
       {attempted && error && <p role="alert" className="validation-error mt-2">{error}</p>}
