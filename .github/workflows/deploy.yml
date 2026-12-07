@@ -1,51 +1,26 @@
-name: CI/CD - Toliv
+name: Deploy
 
 on:
-  push:
-    branches:
-      - main
-  pull_request:
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
     branches:
       - main
   workflow_dispatch:
 
 concurrency:
-  group: toliv-deploy-${{ github.ref }}
+  group: toliv-deploy-main
   cancel-in-progress: false
 
 jobs:
-  verify:
-    name: Typecheck, Test & Build
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck
-        run: npx tsc --noEmit
-
-      - name: Run tests
-        run: npm test
-
-      - name: Build (Node server preset)
-        env:
-          NITRO_PRESET: node-server
-        run: npm run build
-
   deploy:
     name: Deploy to VPS
-    needs: verify
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
 
     steps:
