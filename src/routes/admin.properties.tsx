@@ -1,7 +1,16 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { PropertiesPage } from '@/features/admin/properties-inventory';
-import { exploreHead } from '@/lib/explore-meta';
-export const Route = createFileRoute('/admin/properties')({
- head:()=>({...exploreHead('Property catalogue — local training','Isolated TOLIV operations training workspace. No live operational data or staff authentication.'), meta:[...exploreHead('Property catalogue — local training','Isolated TOLIV operations training workspace. No live operational data or staff authentication.').meta,{name:'robots',content:'noindex, nofollow'}]}),
- component:PropertiesPage,
+import { createFileRoute } from "@tanstack/react-router";
+import { PropertiesPage } from "@/features/admin/properties-page";
+import { exploreHead } from "@/lib/explore-meta";
+
+const headMeta = exploreHead(
+  "Properties — TOLIV Admin",
+  "Manage live TOLIV properties, room options, policies, and amenities.",
+);
+
+export const Route = createFileRoute("/admin/properties")({
+  head: () => ({
+    ...headMeta,
+    meta: [...headMeta.meta, { name: "robots", content: "noindex, nofollow" }],
+  }),
+  component: PropertiesPage,
 });

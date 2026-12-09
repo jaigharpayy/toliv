@@ -19,4 +19,5 @@ describe('search and unsent plans', () => {
  it('retains valid route preferences and safe defaults', () => { expect(validateSearch({guests:'abc',max:'nope'})).toEqual(searchDefaults); expect(validateSearch({q:'Whitefield',guests:'3'}).guests).toBe(3); });
  it('creates only an unsent local plan', () => { const d=createDraft(firstStay().id,{...searchDefaults,from:'2027-01-05',to:'2027-01-19'},'Stay request','Employer sponsored'); expect(d.status).toBe('Request not sent'); expect(d.funding).toBe('Employer sponsored'); });
  it('uses official customer-initiated contact destinations', () => { const link=new URL(contactLink(firstStay(),searchDefaults)); expect(link.origin+link.pathname).toBe('https://wa.me/918307396042');  expect(link.searchParams.get('text')).toContain('Bellavent Coed'); });
+ it('carries selected explore amenities into WhatsApp stay requests', () => { const text=new URL(contactLink(firstStay(),{...searchDefaults,amenities:'WiFi,Kitchen,AC'})).searchParams.get('text'); expect(text).toContain('Requirements: WiFi, Kitchen, AC'); });
 });

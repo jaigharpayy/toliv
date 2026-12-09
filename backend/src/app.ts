@@ -1,0 +1,44 @@
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import { getEnv } from "./config/env.js";
+import { errorHandler, notFoundHandler } from "./middleware/error.js";
+import { adminAuthRouter } from "./routes/admin-auth.routes.js";
+import { adminAmenitiesRouter, publicAmenitiesRouter } from "./routes/amenities.routes.js";
+import { adminEnquiriesRouter } from "./routes/enquiries.routes.js";
+import { healthRouter } from "./routes/health.routes.js";
+import { adminInventoryRouter } from "./routes/inventory.routes.js";
+import { adminPropertiesRouter, publicPropertiesRouter } from "./routes/properties.routes.js";
+import { adminUnitsRouter } from "./routes/units.routes.js";
+
+export function createApp() {
+  const env = getEnv();
+  const app = express();
+
+  app.set("trust proxy", 1);
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.FRONTEND_ORIGIN.split(",").map((origin) => origin.trim()),
+      credentials: true,
+    }),
+  );
+  app.use(express.json({ limit: "16mb" }));
+  app.use(cookieParser());
+
+  app.use("/api/health", healthRouter);
+  app.use("/api/amenities", publicAmenitiesRouter);
+  app.use("/api/properties", publicPropertiesRouter);
+  app.use("/api/admin/auth", adminAuthRouter);
+  app.use("/api/admin/amenities", adminAmenitiesRouter);
+  app.use("/api/admin/properties", adminPropertiesRouter);
+  app.use("/api/admin/units", adminUnitsRouter);
+  app.use("/api/admin/inventory", adminInventoryRouter);
+  app.use("/api/admin/enquiries", adminEnquiriesRouter);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

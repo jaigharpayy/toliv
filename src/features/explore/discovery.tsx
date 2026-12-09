@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { SearchBar, FilterDrawer } from './search-controls';
 import { StayCard, EmptyState } from './shared';
 import { inventory, searchDefaults, filterStays, dateError, nights, minimumNightsFor, photos, localities, monthlyPgBands, money, type SearchValues } from './inventory';
+import { dailyBudgetText } from './budget';
 import { PersonaStrip, WhyXplore } from './journeys';
 import { personaSearch, personas } from './personas';
 
@@ -73,12 +74,25 @@ export function SearchPage({ search }: { search: SearchValues }) {
   const error = search.from || search.to ? dateError(search.from, search.to, minimumNightsFor(search)) : '';
   const apply = (value: SearchValues) => void navigate({ to: '/explore/search', search: value });
   const activePurpose = personas.find((persona) => persona.slug === search.purpose)?.shortName;
+  const budgetChip = dailyBudgetText({ band: search.band, basis: search.basis, custom: search.daily, total: '' });
+  const activeChips = [
+    search.q,
+    search.type !== 'All stays' ? search.type : '',
+    search.guests > 1 ? `${search.guests} guests` : '',
+    ...search.amenities.split(',').map((item) => item.trim()).filter(Boolean),
+    search.accommodation,
+    search.segment,
+    budgetChip,
+    search.gender !== 'Any' ? search.gender : '',
+    search.collection,
+    activePurpose ?? '',
+  ].filter(Boolean);
   return (
     <>
       <div className="sticky-search search-page-bar"><div className="page-width"><SearchBar key={JSON.stringify(search)} initial={search} /></div></div>
       <section className="page-width search-results">
         <div className="section-heading"><div><span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span><h1>{search.q || search.collection || activePurpose || 'Stays in Bengaluru'}</h1><p>{stays.length} catalogue options · availability on request{search.programme === 'first-14-days' ? ' · First 14 Days programme' : ''}</p></div><div className="flex gap-2 items-center"><label className="sr-only" htmlFor="sort">Sort stays</label><select id="sort" value={search.sort} onChange={(event) => apply({ ...search, sort: event.target.value })}><option value="match">Best match</option><option value="name">Name: A–Z</option></select><FilterDrawer value={search} onApply={apply} /></div></div>
-        <div className="active-filters">{[search.type !== 'All stays' ? search.type : '', search.amenities, search.gender !== 'Any' ? search.gender : '', search.collection, activePurpose ?? ''].filter(Boolean).map((filter) => <span key={filter}>{filter}</span>)}<Button variant="link" size="sm" onClick={() => apply({ ...searchDefaults, from: search.from, to: search.to })}>Clear filters</Button><Button variant="link" size="sm" onClick={async (event) => { const button=event.currentTarget; try { await navigator.clipboard.writeText(window.location.href); button.textContent = 'Link copied'; } catch { button.textContent = 'Use address bar'; } }}>Share search</Button></div>
+        <div className="active-filters">{activeChips.map((filter) => <span key={filter}>{filter}</span>)}{activeChips.length > 0 && <Button variant="link" size="sm" onClick={() => apply({ ...searchDefaults, from: search.from, to: search.to })}>Clear filters</Button>}<Button variant="link" size="sm" onClick={async (event) => { const button=event.currentTarget; try { await navigator.clipboard.writeText(window.location.href); button.textContent = 'Link copied'; } catch { button.textContent = 'Use address bar'; } }}>Share search</Button></div>
         {error && <p className="validation-error" role="alert">{error}</p>}
         {stays.length ? <div className="stay-grid">{stays.map((stay) => <StayCard key={stay.id} stay={stay} search={search} />)}</div> : <EmptyState title={error ? 'Let’s fix those dates' : 'No stays fit just yet'} text={error || 'Try another locality, or fewer room preferences.'}><div className="flex gap-2 flex-wrap justify-center"><Button onClick={() => apply(searchDefaults)}>Reset search</Button><Button variant="outline" asChild><Link to="/stay-request" search={{ ...(localities.includes(search.q) ? { area: search.q } : {}), ...(search.purpose ? { purpose: search.purpose } : {}) }}>Tell us your requirements <ArrowRight /></Link></Button></div></EmptyState>}
         <p className="demo-inline">Dates are proposed requests, not live availability. Guest count and amenities are requirements to confirm. Rates and availability confirmed for your dates.</p>

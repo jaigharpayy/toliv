@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum PropertyStatus {
+  DRAFT
+  REVIEW
+  PUBLISHED
+  REJECTED
+  DISABLED
+}
+
+enum GenderPolicy {
+  COED
+  WOMEN_ONLY
+  MEN_ONLY
+}
+
+enum RoomOption {
+  PRIVATE
+  SHARED
+  PG
+  STUDIO
+  ONE_BHK
+  TWO_BHK
+  THREE_BHK
+  SERVICED_APARTMENT
+}
+
+enum UnitKind {
+  ROOM
+  BED
+}
+
+enum BudgetBasis {
+  PER_UNIT
+  GROUP
+  FLEXIBLE
+}
+
+enum GuestSegment {
+  STUDENT
+  WORKING_PROFESSIONAL
+  FAMILY
+  OTHER
+}
+
+enum EnquiryChannel {
+  WHATSAPP_MANUAL
+  PHONE_MANUAL
+  STAY_REQUEST
+  WEBSITE
+  REFERRAL
+  CORPORATE
+  OTHER
+}
+
+enum EnquiryStage {
+  NEW
+  QUALIFIED
+  QUOTE
+  FOLLOW_UP
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  LOST
+}
+
+enum ConsentStatus {
+  UNKNOWN
+  RECORDED
+  DECLINED
+}
+
+type PropertyPhoto {
+  id    String
+  data  String
+  alt   String
+  order Int
+}
+
+model User {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  email             String    @unique
+  passwordHash      String
+  role              Role      @default(USER)
+  isActive          Boolean   @default(true)
+  assignedEnquiries Enquiry[] @relation("AssignedEnquiries")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("users")
+}
+
+model Amenity {
+  id          String     @id @default(auto()) @map("_id") @db.ObjectId
+  name        String     @unique
+  isActive    Boolean    @default(true)
+  propertyIds String[]   @db.ObjectId
+  properties  Property[] @relation(fields: [propertyIds], references: [id])
+  enquiryIds  String[]   @db.ObjectId
+  enquiries   Enquiry[]  @relation(fields: [enquiryIds], references: [id])
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@map("amenities")
+}
+
+model Property {
+  id                String          @id @default(auto()) @map("_id") @db.ObjectId
+  slug              String          @unique
+  name              String
+  locality          String
+  zone              String
+  address           String?
+  landmark          String?
+  description       String?
+  genderPolicy      GenderPolicy    @default(COED)
+  roomOptions       RoomOption[]
+  highlights        String[]
+  houseRules        String[]
+  checkInOutPolicy  String[]
+  depositTerms      String[]
+  cancellationTerms String[]
+  monthlyTier       String?
+  monthlyMin        Int?
+  monthlyMax        Int?
+  photos            PropertyPhoto[]
+  status            PropertyStatus  @default(DRAFT)
+  statusReason      String?
+  archived          Boolean         @default(false)
+  amenityIds        String[]        @db.ObjectId
+  amenities         Amenity[]       @relation(fields: [amenityIds], references: [id])
+  units             Unit[]
+  enquiries         Enquiry[]
+  createdById       String          @db.ObjectId
+  updatedById       String?         @db.ObjectId
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([status, archived])
+  @@index([locality])
+  @@map("properties")
+}
+
+model Unit {
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  propertyId  String      @db.ObjectId
+  property    Property    @relation(fields: [propertyId], references: [id])
+  name        String
+  roomOption  RoomOption
+  kind        UnitKind    @default(ROOM)
+  capacity    Int
+  isActive    Boolean     @default(true)
+  archived    Boolean     @default(false)
+  blocks      UnitBlock[]
+  createdById String      @db.ObjectId
+  updatedById String?     @db.ObjectId
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([propertyId, archived])
+  @@map("units")
+}
+
+model UnitBlock {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  unitId          String   @db.ObjectId
+  unit            Unit     @relation(fields: [unitId], references: [id])
+  from            String
+  to              String
+  blockedQuantity Int
+  reason          String
+  archived        Boolean  @default(false)
+  createdById     String   @db.ObjectId
+  updatedById     String?  @db.ObjectId
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([unitId, archived, from, to])
+  @@map("unit_blocks")
+}
+
+model Enquiry {
+  id               String         @id @default(auto()) @map("_id") @db.ObjectId
+  guestName        String
+  guestPhone       String
+  guestEmail       String?
+  propertyId       String?        @db.ObjectId
+  property         Property?      @relation(fields: [propertyId], references: [id])
+  preferredArea    String?
+  roomOption       RoomOption?
+  checkIn          String?
+  checkOut         String?
+  guests           Int            @default(1)
+  budgetTotal      Int?
+  dailyBudget      Int?
+  budgetBasis      BudgetBasis?
+  genderPreference GenderPolicy?
+  segment          GuestSegment?
+  amenityIds       String[]       @db.ObjectId
+  amenities        Amenity[]      @relation(fields: [amenityIds], references: [id])
+  purpose          String?
+  notes            String?
+  channel          EnquiryChannel @default(WHATSAPP_MANUAL)
+  stage            EnquiryStage   @default(NEW)
+  consent          ConsentStatus  @default(UNKNOWN)
+  statusReason     String?
+  assignedToId     String?        @db.ObjectId
+  assignedTo       User?          @relation("AssignedEnquiries", fields: [assignedToId], references: [id])
+  archived         Boolean        @default(false)
+  createdById      String         @db.ObjectId
+  updatedById      String?        @db.ObjectId
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([stage, archived])
+  @@index([propertyId, archived])
+  @@index([assignedToId, archived])
+  @@map("enquiries")
+}

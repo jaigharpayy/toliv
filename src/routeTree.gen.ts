@@ -29,6 +29,7 @@ import { Route as AdminRelocationRouteImport } from './routes/admin.relocation'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminTasksRouteImport } from './routes/admin.tasks'
+import { Route as AdminLoginRouteImport } from './routes/admin_.login'
 import { Route as ExploreIndexRouteImport } from './routes/explore.index'
 import { Route as ExploreBookingRouteImport } from './routes/explore.booking'
 import { Route as ExploreCorporateRouteImport } from './routes/explore.corporate'
@@ -139,6 +140,11 @@ const AdminTasksRoute = AdminTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/admin_/login',
+  path: '/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExploreIndexRoute = ExploreIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/tasks': typeof AdminTasksRoute
+  '/admin/login': typeof AdminLoginRoute
   '/explore/booking': typeof ExploreBookingRoute
   '/explore/corporate': typeof ExploreCorporateRoute
   '/explore/for-owners': typeof ExploreForOwnersRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/tasks': typeof AdminTasksRoute
+  '/admin/login': typeof AdminLoginRoute
   '/explore/booking': typeof ExploreBookingRoute
   '/explore/corporate': typeof ExploreCorporateRoute
   '/explore/for-owners': typeof ExploreForOwnersRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/tasks': typeof AdminTasksRoute
+  '/admin_/login': typeof AdminLoginRoute
   '/explore/booking': typeof ExploreBookingRoute
   '/explore/corporate': typeof ExploreCorporateRoute
   '/explore/for-owners': typeof ExploreForOwnersRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/tasks'
+    | '/admin/login'
     | '/explore/booking'
     | '/explore/corporate'
     | '/explore/for-owners'
@@ -328,6 +338,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/tasks'
+    | '/admin/login'
     | '/explore/booking'
     | '/explore/corporate'
     | '/explore/for-owners'
@@ -359,6 +370,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/tasks'
+    | '/admin_/login'
     | '/explore/booking'
     | '/explore/corporate'
     | '/explore/for-owners'
@@ -380,6 +392,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RelocateRoute: typeof RelocateRoute
   StayRequestRoute: typeof StayRequestRoute
+  AdminLoginRoute: typeof AdminLoginRoute
   JourneysSlugRoute: typeof JourneysSlugRoute
 }
 
@@ -525,6 +538,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTasksRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin_/login': {
+      id: '/admin_/login'
+      path: '/admin/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/explore/': {
       id: '/explore/'
       path: '/'
@@ -657,6 +677,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RelocateRoute: RelocateRoute,
   StayRequestRoute: StayRequestRoute,
+  AdminLoginRoute: AdminLoginRoute,
   JourneysSlugRoute: JourneysSlugRoute,
 }
 export const routeTree = rootRouteImport
