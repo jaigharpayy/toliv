@@ -2,7 +2,7 @@ import { Prisma, PropertyStatus } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireOperations } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import {
   adminPropertyQuerySchema,
@@ -16,7 +16,7 @@ import {
 import { assertActiveAmenities } from "../utils/amenities.js";
 import { objectIdSchema, toSlug } from "../utils/slug.js";
 
-const propertyInclude = {
+export const propertyInclude = {
   amenities: {
     select: {
       id: true,
@@ -30,7 +30,7 @@ type PropertyWithAmenities = Prisma.PropertyGetPayload<{
   include: typeof propertyInclude;
 }>;
 
-function formatProperty(row: PropertyWithAmenities, includeAdminFields: boolean) {
+export function formatProperty(row: PropertyWithAmenities, includeAdminFields: boolean) {
   const linkedAmenities = row.amenities
     .filter((item) => includeAdminFields || item.isActive)
     .map((item) => ({
@@ -71,6 +71,7 @@ function formatProperty(row: PropertyWithAmenities, includeAdminFields: boolean)
     ...base,
     statusReason: row.statusReason,
     archived: row.archived,
+    ownerId: row.ownerId ?? null,
     createdById: row.createdById,
     updatedById: row.updatedById,
   };
@@ -169,7 +170,7 @@ publicPropertiesRouter.get("/:slug", async (req, res) => {
   res.status(200).json({ property: formatProperty(row, false) });
 });
 
-adminPropertiesRouter.use(...requireAdmin);
+adminPropertiesRouter.use(...requireOperations("properties"));
 
 adminPropertiesRouter.get("/", async (req, res) => {
   const filters = adminPropertyQuerySchema.parse(req.query);

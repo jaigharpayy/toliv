@@ -2,6 +2,12 @@ import { Role } from "@prisma/client";
 import type { NextFunction, Request, Response } from "express";
 import { getEnv } from "../config/env.js";
 import { prisma } from "../db/prisma.js";
+import {
+  effectivePermissions,
+  hasPermission,
+  type Permission,
+  type PermissionResource,
+} from "../auth/permissions.js";
 import type { AuthenticatedUser } from "../schemas/auth.schema.js";
 import { verifyAuthToken } from "../utils/auth.js";
 import { HttpError } from "./error.js";
@@ -14,12 +20,17 @@ declare global {
   }
 }
 
-export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
+export function readSessionToken(req: Request): string | null {
   const { COOKIE_NAME } = getEnv();
   const cookies = req.cookies as Record<string, unknown> | undefined;
   const token = cookies?.[COOKIE_NAME];
+  return typeof token === "string" && token ? token : null;
+}
 
-  if (typeof token !== "string" || !token) {
+/** Verifies the session cookie, its version (revocation) and the account's current state. */
+export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
+  const token = readSessionToken(req);
+  if (!token) {
     return next(new HttpError(401, "UNAUTHORIZED", "Authentication required"));
   }
 
@@ -35,10 +46,13 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       email: true,
       role: true,
       isActive: true,
+      permissions: true,
+      tokenVersion: true,
     },
   });
 
-  if (!user) {
+  // A role change or revocation invalidates every token issued before it.
+  if (!user || user.role !== payload.role || (user.tokenVersion ?? 0) !== payload.ver) {
     return next(new HttpError(401, "UNAUTHORIZED", "Invalid or expired session"));
   }
 
@@ -50,6 +64,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     id: user.id,
     email: user.email,
     role: user.role,
+    permissions: effectivePermissions({ role: user.role, permissions: user.permissions ?? [] }),
   };
 
   next();
@@ -69,4 +84,34 @@ export function requireRole(...allowedRoles: Role[]) {
   };
 }
 
+export function requirePermission(permission: Permission) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.authUser) {
+      return next(new HttpError(401, "UNAUTHORIZED", "Authentication required"));
+    }
+    if (!hasPermission(req.authUser, permission)) {
+      return next(new HttpError(403, "FORBIDDEN", "Insufficient permissions"));
+    }
+    next();
+  };
+}
+
+/** GET/HEAD need `<resource>.read`; any other method needs `<resource>.write`. */
+export function requireResourcePermission(resource: PermissionResource) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const action = req.method === "GET" || req.method === "HEAD" ? "read" : "write";
+    return requirePermission(`${resource}.${action}` as Permission)(req, res, next);
+  };
+}
+
+/** ADMIN only: account management and admin-console session checks. */
 export const requireAdmin = [requireAuth, requireRole(Role.ADMIN)];
+
+/** Operations API used by ADMIN and permitted COMPANY_STAFF. */
+export function requireOperations(resource: PermissionResource) {
+  return [
+    requireAuth,
+    requireRole(Role.ADMIN, Role.COMPANY_STAFF),
+    requireResourcePermission(resource),
+  ];
+}

@@ -13,9 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CompaniesRouteImport } from './routes/companies'
+import { Route as CorporateRouteImport } from './routes/corporate'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as OwnerRouteImport } from './routes/owner'
 import { Route as RelocateRouteImport } from './routes/relocate'
+import { Route as StaffRouteImport } from './routes/staff'
 import { Route as StayRequestRouteImport } from './routes/stay-request'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
@@ -23,13 +26,19 @@ import { Route as AdminEnquiriesRouteImport } from './routes/admin.enquiries'
 import { Route as AdminInventoryRouteImport } from './routes/admin.inventory'
 import { Route as AdminInvoicesRouteImport } from './routes/admin.invoices'
 import { Route as AdminOwnersRouteImport } from './routes/admin.owners'
+import { Route as AdminProfileRouteImport } from './routes/admin.profile'
 import { Route as AdminPropertiesRouteImport } from './routes/admin.properties'
 import { Route as AdminQuotesRouteImport } from './routes/admin.quotes'
 import { Route as AdminRelocationRouteImport } from './routes/admin.relocation'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminTasksRouteImport } from './routes/admin.tasks'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminLoginRouteImport } from './routes/admin_.login'
+import { Route as CorporateIndexRouteImport } from './routes/corporate.index'
+import { Route as CorporateDashboardRouteImport } from './routes/corporate.dashboard'
+import { Route as CorporateProfileRouteImport } from './routes/corporate.profile'
+import { Route as CorporateLoginRouteImport } from './routes/corporate_.login'
 import { Route as ExploreIndexRouteImport } from './routes/explore.index'
 import { Route as ExploreBookingRouteImport } from './routes/explore.booking'
 import { Route as ExploreCorporateRouteImport } from './routes/explore.corporate'
@@ -38,6 +47,14 @@ import { Route as ExploreSavedRouteImport } from './routes/explore.saved'
 import { Route as ExploreSearchRouteImport } from './routes/explore.search'
 import { Route as ExploreTripsRouteImport } from './routes/explore.trips'
 import { Route as JourneysSlugRouteImport } from './routes/journeys.$slug'
+import { Route as OwnerIndexRouteImport } from './routes/owner.index'
+import { Route as OwnerProfileRouteImport } from './routes/owner.profile'
+import { Route as OwnerLoginRouteImport } from './routes/owner_.login'
+import { Route as StaffIndexRouteImport } from './routes/staff.index'
+import { Route as StaffProfileRouteImport } from './routes/staff.profile'
+import { Route as StaffPropertiesRouteImport } from './routes/staff.properties'
+import { Route as StaffLoginRouteImport } from './routes/staff_.login'
+import { Route as CorporateInviteTokenRouteImport } from './routes/corporate_.invite.$token'
 import { Route as ExploreStayIdRouteImport } from './routes/explore.stay.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -60,6 +77,11 @@ const CompaniesRoute = CompaniesRouteImport.update({
   path: '/companies',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CorporateRoute = CorporateRouteImport.update({
+  id: '/corporate',
+  path: '/corporate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExploreRoute = ExploreRouteImport.update({
   id: '/explore',
   path: '/explore',
@@ -70,9 +92,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OwnerRoute = OwnerRouteImport.update({
+  id: '/owner',
+  path: '/owner',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RelocateRoute = RelocateRouteImport.update({
   id: '/relocate',
   path: '/relocate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffRoute = StaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StayRequestRoute = StayRequestRouteImport.update({
@@ -110,6 +142,11 @@ const AdminOwnersRoute = AdminOwnersRouteImport.update({
   path: '/owners',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminProfileRoute = AdminProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPropertiesRoute = AdminPropertiesRouteImport.update({
   id: '/properties',
   path: '/properties',
@@ -140,9 +177,34 @@ const AdminTasksRoute = AdminTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/admin_/login',
   path: '/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CorporateIndexRoute = CorporateIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => CorporateRoute,
+} as any)
+const CorporateDashboardRoute = CorporateDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => CorporateRoute,
+} as any)
+const CorporateProfileRoute = CorporateProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => CorporateRoute,
+} as any)
+const CorporateLoginRoute = CorporateLoginRouteImport.update({
+  id: '/corporate_/login',
+  path: '/corporate/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExploreIndexRoute = ExploreIndexRouteImport.update({
@@ -185,6 +247,46 @@ const JourneysSlugRoute = JourneysSlugRouteImport.update({
   path: '/journeys/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OwnerIndexRoute = OwnerIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => OwnerRoute,
+} as any)
+const OwnerProfileRoute = OwnerProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => OwnerRoute,
+} as any)
+const OwnerLoginRoute = OwnerLoginRouteImport.update({
+  id: '/owner_/login',
+  path: '/owner/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffIndexRoute = StaffIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffProfileRoute = StaffProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffPropertiesRoute = StaffPropertiesRouteImport.update({
+  id: '/properties',
+  path: '/properties',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffLoginRoute = StaffLoginRouteImport.update({
+  id: '/staff_/login',
+  path: '/staff/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CorporateInviteTokenRoute = CorporateInviteTokenRouteImport.update({
+  id: '/corporate_/invite/$token',
+  path: '/corporate/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExploreStayIdRoute = ExploreStayIdRouteImport.update({
   id: '/stay/$id',
   path: '/stay/$id',
@@ -196,22 +298,30 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRouteWithChildren
   '/companies': typeof CompaniesRoute
+  '/corporate': typeof CorporateRouteWithChildren
   '/explore': typeof ExploreRouteWithChildren
   '/login': typeof LoginRoute
+  '/owner': typeof OwnerRouteWithChildren
   '/relocate': typeof RelocateRoute
+  '/staff': typeof StaffRouteWithChildren
   '/stay-request': typeof StayRequestRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/enquiries': typeof AdminEnquiriesRoute
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/invoices': typeof AdminInvoicesRoute
   '/admin/owners': typeof AdminOwnersRoute
+  '/admin/profile': typeof AdminProfileRoute
   '/admin/properties': typeof AdminPropertiesRoute
   '/admin/quotes': typeof AdminQuotesRoute
   '/admin/relocation': typeof AdminRelocationRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/tasks': typeof AdminTasksRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/login': typeof AdminLoginRoute
+  '/corporate/dashboard': typeof CorporateDashboardRoute
+  '/corporate/profile': typeof CorporateProfileRoute
+  '/corporate/login': typeof CorporateLoginRoute
   '/explore/booking': typeof ExploreBookingRoute
   '/explore/corporate': typeof ExploreCorporateRoute
   '/explore/for-owners': typeof ExploreForOwnersRoute
@@ -219,8 +329,17 @@ export interface FileRoutesByFullPath {
   '/explore/search': typeof ExploreSearchRoute
   '/explore/trips': typeof ExploreTripsRoute
   '/journeys/$slug': typeof JourneysSlugRoute
+  '/owner/profile': typeof OwnerProfileRoute
+  '/owner/login': typeof OwnerLoginRoute
+  '/staff/profile': typeof StaffProfileRoute
+  '/staff/properties': typeof StaffPropertiesRoute
+  '/staff/login': typeof StaffLoginRoute
   '/admin/': typeof AdminIndexRoute
+  '/corporate/': typeof CorporateIndexRoute
   '/explore/': typeof ExploreIndexRoute
+  '/owner/': typeof OwnerIndexRoute
+  '/staff/': typeof StaffIndexRoute
+  '/corporate/invite/$token': typeof CorporateInviteTokenRoute
   '/explore/stay/$id': typeof ExploreStayIdRoute
 }
 export interface FileRoutesByTo {
@@ -235,13 +354,18 @@ export interface FileRoutesByTo {
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/invoices': typeof AdminInvoicesRoute
   '/admin/owners': typeof AdminOwnersRoute
+  '/admin/profile': typeof AdminProfileRoute
   '/admin/properties': typeof AdminPropertiesRoute
   '/admin/quotes': typeof AdminQuotesRoute
   '/admin/relocation': typeof AdminRelocationRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/tasks': typeof AdminTasksRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/login': typeof AdminLoginRoute
+  '/corporate/dashboard': typeof CorporateDashboardRoute
+  '/corporate/profile': typeof CorporateProfileRoute
+  '/corporate/login': typeof CorporateLoginRoute
   '/explore/booking': typeof ExploreBookingRoute
   '/explore/corporate': typeof ExploreCorporateRoute
   '/explore/for-owners': typeof ExploreForOwnersRoute
@@ -249,8 +373,17 @@ export interface FileRoutesByTo {
   '/explore/search': typeof ExploreSearchRoute
   '/explore/trips': typeof ExploreTripsRoute
   '/journeys/$slug': typeof JourneysSlugRoute
+  '/owner/profile': typeof OwnerProfileRoute
+  '/owner/login': typeof OwnerLoginRoute
+  '/staff/profile': typeof StaffProfileRoute
+  '/staff/properties': typeof StaffPropertiesRoute
+  '/staff/login': typeof StaffLoginRoute
   '/admin': typeof AdminIndexRoute
+  '/corporate': typeof CorporateIndexRoute
   '/explore': typeof ExploreIndexRoute
+  '/owner': typeof OwnerIndexRoute
+  '/staff': typeof StaffIndexRoute
+  '/corporate/invite/$token': typeof CorporateInviteTokenRoute
   '/explore/stay/$id': typeof ExploreStayIdRoute
 }
 export interface FileRoutesById {
@@ -259,22 +392,30 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRouteWithChildren
   '/companies': typeof CompaniesRoute
+  '/corporate': typeof CorporateRouteWithChildren
   '/explore': typeof ExploreRouteWithChildren
   '/login': typeof LoginRoute
+  '/owner': typeof OwnerRouteWithChildren
   '/relocate': typeof RelocateRoute
+  '/staff': typeof StaffRouteWithChildren
   '/stay-request': typeof StayRequestRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/enquiries': typeof AdminEnquiriesRoute
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/invoices': typeof AdminInvoicesRoute
   '/admin/owners': typeof AdminOwnersRoute
+  '/admin/profile': typeof AdminProfileRoute
   '/admin/properties': typeof AdminPropertiesRoute
   '/admin/quotes': typeof AdminQuotesRoute
   '/admin/relocation': typeof AdminRelocationRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/tasks': typeof AdminTasksRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin_/login': typeof AdminLoginRoute
+  '/corporate/dashboard': typeof CorporateDashboardRoute
+  '/corporate/profile': typeof CorporateProfileRoute
+  '/corporate_/login': typeof CorporateLoginRoute
   '/explore/booking': typeof ExploreBookingRoute
   '/explore/corporate': typeof ExploreCorporateRoute
   '/explore/for-owners': typeof ExploreForOwnersRoute
@@ -282,8 +423,17 @@ export interface FileRoutesById {
   '/explore/search': typeof ExploreSearchRoute
   '/explore/trips': typeof ExploreTripsRoute
   '/journeys/$slug': typeof JourneysSlugRoute
+  '/owner/profile': typeof OwnerProfileRoute
+  '/owner_/login': typeof OwnerLoginRoute
+  '/staff/profile': typeof StaffProfileRoute
+  '/staff/properties': typeof StaffPropertiesRoute
+  '/staff_/login': typeof StaffLoginRoute
   '/admin/': typeof AdminIndexRoute
+  '/corporate/': typeof CorporateIndexRoute
   '/explore/': typeof ExploreIndexRoute
+  '/owner/': typeof OwnerIndexRoute
+  '/staff/': typeof StaffIndexRoute
+  '/corporate_/invite/$token': typeof CorporateInviteTokenRoute
   '/explore/stay/$id': typeof ExploreStayIdRoute
 }
 export interface FileRouteTypes {
@@ -293,22 +443,30 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/companies'
+    | '/corporate'
     | '/explore'
     | '/login'
+    | '/owner'
     | '/relocate'
+    | '/staff'
     | '/stay-request'
     | '/admin/bookings'
     | '/admin/enquiries'
     | '/admin/inventory'
     | '/admin/invoices'
     | '/admin/owners'
+    | '/admin/profile'
     | '/admin/properties'
     | '/admin/quotes'
     | '/admin/relocation'
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/tasks'
+    | '/admin/users'
     | '/admin/login'
+    | '/corporate/dashboard'
+    | '/corporate/profile'
+    | '/corporate/login'
     | '/explore/booking'
     | '/explore/corporate'
     | '/explore/for-owners'
@@ -316,8 +474,17 @@ export interface FileRouteTypes {
     | '/explore/search'
     | '/explore/trips'
     | '/journeys/$slug'
+    | '/owner/profile'
+    | '/owner/login'
+    | '/staff/profile'
+    | '/staff/properties'
+    | '/staff/login'
     | '/admin/'
+    | '/corporate/'
     | '/explore/'
+    | '/owner/'
+    | '/staff/'
+    | '/corporate/invite/$token'
     | '/explore/stay/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -332,13 +499,18 @@ export interface FileRouteTypes {
     | '/admin/inventory'
     | '/admin/invoices'
     | '/admin/owners'
+    | '/admin/profile'
     | '/admin/properties'
     | '/admin/quotes'
     | '/admin/relocation'
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/tasks'
+    | '/admin/users'
     | '/admin/login'
+    | '/corporate/dashboard'
+    | '/corporate/profile'
+    | '/corporate/login'
     | '/explore/booking'
     | '/explore/corporate'
     | '/explore/for-owners'
@@ -346,8 +518,17 @@ export interface FileRouteTypes {
     | '/explore/search'
     | '/explore/trips'
     | '/journeys/$slug'
+    | '/owner/profile'
+    | '/owner/login'
+    | '/staff/profile'
+    | '/staff/properties'
+    | '/staff/login'
     | '/admin'
+    | '/corporate'
     | '/explore'
+    | '/owner'
+    | '/staff'
+    | '/corporate/invite/$token'
     | '/explore/stay/$id'
   id:
     | '__root__'
@@ -355,22 +536,30 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/companies'
+    | '/corporate'
     | '/explore'
     | '/login'
+    | '/owner'
     | '/relocate'
+    | '/staff'
     | '/stay-request'
     | '/admin/bookings'
     | '/admin/enquiries'
     | '/admin/inventory'
     | '/admin/invoices'
     | '/admin/owners'
+    | '/admin/profile'
     | '/admin/properties'
     | '/admin/quotes'
     | '/admin/relocation'
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/tasks'
+    | '/admin/users'
     | '/admin_/login'
+    | '/corporate/dashboard'
+    | '/corporate/profile'
+    | '/corporate_/login'
     | '/explore/booking'
     | '/explore/corporate'
     | '/explore/for-owners'
@@ -378,8 +567,17 @@ export interface FileRouteTypes {
     | '/explore/search'
     | '/explore/trips'
     | '/journeys/$slug'
+    | '/owner/profile'
+    | '/owner_/login'
+    | '/staff/profile'
+    | '/staff/properties'
+    | '/staff_/login'
     | '/admin/'
+    | '/corporate/'
     | '/explore/'
+    | '/owner/'
+    | '/staff/'
+    | '/corporate_/invite/$token'
     | '/explore/stay/$id'
   fileRoutesById: FileRoutesById
 }
@@ -388,12 +586,19 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   AdminRoute: typeof AdminRouteWithChildren
   CompaniesRoute: typeof CompaniesRoute
+  CorporateRoute: typeof CorporateRouteWithChildren
   ExploreRoute: typeof ExploreRouteWithChildren
   LoginRoute: typeof LoginRoute
+  OwnerRoute: typeof OwnerRouteWithChildren
   RelocateRoute: typeof RelocateRoute
+  StaffRoute: typeof StaffRouteWithChildren
   StayRequestRoute: typeof StayRequestRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  CorporateLoginRoute: typeof CorporateLoginRoute
   JourneysSlugRoute: typeof JourneysSlugRoute
+  OwnerLoginRoute: typeof OwnerLoginRoute
+  StaffLoginRoute: typeof StaffLoginRoute
+  CorporateInviteTokenRoute: typeof CorporateInviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -426,6 +631,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CompaniesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/corporate': {
+      id: '/corporate'
+      path: '/corporate'
+      fullPath: '/corporate'
+      preLoaderRoute: typeof CorporateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/explore': {
       id: '/explore'
       path: '/explore'
@@ -440,11 +652,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/owner': {
+      id: '/owner'
+      path: '/owner'
+      fullPath: '/owner'
+      preLoaderRoute: typeof OwnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/relocate': {
       id: '/relocate'
       path: '/relocate'
       fullPath: '/relocate'
       preLoaderRoute: typeof RelocateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff': {
+      id: '/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof StaffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stay-request': {
@@ -496,6 +722,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOwnersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/profile': {
+      id: '/admin/profile'
+      path: '/profile'
+      fullPath: '/admin/profile'
+      preLoaderRoute: typeof AdminProfileRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/properties': {
       id: '/admin/properties'
       path: '/properties'
@@ -538,11 +771,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTasksRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin_/login': {
       id: '/admin_/login'
       path: '/admin/login'
       fullPath: '/admin/login'
       preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/corporate/': {
+      id: '/corporate/'
+      path: '/'
+      fullPath: '/corporate/'
+      preLoaderRoute: typeof CorporateIndexRouteImport
+      parentRoute: typeof CorporateRoute
+    }
+    '/corporate/dashboard': {
+      id: '/corporate/dashboard'
+      path: '/dashboard'
+      fullPath: '/corporate/dashboard'
+      preLoaderRoute: typeof CorporateDashboardRouteImport
+      parentRoute: typeof CorporateRoute
+    }
+    '/corporate/profile': {
+      id: '/corporate/profile'
+      path: '/profile'
+      fullPath: '/corporate/profile'
+      preLoaderRoute: typeof CorporateProfileRouteImport
+      parentRoute: typeof CorporateRoute
+    }
+    '/corporate_/login': {
+      id: '/corporate_/login'
+      path: '/corporate/login'
+      fullPath: '/corporate/login'
+      preLoaderRoute: typeof CorporateLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explore/': {
@@ -601,6 +869,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JourneysSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/owner/': {
+      id: '/owner/'
+      path: '/'
+      fullPath: '/owner/'
+      preLoaderRoute: typeof OwnerIndexRouteImport
+      parentRoute: typeof OwnerRoute
+    }
+    '/owner/profile': {
+      id: '/owner/profile'
+      path: '/profile'
+      fullPath: '/owner/profile'
+      preLoaderRoute: typeof OwnerProfileRouteImport
+      parentRoute: typeof OwnerRoute
+    }
+    '/owner_/login': {
+      id: '/owner_/login'
+      path: '/owner/login'
+      fullPath: '/owner/login'
+      preLoaderRoute: typeof OwnerLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/': {
+      id: '/staff/'
+      path: '/'
+      fullPath: '/staff/'
+      preLoaderRoute: typeof StaffIndexRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/profile': {
+      id: '/staff/profile'
+      path: '/profile'
+      fullPath: '/staff/profile'
+      preLoaderRoute: typeof StaffProfileRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/properties': {
+      id: '/staff/properties'
+      path: '/properties'
+      fullPath: '/staff/properties'
+      preLoaderRoute: typeof StaffPropertiesRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff_/login': {
+      id: '/staff_/login'
+      path: '/staff/login'
+      fullPath: '/staff/login'
+      preLoaderRoute: typeof StaffLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/corporate_/invite/$token': {
+      id: '/corporate_/invite/$token'
+      path: '/corporate/invite/$token'
+      fullPath: '/corporate/invite/$token'
+      preLoaderRoute: typeof CorporateInviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/explore/stay/$id': {
       id: '/explore/stay/$id'
       path: '/stay/$id'
@@ -617,12 +941,14 @@ interface AdminRouteChildren {
   AdminInventoryRoute: typeof AdminInventoryRoute
   AdminInvoicesRoute: typeof AdminInvoicesRoute
   AdminOwnersRoute: typeof AdminOwnersRoute
+  AdminProfileRoute: typeof AdminProfileRoute
   AdminPropertiesRoute: typeof AdminPropertiesRoute
   AdminQuotesRoute: typeof AdminQuotesRoute
   AdminRelocationRoute: typeof AdminRelocationRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminTasksRoute: typeof AdminTasksRoute
+  AdminUsersRoute: typeof AdminUsersRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
@@ -632,16 +958,34 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInventoryRoute: AdminInventoryRoute,
   AdminInvoicesRoute: AdminInvoicesRoute,
   AdminOwnersRoute: AdminOwnersRoute,
+  AdminProfileRoute: AdminProfileRoute,
   AdminPropertiesRoute: AdminPropertiesRoute,
   AdminQuotesRoute: AdminQuotesRoute,
   AdminRelocationRoute: AdminRelocationRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminTasksRoute: AdminTasksRoute,
+  AdminUsersRoute: AdminUsersRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface CorporateRouteChildren {
+  CorporateDashboardRoute: typeof CorporateDashboardRoute
+  CorporateProfileRoute: typeof CorporateProfileRoute
+  CorporateIndexRoute: typeof CorporateIndexRoute
+}
+
+const CorporateRouteChildren: CorporateRouteChildren = {
+  CorporateDashboardRoute: CorporateDashboardRoute,
+  CorporateProfileRoute: CorporateProfileRoute,
+  CorporateIndexRoute: CorporateIndexRoute,
+}
+
+const CorporateRouteWithChildren = CorporateRoute._addFileChildren(
+  CorporateRouteChildren,
+)
 
 interface ExploreRouteChildren {
   ExploreBookingRoute: typeof ExploreBookingRoute
@@ -668,17 +1012,50 @@ const ExploreRouteChildren: ExploreRouteChildren = {
 const ExploreRouteWithChildren =
   ExploreRoute._addFileChildren(ExploreRouteChildren)
 
+interface OwnerRouteChildren {
+  OwnerProfileRoute: typeof OwnerProfileRoute
+  OwnerIndexRoute: typeof OwnerIndexRoute
+}
+
+const OwnerRouteChildren: OwnerRouteChildren = {
+  OwnerProfileRoute: OwnerProfileRoute,
+  OwnerIndexRoute: OwnerIndexRoute,
+}
+
+const OwnerRouteWithChildren = OwnerRoute._addFileChildren(OwnerRouteChildren)
+
+interface StaffRouteChildren {
+  StaffProfileRoute: typeof StaffProfileRoute
+  StaffPropertiesRoute: typeof StaffPropertiesRoute
+  StaffIndexRoute: typeof StaffIndexRoute
+}
+
+const StaffRouteChildren: StaffRouteChildren = {
+  StaffProfileRoute: StaffProfileRoute,
+  StaffPropertiesRoute: StaffPropertiesRoute,
+  StaffIndexRoute: StaffIndexRoute,
+}
+
+const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   AdminRoute: AdminRouteWithChildren,
   CompaniesRoute: CompaniesRoute,
+  CorporateRoute: CorporateRouteWithChildren,
   ExploreRoute: ExploreRouteWithChildren,
   LoginRoute: LoginRoute,
+  OwnerRoute: OwnerRouteWithChildren,
   RelocateRoute: RelocateRoute,
+  StaffRoute: StaffRouteWithChildren,
   StayRequestRoute: StayRequestRoute,
   AdminLoginRoute: AdminLoginRoute,
+  CorporateLoginRoute: CorporateLoginRoute,
   JourneysSlugRoute: JourneysSlugRoute,
+  OwnerLoginRoute: OwnerLoginRoute,
+  StaffLoginRoute: StaffLoginRoute,
+  CorporateInviteTokenRoute: CorporateInviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

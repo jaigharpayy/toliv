@@ -18,6 +18,7 @@ import {
   House,
   Route,
   Building,
+  UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-logo";
@@ -120,6 +121,12 @@ export function ExploreShell({ children }: { children: ReactNode }) {
                 <BriefcaseBusiness /> My trips
               </Link>
             </Button>
+            <Button variant="ghost" className="desktop-only" asChild>
+              {/* Signed-in users are sent on from /login to their own account or dashboard. */}
+              <Link to="/login" aria-label="Sign in or open your account">
+                <UserRound /> Sign in
+              </Link>
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -196,6 +203,16 @@ export function ExploreShell({ children }: { children: ReactNode }) {
               >
                 <Building aria-hidden="true" />
                 <span>List your space</span>
+              </Link>
+              <Link
+                to="/login"
+                className="mobile-menu-link"
+                data-active={path === "/login" || path === "/account"}
+                aria-current={path === "/login" ? "page" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <UserRound aria-hidden="true" />
+                <span>Sign in / Account</span>
               </Link>
             </nav>
           )}

@@ -1,3 +1,4 @@
+import { Role } from "@prisma/client";
 import type { CookieOptions } from "express";
 import jwt, { type SignOptions } from "jsonwebtoken";
 import { z } from "zod";
@@ -6,17 +7,19 @@ import type { AuthenticatedUser } from "../schemas/auth.schema.js";
 
 const tokenPayloadSchema = z.object({
   sub: z.string().min(1),
-  role: z.enum(["ADMIN", "USER"]),
+  role: z.nativeEnum(Role),
+  // Session version; tokens issued before revocation support carry none and count as 0.
+  ver: z.number().int().min(0).default(0),
 });
 
 export type AuthTokenPayload = z.infer<typeof tokenPayloadSchema>;
 
-export function signAuthToken(user: AuthenticatedUser): string {
+export function signAuthToken(user: Pick<AuthenticatedUser, "id" | "role">, tokenVersion = 0): string {
   const env = getEnv();
   const options: SignOptions = {
     expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
   };
-  return jwt.sign({ sub: user.id, role: user.role }, env.JWT_SECRET, options);
+  return jwt.sign({ sub: user.id, role: user.role, ver: tokenVersion }, env.JWT_SECRET, options);
 }
 
 export function verifyAuthToken(token: string): AuthTokenPayload | null {

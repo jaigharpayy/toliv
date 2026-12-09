@@ -23,6 +23,8 @@ import {
   X,
   Plus,
   LogOut,
+  UserCog,
+  UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-logo";
@@ -57,6 +59,8 @@ export const adminLinks = [
   { path: "/admin/tasks", label: "Tasks", icon: ListChecks },
   { path: "/admin/reports", label: "Reports", icon: BarChart3 },
   { path: "/admin/settings", label: "Settings", icon: Settings2 },
+  { path: "/admin/users", label: "Users", icon: UserCog },
+  { path: "/admin/profile", label: "Profile", icon: UserRound },
 ] as const;
 export function AdminLayout() {
   const navigate = useNavigate();
@@ -71,7 +75,7 @@ export function AdminLayout() {
     const result = await fetchAdminMe();
     setSession(result);
     if (result.status === "unauthenticated") {
-      void navigate({ to: "/admin/login", replace: true });
+      void navigate({ to: "/admin/login", search: { as: "admin" }, replace: true });
     }
   }, [navigate]);
   useEffect(() => {
@@ -80,7 +84,7 @@ export function AdminLayout() {
   const handleLogout = async () => {
     await logoutAdmin();
     setSession({ status: "unauthenticated" });
-    await navigate({ to: "/admin/login", replace: true });
+    await navigate({ to: "/admin/login", search: { as: "admin" }, replace: true });
   };
   if (session.status === "checking") {
     return (

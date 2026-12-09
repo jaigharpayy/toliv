@@ -1,0 +1,79 @@
+import { Role } from "@prisma/client";
+
+/**
+ * Action-level permissions that an ADMIN can grant to COMPANY_STAFF accounts.
+ * ADMIN implicitly holds every permission; other roles hold none.
+ * Keys follow `<resource>.<read|write>` so routers can derive them from the HTTP method.
+ */
+export const PERMISSIONS = [
+  { key: "properties.read", label: "View properties", group: "Properties" },
+  { key: "properties.write", label: "Create and edit properties", group: "Properties" },
+  { key: "amenities.read", label: "View amenities", group: "Amenities" },
+  { key: "amenities.write", label: "Create and edit amenities", group: "Amenities" },
+  { key: "units.read", label: "View rooms and beds", group: "Units" },
+  { key: "units.write", label: "Create and edit rooms and beds", group: "Units" },
+  { key: "inventory.read", label: "View inventory calendar", group: "Inventory" },
+  { key: "inventory.write", label: "Manage inventory blocks", group: "Inventory" },
+  { key: "enquiries.read", label: "View enquiries", group: "Enquiries" },
+  { key: "enquiries.write", label: "Create and edit enquiries", group: "Enquiries" },
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number]["key"];
+export type PermissionResource = Permission extends `${infer R}.${string}` ? R : never;
+
+export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key) as Permission[];
+
+export function isPermission(value: string): value is Permission {
+  return (PERMISSION_KEYS as string[]).includes(value);
+}
+
+/** Keeps only known permissions, de-duplicated; a write grant implies its read grant. */
+export function normalizePermissions(values: readonly string[]): Permission[] {
+  const set = new Set<Permission>();
+  for (const value of values) {
+    if (!isPermission(value)) continue;
+    set.add(value);
+    if (value.endsWith(".write")) set.add(value.replace(/\.write$/, ".read") as Permission);
+    // The property editor needs the amenity list to link amenities.
+    if (value === "properties.write") set.add("amenities.read");
+  }
+  return PERMISSION_KEYS.filter((key) => set.has(key));
+}
+
+export function hasPermission(
+  user: { role: Role; permissions: readonly string[] },
+  permission: Permission,
+): boolean {
+  if (user.role === Role.ADMIN) return true;
+  if (user.role !== Role.COMPANY_STAFF) return false;
+  return user.permissions.includes(permission);
+}
+
+/** Effective permission list reported to clients. */
+export function effectivePermissions(user: {
+  role: Role;
+  permissions: readonly string[];
+}): Permission[] {
+  if (user.role === Role.ADMIN) return [...PERMISSION_KEYS];
+  if (user.role === Role.COMPANY_STAFF) return normalizePermissions(user.permissions);
+  return [];
+}
+
+/** Sign-in portals; each accepts exactly one role. */
+export const PORTAL_ROLES = {
+  admin: Role.ADMIN,
+  staff: Role.COMPANY_STAFF,
+  owner: Role.PROPERTY_OWNER,
+  customer: Role.CUSTOMER,
+  corporate: Role.CORPORATE_EMPLOYEE,
+} as const;
+
+export type Portal = keyof typeof PORTAL_ROLES;
+
+export const ROLE_PORTAL: Record<Role, Portal> = {
+  ADMIN: "admin",
+  COMPANY_STAFF: "staff",
+  PROPERTY_OWNER: "owner",
+  CUSTOMER: "customer",
+  CORPORATE_EMPLOYEE: "corporate",
+};

@@ -11,6 +11,9 @@ import { healthRouter } from "./routes/health.routes.js";
 import { adminInventoryRouter } from "./routes/inventory.routes.js";
 import { adminPropertiesRouter, publicPropertiesRouter } from "./routes/properties.routes.js";
 import { adminUnitsRouter } from "./routes/units.routes.js";
+import { authRouter } from "./routes/auth.routes.js";
+import { ownerRouter } from "./routes/owner.routes.js";
+import { adminUsersRouter } from "./routes/users.routes.js";
 
 export function createApp() {
   const env = getEnv();
@@ -30,7 +33,10 @@ export function createApp() {
   app.use("/api/health", healthRouter);
   app.use("/api/amenities", publicAmenitiesRouter);
   app.use("/api/properties", publicPropertiesRouter);
+  app.use("/api/auth", authRouter);
+  app.use("/api/owner", ownerRouter);
   app.use("/api/admin/auth", adminAuthRouter);
+  app.use("/api/admin/users", adminUsersRouter);
   app.use("/api/admin/amenities", adminAmenitiesRouter);
   app.use("/api/admin/properties", adminPropertiesRouter);
   app.use("/api/admin/units", adminUnitsRouter);

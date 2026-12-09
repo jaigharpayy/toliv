@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireOperations } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import {
   archiveUnitSchema,
@@ -25,7 +25,7 @@ const unitInclude = {
 } as const;
 
 export const adminUnitsRouter = Router();
-adminUnitsRouter.use(...requireAdmin);
+adminUnitsRouter.use(...requireOperations("units"));
 
 adminUnitsRouter.get("/", async (req, res) => {
   const query = unitQuerySchema.parse(req.query);
