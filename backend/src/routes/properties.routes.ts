@@ -1,0 +1,340 @@
+import { Prisma, PropertyStatus } from "@prisma/client";
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../db/prisma.js";
+import { requireAdmin } from "../middleware/auth.js";
+import { HttpError } from "../middleware/error.js";
+import {
+  adminPropertyQuerySchema,
+  archivePropertySchema,
+  createPropertySchema,
+  normalizePhotos,
+  publicPropertyQuerySchema,
+  updatePropertySchema,
+  validatePropertyInvariants,
+} from "../schemas/property.schema.js";
+import { assertActiveAmenities } from "../utils/amenities.js";
+import { objectIdSchema, toSlug } from "../utils/slug.js";
+
+const propertyInclude = {
+  amenities: {
+    select: {
+      id: true,
+      name: true,
+      isActive: true,
+    },
+  },
+} satisfies Prisma.PropertyInclude;
+
+type PropertyWithAmenities = Prisma.PropertyGetPayload<{
+  include: typeof propertyInclude;
+}>;
+
+function formatProperty(row: PropertyWithAmenities, includeAdminFields: boolean) {
+  const linkedAmenities = row.amenities
+    .filter((item) => includeAdminFields || item.isActive)
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      ...(includeAdminFields ? { isActive: item.isActive } : {}),
+    }));
+
+  const base = {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    locality: row.locality,
+    zone: row.zone,
+    address: row.address,
+    landmark: row.landmark,
+    description: row.description,
+    genderPolicy: row.genderPolicy,
+    roomOptions: row.roomOptions,
+    highlights: row.highlights,
+    houseRules: row.houseRules,
+    checkInOutPolicy: row.checkInOutPolicy,
+    depositTerms: row.depositTerms,
+    cancellationTerms: row.cancellationTerms,
+    monthlyTier: row.monthlyTier,
+    monthlyMin: row.monthlyMin,
+    monthlyMax: row.monthlyMax,
+    photos: [...row.photos].sort((a, b) => a.order - b.order),
+    amenities: linkedAmenities,
+    status: row.status,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+
+  if (!includeAdminFields) return base;
+
+  return {
+    ...base,
+    statusReason: row.statusReason,
+    archived: row.archived,
+    createdById: row.createdById,
+    updatedById: row.updatedById,
+  };
+}
+
+function buildPropertyWhere(
+  filters: {
+    locality?: string | undefined;
+    roomOption?: Prisma.EnumRoomOptionNullableListFilter["has"] | undefined;
+    genderPolicy?: Prisma.EnumGenderPolicyFilter["equals"] | undefined;
+    amenity?: string | undefined;
+    q?: string | undefined;
+    zone?: string | undefined;
+    status?: PropertyStatus | undefined;
+    includeArchived?: boolean | undefined;
+  },
+  isAdmin: boolean,
+): Prisma.PropertyWhereInput {
+  const where: Prisma.PropertyWhereInput = isAdmin
+    ? {
+        ...(filters.status ? { status: filters.status } : {}),
+        ...(filters.includeArchived ? {} : { archived: false }),
+      }
+    : {
+        status: PropertyStatus.PUBLISHED,
+        archived: false,
+      };
+
+  if (filters.locality) {
+    where.locality = { equals: filters.locality, mode: "insensitive" };
+  }
+  if (filters.zone) {
+    where.zone = { equals: filters.zone, mode: "insensitive" };
+  }
+  if (filters.genderPolicy) {
+    where.genderPolicy = filters.genderPolicy;
+  }
+  if (filters.roomOption) {
+    where.roomOptions = { has: filters.roomOption };
+  }
+  if (filters.amenity) {
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(filters.amenity);
+    where.amenities = {
+      some: isObjectId
+        ? { id: filters.amenity, isActive: true }
+        : { name: { equals: filters.amenity, mode: "insensitive" }, isActive: true },
+    };
+  }
+  if (filters.q) {
+    where.OR = [
+      { name: { contains: filters.q, mode: "insensitive" } },
+      { locality: { contains: filters.q, mode: "insensitive" } },
+      { landmark: { contains: filters.q, mode: "insensitive" } },
+      { zone: { contains: filters.q, mode: "insensitive" } },
+    ];
+  }
+
+  return where;
+}
+
+export const publicPropertiesRouter = Router();
+export const adminPropertiesRouter = Router();
+
+publicPropertiesRouter.get("/", async (req, res) => {
+  const filters = publicPropertyQuerySchema.parse(req.query);
+  const rows = await prisma.property.findMany({
+    where: buildPropertyWhere(filters, false),
+    include: propertyInclude,
+    orderBy: { name: "asc" },
+  });
+
+  res.status(200).json({
+    properties: rows.map((row) => formatProperty(row, false)),
+  });
+});
+
+publicPropertiesRouter.get("/:slug", async (req, res) => {
+  const slug = String(req.params["slug"] ?? "").trim().toLowerCase();
+  if (!slug) {
+    throw new HttpError(404, "NOT_FOUND", "Property not found");
+  }
+
+  const row = await prisma.property.findFirst({
+    where: {
+      slug,
+      status: PropertyStatus.PUBLISHED,
+      archived: false,
+    },
+    include: propertyInclude,
+  });
+
+  if (!row) {
+    throw new HttpError(404, "NOT_FOUND", "Property not found");
+  }
+
+  res.status(200).json({ property: formatProperty(row, false) });
+});
+
+adminPropertiesRouter.use(...requireAdmin);
+
+adminPropertiesRouter.get("/", async (req, res) => {
+  const filters = adminPropertyQuerySchema.parse(req.query);
+  const rows = await prisma.property.findMany({
+    where: buildPropertyWhere(filters, true),
+    include: propertyInclude,
+    orderBy: { updatedAt: "desc" },
+  });
+
+  res.status(200).json({
+    properties: rows.map((row) => formatProperty(row, true)),
+  });
+});
+
+adminPropertiesRouter.get("/:id", async (req, res) => {
+  const id = objectIdSchema.parse(req.params["id"]);
+  const row = await prisma.property.findUnique({
+    where: { id },
+    include: propertyInclude,
+  });
+
+  if (!row) {
+    throw new HttpError(404, "NOT_FOUND", "Property not found");
+  }
+
+  res.status(200).json({ property: formatProperty(row, true) });
+});
+
+adminPropertiesRouter.post("/", async (req, res) => {
+  const input = createPropertySchema.parse(req.body);
+  const slug = input.slug ?? toSlug(input.name);
+  if (slug.length < 2) {
+    throw new HttpError(400, "INVALID_SLUG", "Could not derive a valid slug from property name");
+  }
+
+  await assertActiveAmenities(input.amenityIds);
+
+  const created = await prisma.property.create({
+    data: {
+      slug,
+      name: input.name,
+      locality: input.locality,
+      zone: input.zone,
+      address: input.address ?? null,
+      landmark: input.landmark ?? null,
+      description: input.description ?? null,
+      genderPolicy: input.genderPolicy,
+      roomOptions: input.roomOptions,
+      highlights: input.highlights,
+      houseRules: input.houseRules,
+      checkInOutPolicy: input.checkInOutPolicy,
+      depositTerms: input.depositTerms,
+      cancellationTerms: input.cancellationTerms,
+      monthlyTier: input.monthlyTier ?? null,
+      monthlyMin: input.monthlyMin ?? null,
+      monthlyMax: input.monthlyMax ?? null,
+      photos: normalizePhotos(input.photos),
+      status: input.status,
+      statusReason: input.statusReason ?? null,
+      createdById: req.authUser!.id,
+      ...(input.amenityIds.length > 0
+        ? {
+            amenities: {
+              connect: input.amenityIds.map((id) => ({ id })),
+            },
+          }
+        : {}),
+    },
+    include: propertyInclude,
+  });
+
+  res.status(201).json({ property: formatProperty(created, true) });
+});
+
+adminPropertiesRouter.patch("/:id", async (req, res) => {
+  const id = objectIdSchema.parse(req.params["id"]);
+  const input = updatePropertySchema.parse(req.body);
+
+  const existing = await prisma.property.findUnique({ where: { id } });
+  if (!existing) {
+    throw new HttpError(404, "NOT_FOUND", "Property not found");
+  }
+
+  const mergedValidation = z
+    .object({
+      monthlyMin: z.number().int().nullable(),
+      monthlyMax: z.number().int().nullable(),
+      status: z.nativeEnum(PropertyStatus),
+      statusReason: z.string().nullable(),
+    })
+    .superRefine((data, ctx) => validatePropertyInvariants(data, ctx))
+    .safeParse({
+      monthlyMin: input.monthlyMin !== undefined ? input.monthlyMin : existing.monthlyMin,
+      monthlyMax: input.monthlyMax !== undefined ? input.monthlyMax : existing.monthlyMax,
+      status: input.status !== undefined ? input.status : existing.status,
+      statusReason: input.statusReason !== undefined ? input.statusReason : existing.statusReason,
+    });
+
+  if (!mergedValidation.success) {
+    throw mergedValidation.error;
+  }
+
+  if (input.amenityIds !== undefined) {
+    await assertActiveAmenities(input.amenityIds);
+  }
+
+  const updated = await prisma.property.update({
+    where: { id },
+    data: {
+      ...(input.slug !== undefined ? { slug: input.slug } : {}),
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.locality !== undefined ? { locality: input.locality } : {}),
+      ...(input.zone !== undefined ? { zone: input.zone } : {}),
+      ...(input.address !== undefined ? { address: input.address } : {}),
+      ...(input.landmark !== undefined ? { landmark: input.landmark } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.genderPolicy !== undefined ? { genderPolicy: input.genderPolicy } : {}),
+      ...(input.roomOptions !== undefined ? { roomOptions: input.roomOptions } : {}),
+      ...(input.highlights !== undefined ? { highlights: input.highlights } : {}),
+      ...(input.houseRules !== undefined ? { houseRules: input.houseRules } : {}),
+      ...(input.checkInOutPolicy !== undefined
+        ? { checkInOutPolicy: input.checkInOutPolicy }
+        : {}),
+      ...(input.depositTerms !== undefined ? { depositTerms: input.depositTerms } : {}),
+      ...(input.cancellationTerms !== undefined
+        ? { cancellationTerms: input.cancellationTerms }
+        : {}),
+      ...(input.monthlyTier !== undefined ? { monthlyTier: input.monthlyTier } : {}),
+      ...(input.monthlyMin !== undefined ? { monthlyMin: input.monthlyMin } : {}),
+      ...(input.monthlyMax !== undefined ? { monthlyMax: input.monthlyMax } : {}),
+      ...(input.photos !== undefined ? { photos: normalizePhotos(input.photos) } : {}),
+      ...(input.status !== undefined ? { status: input.status } : {}),
+      ...(input.statusReason !== undefined ? { statusReason: input.statusReason } : {}),
+      updatedById: req.authUser!.id,
+      ...(input.amenityIds !== undefined
+        ? {
+            amenities: {
+              set: input.amenityIds.map((amenityId) => ({ id: amenityId })),
+            },
+          }
+        : {}),
+    },
+    include: propertyInclude,
+  });
+
+  res.status(200).json({ property: formatProperty(updated, true) });
+});
+
+adminPropertiesRouter.patch("/:id/archive", async (req, res) => {
+  const id = objectIdSchema.parse(req.params["id"]);
+  const { archived } = archivePropertySchema.parse(req.body);
+
+  const existing = await prisma.property.findUnique({ where: { id }, select: { id: true } });
+  if (!existing) {
+    throw new HttpError(404, "NOT_FOUND", "Property not found");
+  }
+
+  const updated = await prisma.property.update({
+    where: { id },
+    data: {
+      archived,
+      updatedById: req.authUser!.id,
+    },
+    include: propertyInclude,
+  });
+
+  res.status(200).json({ property: formatProperty(updated, true) });
+});

@@ -9,7 +9,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { destinations, dateError, iso, nights, stayConfig, amenityOptions, propertyTypes, searchDefaults, minimumNightsFor, type SearchValues } from './inventory';
+import { destinations, localities, dateError, iso, nights, stayConfig, amenityOptions, propertyTypes, searchDefaults, minimumNightsFor, type SearchValues } from './inventory';
 import { GuestSelector } from './shared';
 import { personas } from './personas';
 import { BudgetFields } from './budget-fields';
@@ -240,22 +240,36 @@ export function FilterDrawer({ value, onApply }: { value: SearchValues; onApply:
     const persona = personas.find((item) => item.slug === purpose);
     setDraft({ ...draft, purpose, programme: persona?.slug === 'relocating-employee' ? 'first-14-days' : '' });
   };
+  const activeCount =
+    (value.q ? 1 : 0) +
+    (value.type !== 'All stays' ? 1 : 0) +
+    (value.guests > 1 ? 1 : 0) +
+    value.amenities.split(',').filter(Boolean).length +
+    (value.purpose ? 1 : 0) +
+    (value.accommodation ? 1 : 0) +
+    (value.segment ? 1 : 0) +
+    (value.band ? 1 : 0) +
+    (value.gender !== 'Any' ? 1 : 0);
+  const customQuery = draft.q && !localities.includes(draft.q) ? draft.q : '';
   return (
     <>
-      <Button variant="outline" onClick={() => { setDraft(value); setOpen(true); }}><SlidersHorizontal />Filters {(value.amenities || value.purpose) && <span>· {value.amenities.split(',').filter(Boolean).length + (value.purpose ? 1 : 0)}</span>}</Button>
-      <Sheet open={open} onOpenChange={setOpen}><SheetContent className="filter-sheet"><SheetHeader><SheetTitle>A stay that fits</SheetTitle><SheetDescription>Room preferences are requests; capacity, amenities and rates need confirmation.</SheetDescription></SheetHeader>
+      <Button variant="outline" onClick={() => { setDraft(value); setOpen(true); }}><SlidersHorizontal />Filters {activeCount > 0 && <span>· {activeCount}</span>}</Button>
+      <Sheet open={open} onOpenChange={setOpen}><SheetContent className="filter-sheet"><SheetHeader><SheetTitle>Filter & stay preferences</SheetTitle><SheetDescription>Locality narrows the catalogue; room preferences are carried into your TOLIV WhatsApp request for confirmation.</SheetDescription></SheetHeader>
         <div className="filter-body">
-          <label className="field-label">Trip purpose<select value={draft.purpose} onChange={(event) => choosePurpose(event.target.value)}><option value="">Any chapter</option>{personas.map((persona) => <option key={persona.slug} value={persona.slug}>{persona.name}</option>)}</select><span className="fine-print">Purpose helps you keep journey context in the search and listing links. It does not exclude stays.</span></label>
-          <label className="field-label">Stay type<select value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value })}>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
+          <h3 className="font-semibold mb-3">Filter catalogue</h3>
+          <label className="field-label">Locality<select value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })}><option value="">All localities</option>{customQuery && <option value={customQuery}>{customQuery}</option>}{localities.map((locality) => <option key={locality} value={locality}>{locality}</option>)}</select></label>
+          <label className="field-label">Stay type<select value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value })}>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><span className="fine-print">All current catalogue properties offer both Private and Shared rooms.</span></label>
+          <h3 className="font-semibold mt-6 mb-1">Request preferences</h3>
+          <p className="fine-print mb-4">Carried into your stay requests and WhatsApp message. These never hide stays because capacity, amenities and rates are confirmed directly with TOLIV.</p>
+          <label className="field-label">Trip purpose<select value={draft.purpose} onChange={(event) => choosePurpose(event.target.value)}><option value="">Any chapter</option>{personas.map((persona) => <option key={persona.slug} value={persona.slug}>{persona.name}</option>)}</select></label>
           <GuestSelector value={draft.guests} onChange={(guests) => setDraft({ ...draft, guests })} />
-          <h3 className="font-semibold mt-6 mb-3">Requirements to confirm</h3><div className="grid grid-cols-2 gap-3">{amenityOptions.map((amenity) => <label key={amenity} className="checkbox-label"><input type="checkbox" checked={draft.amenities.split(',').includes(amenity)} onChange={() => toggle(amenity)} />{amenity}</label>)}</div>
+          <h4 className="font-semibold mt-6 mb-3">Requirements to confirm</h4><div className="grid grid-cols-2 gap-3">{amenityOptions.map((amenity) => <label key={amenity} className="checkbox-label"><input type="checkbox" checked={draft.amenities.split(',').includes(amenity)} onChange={() => toggle(amenity)} />{amenity}</label>)}</div>
           <label className="field-label mt-6">Accommodation preference<select value={draft.accommodation} onChange={(event) => setDraft({ ...draft, accommodation: event.target.value })}><option value="">No preference</option>{accommodationTypes.map((t) => <option key={t}>{t}</option>)}</select></label>
           <label className="field-label">I am a<select value={draft.segment} onChange={(event) => setDraft({ ...draft, segment: event.target.value })}><option value="">Prefer not to say</option>{segments.map((t) => <option key={t}>{t}</option>)}</select></label>
           <BudgetFields idPrefix="filter-budget" showTotal={false} value={{ band: draft.band, basis: draft.basis, custom: draft.daily, total: '' }} onChange={(b) => setDraft({ ...draft, band: b.band, basis: b.band && b.band !== 'flexible' ? b.basis || 'per-unit' : '', daily: b.custom })} />
-          <p className="fine-print">Budget and accommodation are carried into your request; they never hide stays because prices aren’t published.</p>
           <label className="field-label mt-6">Guest policy preference<select value={draft.gender} onChange={(event) => setDraft({ ...draft, gender: event.target.value })}>{['Any', 'All guests', 'Women only', 'Men only'].map((gender) => <option key={gender}>{gender}</option>)}</select></label>
         </div>
-        <div className="filter-footer"><Button variant="ghost" onClick={() => setDraft({ ...searchDefaults, q: value.q, from: value.from, to: value.to })}>Reset filters</Button><Button onClick={() => { onApply(draft); setOpen(false); }}>Show stays <Search /></Button></div>
+        <div className="filter-footer"><Button variant="ghost" onClick={() => setDraft({ ...searchDefaults, from: value.from, to: value.to })}>Reset filters</Button><Button onClick={() => { onApply(draft); setOpen(false); }}>Show stays <Search /></Button></div>
       </SheetContent></Sheet>
     </>
   );

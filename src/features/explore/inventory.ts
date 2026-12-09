@@ -112,7 +112,7 @@ export function createDraft(stayId: string, search: SearchValues, mode: DemoTrip
 }
 export interface WhatsAppFields {
  property?: string; area?: string; room?: string; from?: string; to?: string; nights?: number;
- guests?: number; budget?: string | number; dailyBudget?: string; segment?: string; accommodation?: string; category?: string; journey?: string; request?: string; propertyLink?: string;
+ guests?: number; budget?: string | number; dailyBudget?: string; segment?: string; accommodation?: string; category?: string; amenities?: string; journey?: string; request?: string; propertyLink?: string;
 }
 export function buildWhatsAppUrl(fields: WhatsAppFields = {}) {
  const lines = ['Hi TOLIV! I’m interested in a TOLIV stay.', '', 'STAY REQUEST'];
@@ -125,6 +125,7 @@ export function buildWhatsAppUrl(fields: WhatsAppFields = {}) {
  if (fields.guests !== undefined && Number.isInteger(fields.guests) && fields.guests > 0) add('Guests', fields.guests);
  if (fields.budget !== undefined && String(fields.budget).trim() && Number.isFinite(Number(fields.budget)) && Number(fields.budget) >= 0) add('Budget', `${money(Number(fields.budget))} total INR`);
  add('Daily budget', fields.dailyBudget); add('Segment', fields.segment); add('Stay category', fields.category); add('Room preference', fields.accommodation);
+ add('Requirements', fields.amenities);
  add('Purpose', [fields.journey, fields.request].filter(value => value?.trim()).join(' · '));
  add('Property link', fields.propertyLink ? cleanPropertyLink(fields.propertyLink) : '');
  lines.push('Please confirm availability and the complete stay price.');
@@ -146,6 +147,7 @@ export function contactLink(stay: Stay | undefined, search?: SearchValues, mode 
 }
 export function stayWhatsAppFields(stay: Stay | undefined, search?: SearchValues, request = ''): WhatsAppFields {
  const count = search ? nights(search.from, search.to) : 0;
+ const amenities = search?.amenities ? search.amenities.split(',').map(item => item.trim()).filter(Boolean).join(', ') : '';
  return {
   ...(stay ? { property: stay.name, area: stay.locality, propertyLink: canonicalListingUrl(stay.id) } : search?.q ? { area: search.q } : {}),
   ...(search?.room && stay?.roomOptions.includes(search.room) ? { room: search.room } : {}),
@@ -155,6 +157,7 @@ export function stayWhatsAppFields(stay: Stay | undefined, search?: SearchValues
   ...(search && dailyBudgetText({ band: search.band ?? '', basis: search.basis ?? '', custom: search.daily ?? '', total: '' }) ? { dailyBudget: dailyBudgetText({ band: search.band ?? '', basis: search.basis ?? '', custom: search.daily ?? '', total: '' }) } : {}),
   ...(search?.segment ? { segment: search.segment } : {}), ...(search?.accommodation ? { accommodation: search.accommodation } : {}),
   ...(search?.gender && !['Any', 'All guests'].includes(search.gender) ? { category: search.gender } : {}),
+  ...(amenities ? { amenities } : {}),
   ...(search?.purpose ? { journey: search.purpose.replaceAll('-', ' ') } : {}),
   ...(request ? { request } : {}),
  };
