@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Input } from '@/components/ui/input';
 import { budgetBases, budgetChoices, budgetError, dailyBudgetText, estimatedTotal, type BudgetPreference } from './budget';
 
@@ -10,6 +11,7 @@ export function BudgetFields({
   idPrefix = 'budget',
   showTotal = true,
   showError = true,
+  icon,
 }: {
   value: BudgetPreference;
   onChange: (v: BudgetPreference) => void;
@@ -19,6 +21,7 @@ export function BudgetFields({
   idPrefix?: string;
   showTotal?: boolean;
   showError?: boolean;
+  icon?: ReactNode;
 }) {
   const error = budgetError(value);
   const validUnits = typeof units === 'number' && Number.isInteger(units) && units > 0 ? units : undefined;
@@ -29,7 +32,14 @@ export function BudgetFields({
   return (
     <fieldset className="budget-fields" aria-label="Budget per night (optional)">
       <label className="field-label" htmlFor={`${idPrefix}-band`}>
-        Budget per night (optional)
+        {icon ? (
+          <span className="filter-field-name">
+            {icon}
+            Budget per night (optional)
+          </span>
+        ) : (
+          "Budget per night (optional)"
+        )}
         <select
           id={`${idPrefix}-band`}
           value={value.band}

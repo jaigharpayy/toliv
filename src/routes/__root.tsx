@@ -13,10 +13,10 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { DemoProvider } from '@/features/explore/demo-state';
-import { LocalProfileProvider } from '@/features/explore/local-profile';
-import { ExploreShell } from '@/features/explore/shared';
-import { Button } from '@/components/ui/button';
+import { DemoProvider } from "@/features/explore/demo-state";
+import { LocalProfileProvider } from "@/features/explore/local-profile";
+import { ExploreShell } from "@/features/explore/shared";
+import { Button } from "@/components/ui/button";
 
 function NotFoundComponent() {
   return (
@@ -85,9 +85,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "TOLIV" },
-      { name: "description", content: "A home for everything life brings next. Furnished stays for life’s transitions in Bengaluru." },
+      {
+        name: "description",
+        content:
+          "A home for everything life brings next. Furnished stays for life’s transitions in Bengaluru.",
+      },
       { property: "og:title", content: "TOLIV" },
       { property: "og:description", content: "A home for everything life brings next." },
       { property: "og:type", content: "website" },
@@ -103,7 +107,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/site.webmanifest" },
-      { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap' },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -128,12 +135,27 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const admin = useRouterState({select: s=>s.location.pathname === "/admin" || s.location.pathname.startsWith("/admin/") || s.location.pathname === "/stay-request"});
+  const admin = useRouterState({
+    select: (s) =>
+      s.location.pathname === "/admin" ||
+      s.location.pathname.startsWith("/admin/") ||
+      s.location.pathname === "/stay-request",
+  });
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      {admin ? <Outlet /> : <LocalProfileProvider><DemoProvider><ExploreShell><Outlet /></ExploreShell></DemoProvider></LocalProfileProvider>}
+      {admin ? (
+        <Outlet />
+      ) : (
+        <LocalProfileProvider>
+          <DemoProvider>
+            <ExploreShell>
+              <Outlet />
+            </ExploreShell>
+          </DemoProvider>
+        </LocalProfileProvider>
+      )}
     </QueryClientProvider>
   );
 }

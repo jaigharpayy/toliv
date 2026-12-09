@@ -1,48 +1,547 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useRouterState } from '@tanstack/react-router';
-import { ArrowRight, Heart, Search, BriefcaseBusiness, Menu, MapPin, MessageCircle, X, ArrowLeftRight, Building2, Minus, Plus, CalendarDays, ShieldCheck } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { BrandLogo } from '@/components/brand-logo';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { RequestAction } from './request-action';
-import { useDemo } from './demo-state';
-import { money, contactLink, type Stay, type SearchValues, searchDefaults } from './inventory';
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  Heart,
+  Search,
+  BriefcaseBusiness,
+  Menu,
+  MapPin,
+  MessageCircle,
+  X,
+  ArrowLeftRight,
+  Building2,
+  Minus,
+  Plus,
+  CalendarDays,
+  ShieldCheck,
+  House,
+  Route,
+  Building,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { RequestAction } from "./request-action";
+import { useDemo } from "./demo-state";
+import { money, contactLink, type Stay, type SearchValues, searchDefaults } from "./inventory";
 
-export function ExploreShell({children}:{children:ReactNode}) {
- const path=useRouterState({select:s=>s.location.pathname});const {state,storageError}=useDemo();const [menu,setMenu]=useState(false);const [support,setSupport]=useState(false);
- return <><div className="demo-banner">A home for everything life brings next.</div>
- <header className="site-header"><div className="page-width header-inner"><Link to="/" className="brand-link" aria-label="TOLIV home"><BrandLogo /></Link>
- <nav className="desktop-nav" aria-label="Main navigation"><Button asChild variant="ghost" className={path==='/'||path==='/explore'?'nav-active':''}><Link to="/">Discover stays</Link></Button><Button asChild variant="ghost" className={path==='/relocate'?'nav-active':''}><Link to="/relocate">Your first 14 days</Link></Button><Button asChild variant="ghost" className={path==='/companies'?'nav-active':''}><Link to="/companies">For companies</Link></Button><Button asChild variant="ghost"><Link to="/explore/for-owners">List your space <ArrowRight/></Link></Button></nav>
- <div className="header-actions"><span className="city-label"><MapPin size={14}/> Bengaluru</span><Button variant="ghost" size="icon" className="desktop-only" asChild title="Saved stays"><Link to="/explore/saved" aria-label={`Saved stays (${state.saved.length})`}><Heart/></Link></Button><Button variant="outline" className="desktop-only" asChild><Link to="/explore/trips"><BriefcaseBusiness/> My trips</Link></Button><Button variant="ghost" size="icon" className="menu-trigger" onClick={()=>setMenu(true)} aria-label="Open navigation"><Menu/></Button></div></div></header>
- {storageError&&<p className="page-width notice" role="status">Your browser can’t save your plan. Selections will last only while this page stays open.</p>}
- <main>{children}</main>
- <footer className="footer page-width"><div><Link to="/" className="brand-link" aria-label="TOLIV home"><BrandLogo size="sm" /></Link><p>A home for everything life brings next.</p></div><div className="footer-links"><Button variant="link" asChild><a href={contactLink(undefined,undefined,"Support enquiry")} target="_blank" rel="noopener noreferrer">Help & messages</a></Button><Button asChild variant="link"><Link to="/relocate">Relocation</Link></Button><Button asChild variant="link"><Link to="/companies">For companies</Link></Button><Button asChild variant="link"><Link to="/explore/corporate">Project teams</Link></Button><Button asChild variant="link"><Link to="/explore/for-owners">For owners</Link></Button></div><p className="fine-print">Rates and availability confirmed for your dates. Public monthly PG guidance is not an exact TOLIV quote. Plans saved here are not sent to TOLIV.</p></footer>
- <nav className="bottom-nav" aria-label="Mobile navigation"><Link to="/" data-active={path==='/'||path==='/explore'}><Search/><span>TOLIV</span></Link><Link to="/explore/saved" data-active={path.includes('/saved')}><Heart/><span>Saved</span></Link><Link to="/explore/trips" data-active={path.includes('/trips')}><BriefcaseBusiness/><span>Trips</span></Link><Button variant="ghost" asChild><a href={contactLink(undefined,undefined,"Support enquiry")} target="_blank" rel="noopener noreferrer"><MessageCircle/><span>Messages</span></a></Button></nav>
- <Sheet open={menu} onOpenChange={setMenu}><SheetContent><SheetHeader><SheetTitle><BrandLogo size="sm" /><span className="sr-only">TOLIV menu</span></SheetTitle></SheetHeader><div className="grid gap-3 p-6"><Button asChild onClick={()=>setMenu(false)}><Link to="/">Discover stays</Link></Button><Button asChild variant="outline" onClick={()=>setMenu(false)}><Link to="/explore/search" search={searchDefaults}>Search stays</Link></Button><Button asChild variant="outline" onClick={()=>setMenu(false)}><Link to="/journeys/$slug" params={{ slug: 'relocating-employee' }}>Relocation journey</Link></Button><Button asChild variant="outline" onClick={()=>setMenu(false)}><Link to="/relocate">Your first 14 days</Link></Button><Button asChild variant="outline" onClick={()=>setMenu(false)}><Link to="/companies">For companies</Link></Button><Button asChild variant="outline" onClick={()=>setMenu(false)}><Link to="/explore/for-owners">List your space</Link></Button></div></SheetContent></Sheet>
- <SupportDialog open={support} onOpenChange={setSupport}/></>;
+export function ExploreShell({ children }: { children: ReactNode }) {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const { state, storageError } = useDemo();
+  const [menu, setMenu] = useState(false);
+  const [support, setSupport] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const siteHeader = useRef<HTMLElement>(null);
+  useEffect(() => {
+    setMenu(false);
+  }, [path]);
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenu(false);
+        menuTrigger.current?.focus();
+      }
+    };
+    const desktop = window.matchMedia("(min-width: 961px)");
+    const onDesktop = () => desktop.matches && setMenu(false);
+    const header = siteHeader.current;
+    const placeMenu = () =>
+      header?.style.setProperty(
+        "--menu-top",
+        `${Math.max(0, header.getBoundingClientRect().bottom)}px`,
+      );
+    placeMenu();
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    window.addEventListener("resize", placeMenu);
+    document.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", onDesktop);
+    return () => {
+      root.style.overflow = previousOverflow;
+      window.removeEventListener("resize", placeMenu);
+      document.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", onDesktop);
+    };
+  }, [menu]);
+  return (
+    <>
+      <div className="demo-banner">A home for everything life brings next.</div>
+      <header className="site-header" ref={siteHeader}>
+        <div className="page-width header-inner">
+          <Link to="/" className="brand-link" aria-label="TOLIV home">
+            <BrandLogo />
+          </Link>
+          <nav className="desktop-nav" aria-label="Main navigation">
+            <Button
+              asChild
+              variant="ghost"
+              className={path === "/" || path === "/explore" ? "nav-active" : ""}
+            >
+              <Link to="/">Discover stays</Link>
+            </Button>
+            <Button asChild variant="ghost" className={path === "/relocate" ? "nav-active" : ""}>
+              <Link to="/relocate">Your first 14 days</Link>
+            </Button>
+            <Button asChild variant="ghost" className={path === "/companies" ? "nav-active" : ""}>
+              <Link to="/companies">For companies</Link>
+            </Button>
+            <Button asChild variant="ghost">
+              <Link to="/explore/for-owners">
+                List your space <ArrowRight />
+              </Link>
+            </Button>
+          </nav>
+          <div className="header-actions">
+            <span className="city-label">
+              <MapPin size={14} /> Bengaluru
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="desktop-only"
+              asChild
+              title="Saved stays"
+            >
+              <Link to="/explore/saved" aria-label={`Saved stays (${state.saved.length})`}>
+                <Heart />
+              </Link>
+            </Button>
+            <Button variant="outline" className="desktop-only" asChild>
+              <Link to="/explore/trips">
+                <BriefcaseBusiness /> My trips
+              </Link>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="menu-trigger"
+              onClick={() => setMenu((open) => !open)}
+              aria-label={menu ? "Close navigation" : "Open navigation"}
+              aria-expanded={menu}
+              aria-controls="mobile-menu"
+              ref={menuTrigger}
+            >
+              {menu ? <X /> : <Menu />}
+            </Button>
+          </div>
+          {menu && (
+            <nav id="mobile-menu" className="mobile-menu-panel mobile-menu-links" aria-label="Menu">
+              <Link
+                to="/"
+                className="mobile-menu-link"
+                data-active={path === "/" || path === "/explore"}
+                aria-current={path === "/" || path === "/explore" ? "page" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <House aria-hidden="true" />
+                <span>Discover stays</span>
+              </Link>
+              <Link
+                to="/explore/search"
+                search={searchDefaults}
+                className="mobile-menu-link"
+                data-active={path === "/explore/search"}
+                aria-current={path === "/explore/search" ? "page" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <Search aria-hidden="true" />
+                <span>Search stays</span>
+              </Link>
+              <Link
+                to="/journeys/$slug"
+                params={{ slug: "relocating-employee" }}
+                className="mobile-menu-link"
+                data-active={path.startsWith("/journeys/")}
+                aria-current={path.startsWith("/journeys/") ? "page" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <Route aria-hidden="true" />
+                <span>Relocation journey</span>
+              </Link>
+              <Link
+                to="/relocate"
+                className="mobile-menu-link"
+                data-active={path === "/relocate"}
+                aria-current={path === "/relocate" ? "page" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <CalendarDays aria-hidden="true" />
+                <span>Your first 14 days</span>
+              </Link>
+              <Link
+                to="/companies"
+                className="mobile-menu-link"
+                data-active={path === "/companies"}
+                aria-current={path === "/companies" ? "page" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <Building2 aria-hidden="true" />
+                <span>For companies</span>
+              </Link>
+              <Link
+                to="/explore/for-owners"
+                className="mobile-menu-link"
+                data-active={path === "/explore/for-owners"}
+                aria-current={path === "/explore/for-owners" ? "page" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <Building aria-hidden="true" />
+                <span>List your space</span>
+              </Link>
+            </nav>
+          )}
+        </div>
+        {menu && (
+          <div className="mobile-menu-backdrop" aria-hidden="true" onClick={() => setMenu(false)} />
+        )}
+      </header>
+      {storageError && (
+        <p className="page-width notice" role="status">
+          Your browser can’t save your plan. Selections will last only while this page stays open.
+        </p>
+      )}
+      <main>{children}</main>
+      <footer className="footer page-width">
+        <div>
+          <Link to="/" className="brand-link" aria-label="TOLIV home">
+            <BrandLogo size="sm" />
+          </Link>
+          <p>A home for everything life brings next.</p>
+        </div>
+        <div className="footer-links">
+          <Button variant="link" asChild>
+            <a
+              href={contactLink(undefined, undefined, "Support enquiry")}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Help & messages
+            </a>
+          </Button>
+          <Button asChild variant="link">
+            <Link to="/relocate">Relocation</Link>
+          </Button>
+          <Button asChild variant="link">
+            <Link to="/companies">For companies</Link>
+          </Button>
+          <Button asChild variant="link">
+            <Link to="/explore/corporate">Project teams</Link>
+          </Button>
+          <Button asChild variant="link">
+            <Link to="/explore/for-owners">For owners</Link>
+          </Button>
+        </div>
+        <p className="fine-print">
+          Rates and availability confirmed for your dates. Public monthly PG guidance is not an
+          exact TOLIV quote. Plans saved here are not sent to TOLIV.
+        </p>
+      </footer>
+      <nav className="bottom-nav" aria-label="Mobile navigation">
+        <Link to="/" data-active={path === "/" || path === "/explore"}>
+          <Search />
+          <span>TOLIV</span>
+        </Link>
+        <Link to="/explore/saved" data-active={path.includes("/saved")}>
+          <Heart />
+          <span>Saved</span>
+        </Link>
+        <Link to="/explore/trips" data-active={path.includes("/trips")}>
+          <BriefcaseBusiness />
+          <span>Trips</span>
+        </Link>
+        <Button variant="ghost" asChild>
+          <a
+            href={contactLink(undefined, undefined, "Support enquiry")}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageCircle />
+            <span>Messages</span>
+          </a>
+        </Button>
+      </nav>
+      <SupportDialog open={support} onOpenChange={setSupport} />
+    </>
+  );
 }
-export function SupportDialog({open,onOpenChange}:{open:boolean;onOpenChange:(v:boolean)=>void}) {
- return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-lg"><DialogHeader><DialogTitle>Talk to TOLIV</DialogTitle><DialogDescription>Confirm your dates, room requirements, quote and written terms directly with TOLIV.</DialogDescription></DialogHeader><p className="notice">Opening a contact link does not send a request. Review and send your message yourself in WhatsApp.</p><Button asChild><a href={contactLink(undefined)} target="_blank" rel="noopener noreferrer">Continue on WhatsApp <ArrowRight/></a></Button></DialogContent></Dialog>;
+export function SupportDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Talk to TOLIV</DialogTitle>
+          <DialogDescription>
+            Confirm your dates, room requirements, quote and written terms directly with TOLIV.
+          </DialogDescription>
+        </DialogHeader>
+        <p className="notice">
+          Opening a contact link does not send a request. Review and send your message yourself in
+          WhatsApp.
+        </p>
+        <Button asChild>
+          <a href={contactLink(undefined)} target="_blank" rel="noopener noreferrer">
+            Continue on WhatsApp <ArrowRight />
+          </a>
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
 }
-export function PropertyPhoto({stay,className='',loading='lazy'}:{stay:Stay;className?:string;loading?:'lazy'|'eager'}) {
- const photo=stay.images[0];
- const photoUrl=photo?.url;
- const [failed,setFailed]=useState(!photoUrl);
- const imgRef=useRef<HTMLImageElement>(null);
- useEffect(()=>{
-  setFailed(!photoUrl);
-  const img=imgRef.current;
-  if(img&&img.complete&&img.naturalWidth===0){setFailed(true);}
- },[photoUrl]);
- return photoUrl&&!failed ? <img ref={imgRef} className={className} src={photoUrl} alt={`${stay.name} — photo published by TOLIV`} loading={loading} onError={()=>setFailed(true)}/> : <div className={`no-photo ${className}`}><Building2/><span>Photo unavailable</span></div>;
+export function PropertyPhoto({
+  stay,
+  className = "",
+  loading = "lazy",
+}: {
+  stay: Stay;
+  className?: string;
+  loading?: "lazy" | "eager";
+}) {
+  const photo = stay.images[0];
+  const photoUrl = photo?.url;
+  const [failed, setFailed] = useState(!photoUrl);
+  const imgRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    setFailed(!photoUrl);
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) {
+      setFailed(true);
+    }
+  }, [photoUrl]);
+  return photoUrl && !failed ? (
+    <img
+      ref={imgRef}
+      className={className}
+      src={photoUrl}
+      alt={`${stay.name} — photo published by TOLIV`}
+      loading={loading}
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <div className={`no-photo ${className}`}>
+      <Building2 />
+      <span>Photo unavailable</span>
+    </div>
+  );
 }
-export function StayCard({stay,search=searchDefaults}:{stay:Stay;search?:SearchValues}) {
- const {state,toggleSaved,toggleCompare}=useDemo();const saved=state.saved.includes(stay.id), compared=state.compare.includes(stay.id);
- return <article className="stay-card"><div className="stay-photo"><Link to="/explore/stay/$id" params={{id:stay.id}} search={search} aria-label={`View ${stay.name}`}><PropertyPhoto stay={stay}/></Link><Button variant="secondary" size="icon" className={`save-button ${saved?'is-saved':''}`} aria-label={`${saved?'Unsave':'Save'} ${stay.name}`} onClick={()=>toggleSaved(stay.id)}><Heart fill={saved?'currentColor':'none'}/></Button><span className="stay-type">{stay.roomOptions.length?stay.roomOptions.join(' / '):'Confirm with TOLIV'}</span></div>
- <div className="stay-card-body"><div className="stay-location"><MapPin size={12}/>{stay.locality}</div><Link className="stay-title" to="/explore/stay/$id" params={{id:stay.id}} search={search}>{stay.name}</Link><p className="fine-print">Extended-stay availability on request</p><div className="card-price">{stay.monthlyBand?<><strong>{money(stay.monthlyBand[0])}–{money(stay.monthlyBand[1])}</strong><span> / month · PG guidance</span><small>Not an exact TOLIV quote</small></>:<strong>Quote on request</strong>}</div><div className="card-actions"><Button variant="link" asChild className="card-request-link px-0"><a href={contactLink(stay,search)} target="_blank" rel="noopener noreferrer">Request this stay <ArrowRight/></a></Button><Button variant="outline" size="icon" aria-label={`${compared?'Remove from':'Add to'} compare ${stay.name}`} title="Compare stay" disabled={state.compare.length>=3&&!compared} onClick={()=>toggleCompare(stay.id)} className={`compare-button ${compared?'text-primary border-primary':''}`}><ArrowLeftRight/></Button></div></div></article>;
+export function StayCard({ stay, search = searchDefaults }: { stay: Stay; search?: SearchValues }) {
+  const { state, toggleSaved, toggleCompare } = useDemo();
+  const saved = state.saved.includes(stay.id),
+    compared = state.compare.includes(stay.id);
+  return (
+    <article className="stay-card">
+      <div className="stay-photo">
+        <Link
+          to="/explore/stay/$id"
+          params={{ id: stay.id }}
+          search={search}
+          aria-label={`View ${stay.name}`}
+        >
+          <PropertyPhoto stay={stay} />
+        </Link>
+        <Button
+          variant="secondary"
+          size="icon"
+          className={`save-button ${saved ? "is-saved" : ""}`}
+          aria-label={`${saved ? "Unsave" : "Save"} ${stay.name}`}
+          onClick={() => toggleSaved(stay.id)}
+        >
+          <Heart fill={saved ? "currentColor" : "none"} />
+        </Button>
+        <span className="stay-type">
+          {stay.roomOptions.length ? stay.roomOptions.join(" / ") : "Confirm with TOLIV"}
+        </span>
+      </div>
+      <div className="stay-card-body">
+        <div className="stay-location">
+          <MapPin size={12} />
+          {stay.locality}
+        </div>
+        <Link
+          className="stay-title"
+          to="/explore/stay/$id"
+          params={{ id: stay.id }}
+          search={search}
+        >
+          {stay.name}
+        </Link>
+        <p className="fine-print">Extended-stay availability on request</p>
+        <div className="card-price">
+          {stay.monthlyBand ? (
+            <>
+              <strong>
+                {money(stay.monthlyBand[0])}–{money(stay.monthlyBand[1])}
+              </strong>
+              <span> / month · PG guidance</span>
+              <small>Not an exact TOLIV quote</small>
+            </>
+          ) : (
+            <strong>Quote on request</strong>
+          )}
+        </div>
+        <div className="card-actions">
+          <Button variant="link" asChild className="card-request-link px-0">
+            <a href={contactLink(stay, search)} target="_blank" rel="noopener noreferrer">
+              Request this stay <ArrowRight />
+            </a>
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={`${compared ? "Remove from" : "Add to"} compare ${stay.name}`}
+            title="Compare stay"
+            disabled={state.compare.length >= 3 && !compared}
+            onClick={() => toggleCompare(stay.id)}
+            className={`compare-button ${compared ? "text-primary border-primary" : ""}`}
+          >
+            <ArrowLeftRight />
+          </Button>
+        </div>
+      </div>
+    </article>
+  );
 }
-export function PriceBreakdown({stay,count}:{stay:Stay;count:number}) {return <div className="price-breakdown">{stay.monthlyBand&&<div><span>{stay.monthlyTier} monthly PG tier</span><span>{money(stay.monthlyBand[0])}–{money(stay.monthlyBand[1])}</span></div>}<div><span>{count>0?`${count}-night TOLIV quote`:'Exact TOLIV quote'}</span><span>Confirm with TOLIV</span></div><div><span>Deposit & inclusions</span><span>Confirm with TOLIV</span></div><p className="fine-print">{stay.publishedStayMonths?'The public location page advertises 1–12 month stays. Shorter stays are proposed requests, not confirmed options.':'Room options, duration and pricing need confirmation with TOLIV.'} Monthly PG guidance is not converted into nightly pricing. Rates and availability confirmed for your dates.</p><p className="fine-print">Official TOLIV listing · Retrieved {stay.retrievedAt}</p></div>;}
-export function EmptyState({title,text,children}:{title:string;text:string;children?:ReactNode}){return <div className="empty-state"><Search size={32}/><h2>{title}</h2><p>{text}</p>{children}</div>;}
-export function GuestSelector({value,onChange}:{value:number;onChange:(n:number)=>void}){return <div className="guest-stepper"><span>Guests <small>Room capacity to confirm</small></span><Button variant="outline" size="icon" disabled={value<=1} onClick={()=>onChange(value-1)} aria-label="Remove guest"><Minus/></Button><strong aria-live="polite">{value}</strong><Button variant="outline" size="icon" disabled={value>=6} onClick={()=>onChange(value+1)} aria-label="Add guest"><Plus/></Button></div>;}
-export function Terms({minimum=5}:{minimum?:number}){return <div className="terms-grid"><div><h3><CalendarDays/>Dates & duration</h3><p>TOLIV requests start at {minimum} nights. This is a planning minimum, not a guarantee of short-stay availability. Arrival and departure times need confirmation.</p></div><div><h3><ShieldCheck/>Room suitability</h3><p>Confirm occupancy, private/shared room, guest policies and your required amenities before committing.</p></div><div><h3><X/>Deposit & cancellation</h3><p>Ask for the exact quote, deposit, refund and cancellation terms in writing. No universal policy or payment is offered here.</p></div><div><h3><CalendarDays/>Extensions</h3><p>Extra nights need a fresh availability check, quote and approval. Your local plan is not a reservation.</p></div></div>;}
+export function PriceBreakdown({ stay, count }: { stay: Stay; count: number }) {
+  return (
+    <div className="price-breakdown">
+      {stay.monthlyBand && (
+        <div>
+          <span>{stay.monthlyTier} monthly PG tier</span>
+          <span>
+            {money(stay.monthlyBand[0])}–{money(stay.monthlyBand[1])}
+          </span>
+        </div>
+      )}
+      <div>
+        <span>{count > 0 ? `${count}-night TOLIV quote` : "Exact TOLIV quote"}</span>
+        <span>Confirm with TOLIV</span>
+      </div>
+      <div>
+        <span>Deposit & inclusions</span>
+        <span>Confirm with TOLIV</span>
+      </div>
+      <p className="fine-print">
+        {stay.publishedStayMonths
+          ? "The public location page advertises 1–12 month stays. Shorter stays are proposed requests, not confirmed options."
+          : "Room options, duration and pricing need confirmation with TOLIV."}{" "}
+        Monthly PG guidance is not converted into nightly pricing. Rates and availability confirmed
+        for your dates.
+      </p>
+      <p className="fine-print">Official TOLIV listing · Retrieved {stay.retrievedAt}</p>
+    </div>
+  );
+}
+export function EmptyState({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="empty-state">
+      <Search size={32} />
+      <h2>{title}</h2>
+      <p>{text}</p>
+      {children}
+    </div>
+  );
+}
+export function GuestSelector({
+  value,
+  onChange,
+  icon,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  icon?: ReactNode;
+}) {
+  return (
+    <div className="guest-stepper">
+      <span>
+        {icon}Guests <small>Room capacity to confirm</small>
+      </span>
+      <Button
+        variant="outline"
+        size="icon"
+        disabled={value <= 1}
+        onClick={() => onChange(value - 1)}
+        aria-label="Remove guest"
+      >
+        <Minus />
+      </Button>
+      <strong aria-live="polite">{value}</strong>
+      <Button
+        variant="outline"
+        size="icon"
+        disabled={value >= 6}
+        onClick={() => onChange(value + 1)}
+        aria-label="Add guest"
+      >
+        <Plus />
+      </Button>
+    </div>
+  );
+}
+export function Terms({ minimum = 5 }: { minimum?: number }) {
+  return (
+    <div className="terms-grid">
+      <div>
+        <h3>
+          <CalendarDays />
+          Dates & duration
+        </h3>
+        <p>
+          TOLIV requests start at {minimum} nights. This is a planning minimum, not a guarantee of
+          short-stay availability. Arrival and departure times need confirmation.
+        </p>
+      </div>
+      <div>
+        <h3>
+          <ShieldCheck />
+          Room suitability
+        </h3>
+        <p>
+          Confirm occupancy, private/shared room, guest policies and your required amenities before
+          committing.
+        </p>
+      </div>
+      <div>
+        <h3>
+          <X />
+          Deposit & cancellation
+        </h3>
+        <p>
+          Ask for the exact quote, deposit, refund and cancellation terms in writing. No universal
+          policy or payment is offered here.
+        </p>
+      </div>
+      <div>
+        <h3>
+          <CalendarDays />
+          Extensions
+        </h3>
+        <p>
+          Extra nights need a fresh availability check, quote and approval. Your local plan is not a
+          reservation.
+        </p>
+      </div>
+    </div>
+  );
+}
