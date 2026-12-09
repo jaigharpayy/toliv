@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireOperations } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import { createAmenitySchema, updateAmenitySchema } from "../schemas/amenity.schema.js";
 import { objectIdSchema } from "../utils/slug.js";
@@ -21,7 +21,7 @@ publicAmenitiesRouter.get("/", async (_req, res) => {
   res.status(200).json({ amenities });
 });
 
-adminAmenitiesRouter.use(...requireAdmin);
+adminAmenitiesRouter.use(...requireOperations("amenities"));
 
 adminAmenitiesRouter.get("/", async (_req, res) => {
   const amenities = await prisma.amenity.findMany({

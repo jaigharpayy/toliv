@@ -5,7 +5,24 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
     $runCommandRaw: vi.fn(),
-    user: { findUnique: vi.fn() },
+    user: {
+      findUnique: vi.fn(),
+      update: vi.fn(async (args: { where: { id: string } }) => ({
+        id: args.where.id,
+        email: "toliv.admin@gmail.com",
+        role: "ADMIN",
+        isActive: true,
+        name: null,
+        phone: null,
+        permissions: [],
+        companyName: null,
+        companyDomain: null,
+        invitation: null,
+        lastLoginAt: new Date("2026-12-01T00:00:00Z"),
+        createdAt: new Date("2026-12-01T00:00:00Z"),
+        updatedAt: new Date("2026-12-01T00:00:00Z"),
+      })),
+    },
     property: { findUnique: vi.fn() },
     amenity: { findMany: vi.fn() },
     enquiry: {
@@ -108,10 +125,10 @@ describe("Admin Enquiries API", () => {
     mockPrisma.user.findUnique.mockResolvedValueOnce({
       id: USER_ID,
       email: "user@example.com",
-      role: "USER",
+      role: "CUSTOMER",
       isActive: true,
     });
-    expect((await agent.get("/api/admin/enquiries")).status).toBe(403);
+    expect((await agent.get("/api/admin/enquiries")).status).toBe(401);
   });
 
   it("requires guestPhone and enforces 5-28 night duration on create", async () => {

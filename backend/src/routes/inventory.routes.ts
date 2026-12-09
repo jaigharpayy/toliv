@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireOperations } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import {
   archiveUnitSchema,
@@ -59,7 +59,7 @@ async function assertBlockFitsCapacity(
 }
 
 export const adminInventoryRouter = Router();
-adminInventoryRouter.use(...requireAdmin);
+adminInventoryRouter.use(...requireOperations("inventory"));
 
 adminInventoryRouter.get("/", async (req, res) => {
   const query = inventoryQuerySchema.parse(req.query);

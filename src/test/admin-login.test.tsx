@@ -58,7 +58,9 @@ describe("Admin login and session gate", () => {
   it("renders admin login form when unauthenticated and signs in on valid submit", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      )
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -78,7 +80,8 @@ describe("Admin login and session gate", () => {
 
     renderAt("/admin/login");
 
-    const emailInput = await screen.findByLabelText("Email");
+    fireEvent.change(await screen.findByLabelText("Login as"), { target: { value: "admin" } });
+    const emailInput = screen.getByLabelText("Email");
     const passwordInput = screen.getByLabelText("Password");
 
     fireEvent.change(emailInput, { target: { value: "toliv.admin@gmail.com" } });
@@ -90,24 +93,32 @@ describe("Admin login and session gate", () => {
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/admin/auth/login",
+      "/api/auth/login",
       expect.objectContaining({
         method: "POST",
         credentials: "include",
+        body: JSON.stringify({
+          portal: "admin",
+          email: "toliv.admin@gmail.com",
+          password: "12345678",
+        }),
       }),
     );
   });
 
   it("shows server error on invalid credentials", async () => {
     vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      )
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ error: "Invalid email or password" }), { status: 401 }),
       );
 
     renderAt("/admin/login");
 
-    const emailInput = await screen.findByLabelText("Email");
+    fireEvent.change(await screen.findByLabelText("Login as"), { target: { value: "admin" } });
+    const emailInput = screen.getByLabelText("Email");
     const passwordInput = screen.getByLabelText("Password");
 
     fireEvent.change(emailInput, { target: { value: "toliv.admin@gmail.com" } });
@@ -124,6 +135,8 @@ describe("Admin login and session gate", () => {
 
     renderAt("/admin");
 
-    expect(await screen.findByRole("heading", { name: "Sign in to TOLIV Admin" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Sign in to TOLIV Operations" }),
+    ).toBeInTheDocument();
   });
 });

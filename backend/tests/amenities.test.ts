@@ -8,6 +8,21 @@ const { mockPrisma } = vi.hoisted(() => ({
     $runCommandRaw: vi.fn(),
     user: {
       findUnique: vi.fn(),
+      update: vi.fn(async (args: { where: { id: string } }) => ({
+        id: args.where.id,
+        email: "toliv.admin@gmail.com",
+        role: "ADMIN",
+        isActive: true,
+        name: null,
+        phone: null,
+        permissions: [],
+        companyName: null,
+        companyDomain: null,
+        invitation: null,
+        lastLoginAt: new Date("2026-12-01T00:00:00Z"),
+        createdAt: new Date("2026-12-01T00:00:00Z"),
+        updatedAt: new Date("2026-12-01T00:00:00Z"),
+      })),
     },
     amenity: {
       findMany: vi.fn(),
@@ -86,17 +101,17 @@ describe("Amenities API", () => {
     expect(res.status).toBe(401);
   });
 
-  it("rejects non-admin USER on /api/admin/amenities", async () => {
+  it("revokes a session whose account role changed (401)", async () => {
     const agent = await loginAsAdmin();
     mockPrisma.user.findUnique.mockResolvedValueOnce({
       id: USER_ID,
       email: "user@example.com",
-      role: "USER",
+      role: "CUSTOMER",
       isActive: true,
     });
 
     const res = await agent.get("/api/admin/amenities");
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 
   it("allows ADMIN to create a custom amenity", async () => {

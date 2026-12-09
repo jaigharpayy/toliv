@@ -1,0 +1,202 @@
+import { useState, type FormEvent } from "react";
+import { PasswordInput } from "@/components/password-input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { changePassword, newPasswordError, updateProfile, type SessionUser } from "./api";
+import { ROLE_LABELS } from "./portals";
+
+function Feedback({ error, success }: { error: string; success: string }) {
+  if (error) {
+    return (
+      <p
+        role="alert"
+        className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      >
+        {error}
+      </p>
+    );
+  }
+  if (success) {
+    return (
+      <p
+        role="status"
+        className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+      >
+        {success}
+      </p>
+    );
+  }
+  return null;
+}
+
+/** Account details and password change for any signed-in role. */
+export function ProfilePanel({
+  user,
+  onUpdated,
+  allowPasswordChange = true,
+}: {
+  user: SessionUser;
+  onUpdated: (user: SessionUser) => void;
+  /** Staff and owner passwords are reset only by an administrator; the API enforces this too. */
+  allowPasswordChange?: boolean;
+}) {
+  const [name, setName] = useState(user.name ?? "");
+  const [phone, setPhone] = useState(user.phone ?? "");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileSuccess, setProfileSuccess] = useState("");
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+
+  const saveProfile = async (event: FormEvent) => {
+    event.preventDefault();
+    setProfileError("");
+    setProfileSuccess("");
+    if (name.trim().length < 2) {
+      setProfileError("Enter your name (at least 2 characters).");
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const updated = await updateProfile({ name: name.trim(), phone: phone.trim() || null });
+      onUpdated(updated);
+      setProfileSuccess("Profile saved.");
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Unable to save your profile.");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const savePassword = async (event: FormEvent) => {
+    event.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
+    const problem = newPasswordError(newPassword);
+    if (!currentPassword) {
+      setPasswordError("Enter your current password.");
+      return;
+    }
+    if (problem) {
+      setPasswordError(problem);
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setPasswordSuccess("Password changed. Other devices have been signed out.");
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : "Unable to change your password.");
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">
+            <h2>Profile</h2>
+          </CardTitle>
+          <CardDescription>
+            {user.email} · {ROLE_LABELS[user.role]}
+            {user.companyName ? ` · ${user.companyName}` : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="space-y-4" onSubmit={(e) => void saveProfile(e)} noValidate>
+            <Feedback error={profileError} success={profileSuccess} />
+            <div className="space-y-2">
+              <Label htmlFor="profile-name">Name</Label>
+              <Input
+                id="profile-name"
+                autoComplete="name"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={savingProfile}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="profile-phone">Phone (optional)</Label>
+              <Input
+                id="profile-phone"
+                type="tel"
+                autoComplete="tel"
+                maxLength={20}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                disabled={savingProfile}
+              />
+            </div>
+            <Button type="submit" disabled={savingProfile}>
+              {savingProfile ? "Saving…" : "Save profile"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {allowPasswordChange ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">
+              <h2>Password</h2>
+            </CardTitle>
+            <CardDescription>Changing your password signs out your other devices.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-4" onSubmit={(e) => void savePassword(e)} noValidate>
+              <Feedback error={passwordError} success={passwordSuccess} />
+              <div className="space-y-2">
+                <Label htmlFor="profile-current-password">Current password</Label>
+                <PasswordInput
+                  id="profile-current-password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  disabled={savingPassword}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="profile-new-password">New password</Label>
+                <PasswordInput
+                  id="profile-new-password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  disabled={savingPassword}
+                />
+                <p className="text-xs text-muted-foreground">
+                  At least 10 characters, with a letter and a number.
+                </p>
+              </div>
+              <Button type="submit" variant="outline" disabled={savingPassword}>
+                {savingPassword ? "Changing…" : "Change password"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">
+              <h2>Password</h2>
+            </CardTitle>
+            <CardDescription>
+              Your password is managed by a TOLIV administrator. Contact them if you need it reset.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
+    </div>
+  );
+}

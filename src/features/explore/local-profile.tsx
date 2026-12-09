@@ -50,7 +50,8 @@ export function useLocalProfile() {
  return value;
 }
 
-export function LocalProfilePage({ mode }: { mode: 'login' | 'account' }) {
+/** `preferences` renders the device-only form inside the signed-in customer account page. */
+export function LocalProfilePage({ mode }: { mode: 'login' | 'account' | 'preferences' }) {
  const { profile, ready, storageError, save, clear } = useLocalProfile();
  const [draft, setDraft] = useState<LocalProfile>(profile);
  const [saved, setSaved] = useState(false);
@@ -66,8 +67,8 @@ export function LocalProfilePage({ mode }: { mode: 'login' | 'account' }) {
  const clearProfile = () => { clear(); setDraft(emptyProfile); setSaved(false); };
  return <section className="page-width account-page">
 	<span className="eyebrow"><UserRound /> YOUR LOCAL PROFILE</span>
-	<h1>{mode === 'login' ? 'Keep your preferences close.' : 'Your account on this device.'}</h1>
-	<p className="muted-copy">Saved on this device only. No password, OTP, online account or payment. Your details are not transmitted by this app; only a message you deliberately send in WhatsApp leaves this device.</p>
+	{mode === 'preferences' ? <h2>Stay preferences on this device</h2> : <h1>{mode === 'login' ? 'Keep your preferences close.' : 'Your account on this device.'}</h1>}
+	{mode === 'preferences' ? <p className="muted-copy">These preferences stay in this browser only. They are not sent to your TOLIV account; only a message you deliberately send in WhatsApp leaves this device.</p> : <p className="muted-copy">Saved on this device only. No password, OTP, online account or payment. Your details are not transmitted by this app; only a message you deliberately send in WhatsApp leaves this device.</p>}
 	{storageError && <p className="notice" role="status">This browser cannot save your profile. Your edits will last only while this page stays open.</p>}
 	{!ready ? <p role="status">Loading your local profile…</p> : <form className="framed-tool profile-form" onSubmit={submit}>
 	 <label className="field-label">Name<Input name="name" autoComplete="name" maxLength={100} value={draft.name} onChange={event => update('name', event.target.value)} placeholder="Your name" /></label>
@@ -76,7 +77,7 @@ export function LocalProfilePage({ mode }: { mode: 'login' | 'account' }) {
 	 <label className="field-label">Monthly budget (₹)<Input name="budget" type="number" inputMode="numeric" min="0" max="999999999999" value={draft.budget} onChange={event => update('budget', event.target.value)} placeholder="Your monthly budget" /></label>
 	 <label className="field-label">Daily budget preference<select name="dailyBand" value={draft.dailyBand ?? ''} onChange={event => update('dailyBand', event.target.value)}><option value="">No preference</option>{budgetChoices.filter(c => c.id !== 'custom').map(c => <option key={c.id} value={c.id}>{c.label} per night</option>)}</select></label>
 	 <div className="hero-actions"><Button type="submit">{mode === 'login' ? 'Save and open account' : 'Save changes'} <ArrowRight /></Button><Button type="button" variant="outline" onClick={clearProfile}>Clear profile</Button></div>
-	 {saved && mode === 'account' && <p className="notice mt-4" role="status">Profile saved on this device.</p>}
+	 {saved && mode !== 'login' && <p className="notice mt-4" role="status">Profile saved on this device.</p>}
 	</form>}
 	{mode === 'account' && <p className="fine-print mt-5">Need to start again? <Link className="text-primary underline" to="/login">Open local profile setup</Link>.</p>}
  </section>;

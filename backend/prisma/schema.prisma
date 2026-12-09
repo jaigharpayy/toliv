@@ -9,7 +9,10 @@ datasource db {
 
 enum Role {
   ADMIN
-  USER
+  COMPANY_STAFF
+  PROPERTY_OWNER
+  CUSTOMER
+  CORPORATE_EMPLOYEE
 }
 
 enum PropertyStatus {
@@ -82,6 +85,15 @@ enum ConsentStatus {
   DECLINED
 }
 
+// Pending invitation for a corporate employee account. Only a SHA-256 hash of the
+// one-time token is stored; the raw token is shown once to the inviting admin.
+type UserInvitation {
+  tokenHash   String
+  expiresAt   DateTime
+  invitedById String    @db.ObjectId
+  acceptedAt  DateTime?
+}
+
 type PropertyPhoto {
   id    String
   data  String
@@ -93,12 +105,27 @@ model User {
   id                String    @id @default(auto()) @map("_id") @db.ObjectId
   email             String    @unique
   passwordHash      String
-  role              Role      @default(USER)
-  isActive          Boolean   @default(true)
-  assignedEnquiries Enquiry[] @relation("AssignedEnquiries")
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  role              Role            @default(CUSTOMER)
+  isActive          Boolean         @default(true)
+  name              String?
+  phone             String?
+  // Action-level permissions; only meaningful for COMPANY_STAFF (ADMIN has all).
+  permissions       String[]
+  // Incremented to revoke every issued session. Null on legacy records means 0.
+  tokenVersion      Int?
+  // Verified employer association for CORPORATE_EMPLOYEE accounts.
+  companyName       String?
+  companyDomain     String?
+  invitation        UserInvitation?
+  lastLoginAt       DateTime?
+  createdById       String?         @db.ObjectId
+  assignedEnquiries Enquiry[]       @relation("AssignedEnquiries")
+  ownedProperties   Property[]      @relation("OwnedProperties")
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
+  @@index([role, isActive])
+  @@index([invitation.tokenHash])
   @@map("users")
 }
 
@@ -139,6 +166,8 @@ model Property {
   status            PropertyStatus  @default(DRAFT)
   statusReason      String?
   archived          Boolean         @default(false)
+  ownerId           String?         @db.ObjectId
+  owner             User?           @relation("OwnedProperties", fields: [ownerId], references: [id])
   amenityIds        String[]        @db.ObjectId
   amenities         Amenity[]       @relation(fields: [amenityIds], references: [id])
   units             Unit[]
@@ -150,6 +179,7 @@ model Property {
 
   @@index([status, archived])
   @@index([locality])
+  @@index([ownerId, archived])
   @@map("properties")
 }
 

@@ -501,7 +501,14 @@ function LivePropertyPreview({
   );
 }
 
-export function PropertiesPage() {
+/**
+ * MongoDB property management. `canWrite` / `canManageAmenities` hide controls the
+ * signed-in staff member has no permission for; the API enforces the same rules.
+ */
+export function PropertiesPage({
+  canWrite = true,
+  canManageAmenities = true,
+}: { canWrite?: boolean; canManageAmenities?: boolean } = {}) {
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState<AdminPropertyFilters>({
     q: "",
@@ -526,6 +533,7 @@ export function PropertiesPage() {
   const amenitiesQuery = useQuery({
     queryKey: ["admin", "amenities"],
     queryFn: listAdminAmenities,
+    enabled: canWrite,
   });
 
   const savePropertyMutation = useMutation({
@@ -664,21 +672,25 @@ export function PropertiesPage() {
         description="Manage live properties, room options, policies, and custom amenities in MongoDB."
         action={
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setAmenitiesModalOpen(true)}
-            >
-              <SlidersHorizontal />
-              Manage amenities
-            </Button>
-            <CreateButton
-              label="Create property"
-              onClick={() => {
-                setFormError("");
-                setDraft(emptyDraft());
-              }}
-            />
+            {canManageAmenities && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAmenitiesModalOpen(true)}
+              >
+                <SlidersHorizontal />
+                Manage amenities
+              </Button>
+            )}
+            {canWrite && (
+              <CreateButton
+                label="Create property"
+                onClick={() => {
+                  setFormError("");
+                  setDraft(emptyDraft());
+                }}
+              />
+            )}
           </div>
         }
       />
@@ -812,24 +824,28 @@ export function PropertiesPage() {
               </td>
               <td>
                 <div className="ops-row-actions">
-                  <ActionIcon
-                    title={`Edit ${p.name}`}
-                    onClick={() => {
-                      setFormError("");
-                      setDraft(toDraft(p));
-                    }}
-                  >
-                    <Pencil />
-                  </ActionIcon>
+                  {canWrite && (
+                    <ActionIcon
+                      title={`Edit ${p.name}`}
+                      onClick={() => {
+                        setFormError("");
+                        setDraft(toDraft(p));
+                      }}
+                    >
+                      <Pencil />
+                    </ActionIcon>
+                  )}
                   <ActionIcon title={`Preview ${p.name}`} onClick={() => setPreviewTarget(p)}>
                     <Eye />
                   </ActionIcon>
-                  <ActionIcon
-                    title={p.archived ? `Restore ${p.name}` : `Archive ${p.name}`}
-                    onClick={() => setArchiveTarget(p)}
-                  >
-                    {p.archived ? <ArchiveRestore /> : <Archive />}
-                  </ActionIcon>
+                  {canWrite && (
+                    <ActionIcon
+                      title={p.archived ? `Restore ${p.name}` : `Archive ${p.name}`}
+                      onClick={() => setArchiveTarget(p)}
+                    >
+                      {p.archived ? <ArchiveRestore /> : <Archive />}
+                    </ActionIcon>
+                  )}
                 </div>
               </td>
             </tr>
@@ -837,16 +853,18 @@ export function PropertiesPage() {
         </Table>
       ) : (
         <Empty title="No matching properties in MongoDB">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setFormError("");
-              setDraft(emptyDraft());
-            }}
-          >
-            Create first property
-          </Button>
+          {canWrite && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setFormError("");
+                setDraft(emptyDraft());
+              }}
+            >
+              Create first property
+            </Button>
+          )}
         </Empty>
       )}
 

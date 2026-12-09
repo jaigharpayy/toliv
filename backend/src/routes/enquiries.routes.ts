@@ -2,7 +2,7 @@ import { ConsentStatus, EnquiryStage, Prisma, Role } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireOperations } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import {
   archiveEnquirySchema,
@@ -45,14 +45,18 @@ async function assertValidEnquiryRefs(
       where: { id: assignedToId },
       select: { id: true, isActive: true, role: true },
     });
-    if (!assignee || !assignee.isActive || assignee.role !== Role.ADMIN) {
-      throw new HttpError(400, "INVALID_ASSIGNEE", "Assigned staff member must be an active admin");
+    if (
+      !assignee ||
+      !assignee.isActive ||
+      (assignee.role !== Role.ADMIN && assignee.role !== Role.COMPANY_STAFF)
+    ) {
+      throw new HttpError(400, "INVALID_ASSIGNEE", "Assigned staff member must be an active admin or staff member");
     }
   }
 }
 
 export const adminEnquiriesRouter = Router();
-adminEnquiriesRouter.use(...requireAdmin);
+adminEnquiriesRouter.use(...requireOperations("enquiries"));
 
 adminEnquiriesRouter.get("/", async (req, res) => {
   const filters = enquiryQuerySchema.parse(req.query);

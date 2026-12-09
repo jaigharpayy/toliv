@@ -7,6 +7,21 @@ const { mockPrisma } = vi.hoisted(() => ({
     $runCommandRaw: vi.fn(),
     user: {
       findUnique: vi.fn(),
+      update: vi.fn(async (args: { where: { id: string } }) => ({
+        id: args.where.id,
+        email: "toliv.admin@gmail.com",
+        role: "ADMIN",
+        isActive: true,
+        name: null,
+        phone: null,
+        permissions: [],
+        companyName: null,
+        companyDomain: null,
+        invitation: null,
+        lastLoginAt: new Date("2026-12-01T00:00:00Z"),
+        createdAt: new Date("2026-12-01T00:00:00Z"),
+        updatedAt: new Date("2026-12-01T00:00:00Z"),
+      })),
     },
   },
 }));
@@ -60,7 +75,7 @@ describe("Admin auth API", () => {
       .send({ email: "  TOLIV.ADMIN@gmail.com ", password: "12345678" });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(res.body).toMatchObject({
       user: {
         id: "675400000000000000000001",
         email: "toliv.admin@gmail.com",
@@ -104,12 +119,12 @@ describe("Admin auth API", () => {
     expect(res.body.code).toBe("INVALID_CREDENTIALS");
   });
 
-  it("rejects non-admin USER role on login with 403", async () => {
+  it("rejects a non-admin account on the admin login with 403", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       id: "675400000000000000000002",
       email: "guest@example.com",
       passwordHash: adminHash,
-      role: "USER",
+      role: "CUSTOMER",
       isActive: true,
     });
 
@@ -162,7 +177,7 @@ describe("Admin auth API", () => {
 
     const meRes = await agent.get("/api/admin/auth/me");
     expect(meRes.status).toBe(200);
-    expect(meRes.body).toEqual({
+    expect(meRes.body).toMatchObject({
       user: {
         id: "675400000000000000000001",
         email: "toliv.admin@gmail.com",
@@ -178,7 +193,7 @@ describe("Admin auth API", () => {
     expect(meAfterLogout.status).toBe(401);
   });
 
-  it("rejects /api/admin/auth/me with 403 if user role is downgraded or deactivated", async () => {
+  it("revokes the session (401) if the account role changes after login", async () => {
     const agent = request.agent(app);
 
     mockPrisma.user.findUnique.mockResolvedValueOnce({
@@ -196,12 +211,12 @@ describe("Admin auth API", () => {
     mockPrisma.user.findUnique.mockResolvedValueOnce({
       id: "675400000000000000000001",
       email: "toliv.admin@gmail.com",
-      role: "USER",
+      role: "CUSTOMER",
       isActive: true,
     });
 
     const meRes = await agent.get("/api/admin/auth/me");
-    expect(meRes.status).toBe(403);
-    expect(meRes.body.code).toBe("FORBIDDEN");
+    expect(meRes.status).toBe(401);
+    expect(meRes.body.code).toBe("UNAUTHORIZED");
   });
 });
