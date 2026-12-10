@@ -2,11 +2,21 @@ import { photoSrc } from "@/features/admin/properties-api";
 import { PropertyForm } from "./property-form";
 import { buildPayload, emptyDraft, toDraft, type PropertyDraft } from "./property-draft";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Archive,
   ArchiveRestore,
+  BedDouble,
+  CircleCheck,
   Eye,
+  ImageOff,
+  IndianRupee,
+  Info,
+  KeyRound,
+  MapPin,
+  ScrollText,
+  Sparkles,
+  type LucideIcon,
   Pencil,
   Plus,
   RefreshCw,
@@ -23,6 +33,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ActionIcon, CreateButton, Empty, Money, PageHeading, Status, Table } from "./ui";
+import { PropertyKpis, usePropertyOverview, type PropertyOverviewRow } from "./property-overview";
+import { PropertyFilterBar } from "./property-filter-bar";
 import {
   archiveAdminProperty,
   createAdminAmenity,
@@ -203,81 +215,259 @@ function AmenitiesManagerDialog({
   );
 }
 
+function PreviewSection({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="pv-section">
+      <h3>
+        <Icon aria-hidden />
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function PreviewRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      <td>{children}</td>
+    </tr>
+  );
+}
+
+const Missing = ({ children = "Not provided" }: { children?: ReactNode }) => (
+  <span className="pv-missing">{children}</span>
+);
+
+function PreviewList({ items }: { items: string[] }) {
+  return items.length ? (
+    <ul className="pv-list">
+      {items.map((item, i) => (
+        <li key={`${i}-${item}`}>{item}</li>
+      ))}
+    </ul>
+  ) : (
+    <Missing>None recorded</Missing>
+  );
+}
+
+const rupees = (paise: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(paise / 100);
+
 function LivePropertyPreview({
   property: p,
   onClose,
+  ownerName,
+  rooms,
 }: {
   property: AdminProperty | null;
   onClose: () => void;
+  /** Resolved owner display name, when the caller has it. */
+  ownerName?: string | null | undefined;
+  rooms?: PropertyOverviewRow | undefined;
 }) {
+  const statusKey = p ? (p.archived ? "ARCHIVED" : p.status) : "";
   return (
     <Dialog open={Boolean(p)} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="ops-dialog ops-dialog-wide">
-        <DialogHeader>
-          <DialogTitle>Property record preview</DialogTitle>
-          <DialogDescription>
-            Live MongoDB record ({p?.status ?? ""}) — public pages still show static catalogue until
-            wired.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="ops-dialog ops-dialog-wide pv-dialog">
         {p && (
-          <div className="ops-editor-body space-y-4">
-            <div>
-              <h2 className="text-xl font-semibold">{p.name}</h2>
-              <p className="text-xs text-muted-foreground">
-                {p.locality} · {p.zone} · {GENDER_POLICY_LABELS[p.genderPolicy]} · slug: {p.slug}
-              </p>
-              {p.description && <p className="mt-2 text-sm">{p.description}</p>}
+          <>
+            <DialogHeader className="pv-head">
+              <div className="pv-title">
+                <DialogTitle>{p.name}</DialogTitle>
+                <span className="property-status" data-status={statusKey}>
+                  {statusKey.toLowerCase()}
+                </span>
+              </div>
+              <DialogDescription className="pv-location">
+                <MapPin aria-hidden />
+                {[p.locality, p.zone !== p.locality ? p.zone : null].filter(Boolean).join(", ")}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="pv-body">
+              {p.photos.length > 0 ? (
+                <div className="pv-gallery">
+                  {p.photos.map((photo) => (
+                    <figure key={photo.id}>
+                      <img src={photoSrc(photo)} alt={photo.alt} loading="lazy" />
+                    </figure>
+                  ))}
+                </div>
+              ) : (
+                <div className="pv-no-photos">
+                  <ImageOff aria-hidden />
+                  No photos uploaded yet
+                </div>
+              )}
+
+              <PreviewSection icon={Info} title="Basic details">
+                <table className="pv-table">
+                  <tbody>
+                    <PreviewRow label="Address">{p.address || <Missing />}</PreviewRow>
+                    <PreviewRow label="Landmark">{p.landmark || <Missing />}</PreviewRow>
+                    <PreviewRow label="Description">
+                      {p.description ? (
+                        <span className="pv-text">{p.description}</span>
+                      ) : (
+                        <Missing />
+                      )}
+                    </PreviewRow>
+                    <PreviewRow label="Gender policy">
+                      {GENDER_POLICY_LABELS[p.genderPolicy]}
+                    </PreviewRow>
+                    {p.statusReason && (
+                      <PreviewRow label="Status note">{p.statusReason}</PreviewRow>
+                    )}
+                  </tbody>
+                </table>
+              </PreviewSection>
+
+              <PreviewSection icon={KeyRound} title="Ownership">
+                <table className="pv-table">
+                  <tbody>
+                    <PreviewRow label="Property owner">
+                      {!p.ownerId ? (
+                        <Missing>Not assigned</Missing>
+                      ) : ownerName ? (
+                        ownerName
+                      ) : (
+                        "Assigned"
+                      )}
+                    </PreviewRow>
+                  </tbody>
+                </table>
+              </PreviewSection>
+
+              <PreviewSection icon={BedDouble} title="Rooms">
+                <table className="pv-table">
+                  <tbody>
+                    <PreviewRow label="Accommodation types">
+                      {p.roomOptions.length ? (
+                        <span className="pv-badges">
+                          {p.roomOptions.map((r) => (
+                            <span key={r} className="pv-badge">
+                              {ROOM_OPTION_LABELS[r]}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <Missing />
+                      )}
+                    </PreviewRow>
+                    <PreviewRow label="Highlights">
+                      {p.highlights.length ? (
+                        <span className="pv-badges">
+                          {p.highlights.map((h) => (
+                            <span key={h} className="pv-badge pv-badge-soft">
+                              <Sparkles aria-hidden />
+                              {h}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <Missing>None recorded</Missing>
+                      )}
+                    </PreviewRow>
+                    {rooms && (
+                      <>
+                        <PreviewRow label="Configured rooms">
+                          {rooms.configuredRooms || <Missing>Not configured</Missing>}
+                        </PreviewRow>
+                        {rooms.configuredRooms > 0 && (
+                          <PreviewRow label="Capacity">
+                            {rooms.totalCapacity} places
+                            {rooms.availableCapacity !== null
+                              ? ` · ${rooms.availableCapacity} available tonight`
+                              : " · not sellable"}
+                          </PreviewRow>
+                        )}
+                      </>
+                    )}
+                  </tbody>
+                </table>
+              </PreviewSection>
+
+              <PreviewSection icon={Sparkles} title={`Amenities (${p.amenities.length})`}>
+                {p.amenities.length ? (
+                  <div className="pv-badges">
+                    {p.amenities.map((a) => (
+                      <span key={a.id} className="pv-badge">
+                        <CircleCheck aria-hidden />
+                        {a.name}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <Missing>No amenities linked</Missing>
+                )}
+              </PreviewSection>
+
+              <PreviewSection icon={IndianRupee} title="Pricing">
+                <table className="pv-table">
+                  <tbody>
+                    <PreviewRow label="Published guidance (monthly)">
+                      {p.monthlyMin === null && p.monthlyMax === null ? (
+                        <Missing />
+                      ) : (
+                        <>
+                          <Money value={p.monthlyMin} /> – <Money value={p.monthlyMax} />
+                          {p.monthlyTier && <span className="pv-sub">{p.monthlyTier}</span>}
+                        </>
+                      )}
+                    </PreviewRow>
+                    <PreviewRow label="Actual room rent (configured rooms)">
+                      {p.actualMonthlyMinPaise == null && p.actualMonthlyMaxPaise == null ? (
+                        <Missing>No priced rooms</Missing>
+                      ) : (
+                        <>
+                          {p.actualMonthlyMinPaise == null ? "?" : rupees(p.actualMonthlyMinPaise)}{" "}
+                          –{" "}
+                          {p.actualMonthlyMaxPaise == null ? "?" : rupees(p.actualMonthlyMaxPaise)}
+                        </>
+                      )}
+                    </PreviewRow>
+                  </tbody>
+                </table>
+                <p className="pv-note">
+                  Published guidance is what customers see on the listing. It is not a quote or a
+                  room rate.
+                </p>
+              </PreviewSection>
+
+              <PreviewSection icon={ScrollText} title="Policies">
+                <table className="pv-table">
+                  <tbody>
+                    <PreviewRow label="Check-in / check-out">
+                      <PreviewList items={p.checkInOutPolicy} />
+                    </PreviewRow>
+                    <PreviewRow label="House rules">
+                      <PreviewList items={p.houseRules} />
+                    </PreviewRow>
+                    <PreviewRow label="Deposit terms">
+                      <PreviewList items={p.depositTerms} />
+                    </PreviewRow>
+                    <PreviewRow label="Cancellation terms">
+                      <PreviewList items={p.cancellationTerms} />
+                    </PreviewRow>
+                  </tbody>
+                </table>
+              </PreviewSection>
             </div>
-
-            {p.photos.length > 0 ? (
-              <div className="ops-photo-grid">
-                {p.photos.map((photo) => (
-                  <img key={photo.id} src={photoSrc(photo)} alt={photo.alt} />
-                ))}
-              </div>
-            ) : (
-              <Empty title="No photos uploaded" />
-            )}
-
-            <dl className="grid gap-3 text-xs sm:grid-cols-2">
-              <div>
-                <dt className="font-semibold">Room options</dt>
-                <dd>{p.roomOptions.map((r) => ROOM_OPTION_LABELS[r]).join(", ")}</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Amenities</dt>
-                <dd>{p.amenities.map((a) => a.name).join(", ") || "None linked"}</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Address / Landmark</dt>
-                <dd>{[p.address, p.landmark].filter(Boolean).join(" · ") || "Not set"}</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Monthly PG guidance</dt>
-                <dd>
-                  {p.monthlyTier || "No tier"} · <Money value={p.monthlyMin} /> –{" "}
-                  <Money value={p.monthlyMax} />
-                </dd>
-              </div>
-              <div>
-                <dt className="font-semibold">House rules</dt>
-                <dd>{p.houseRules.join(" · ") || "None"}</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Check-in / out policy</dt>
-                <dd>{p.checkInOutPolicy.join(" · ") || "None"}</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Deposit terms</dt>
-                <dd>{p.depositTerms.join(" · ") || "None"}</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Cancellation terms</dt>
-                <dd>{p.cancellationTerms.join(" · ") || "None"}</dd>
-              </div>
-            </dl>
-          </div>
+          </>
         )}
       </DialogContent>
     </Dialog>
@@ -288,19 +478,42 @@ function LivePropertyPreview({
  * MongoDB property management. `canWrite` / `canManageAmenities` hide controls the
  * signed-in staff member has no permission for; the API enforces the same rules.
  */
+const EMPTY_FILTERS: AdminPropertyFilters = {
+  q: "",
+  status: "",
+  zone: "",
+  locality: "",
+  includeArchived: false,
+};
+
+function hasActiveFilters(f: AdminPropertyFilters) {
+  return Boolean(f.q?.trim() || f.status || f.zone || f.locality || f.includeArchived);
+}
+
+/** Case-insensitive distinct values (the API matches locality/zone case-insensitively). */
+function distinctValues(values: string[]) {
+  const seen = new Map<string, string>();
+  for (const v of values) {
+    const t = v.trim();
+    if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
 export function PropertiesPage({
   canWrite = true,
   canManageAmenities = true,
   canAssignOwner = true,
-}: { canWrite?: boolean; canManageAmenities?: boolean; canAssignOwner?: boolean } = {}) {
+  operationalView = false,
+}: {
+  canWrite?: boolean;
+  canManageAmenities?: boolean;
+  canAssignOwner?: boolean;
+  /** Admin-only compact table with capacity data and KPI cards. */
+  operationalView?: boolean;
+} = {}) {
   const queryClient = useQueryClient();
-  const [filters, setFilters] = useState<AdminPropertyFilters>({
-    q: "",
-    status: "",
-    zone: "",
-    locality: "",
-    includeArchived: false,
-  });
+  const [filters, setFilters] = useState<AdminPropertyFilters>(EMPTY_FILTERS);
   const [draft, setDraft] = useState<PropertyDraft | null>(null);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
@@ -312,6 +525,9 @@ export function PropertiesPage({
     queryKey: ["admin", "properties", filters],
     queryFn: () => listAdminProperties(filters),
   });
+
+  const overviewQuery = usePropertyOverview(operationalView);
+  const overviewById = new Map((overviewQuery.data?.properties ?? []).map((o) => [o.id, o]));
 
   const amenitiesQuery = useQuery({
     queryKey: ["admin", "amenities"],
@@ -368,6 +584,14 @@ export function PropertiesPage({
   const activeAmenities = amenities.filter((a) => a.isActive);
 
   const propertyAmenities = amenities;
+  // Filter options come from every stored property, independent of the active filters.
+  const filterOptionsQuery = useQuery({
+    queryKey: ["admin", "properties", "filter-options"],
+    queryFn: () => listAdminProperties({ includeArchived: true }),
+    enabled: operationalView,
+  });
+  const filterLocalities = distinctValues((filterOptionsQuery.data ?? []).map((p) => p.locality));
+  const filterZones = distinctValues((filterOptionsQuery.data ?? []).map((p) => p.zone));
   const knownLocalities = Array.from(new Set(properties.map((p) => p.locality))).sort();
   const knownZones = Array.from(new Set(properties.map((p) => p.zone))).sort();
   const ownersQuery = useQuery({
@@ -380,9 +604,13 @@ export function PropertiesPage({
   return (
     <>
       <PageHeading
-        eyebrow="MONGODB CATALOGUE"
+        eyebrow={operationalView ? "OPERATIONS" : "MONGODB CATALOGUE"}
         title="Properties"
-        description="Manage live properties, room options, policies, and custom amenities in MongoDB."
+        description={
+          operationalView
+            ? "Rooms, capacity and tonight's availability for every property."
+            : "Manage live properties, room options, policies, and custom amenities in MongoDB."
+        }
         action={
           <div className="flex flex-wrap gap-2">
             {canManageAmenities && (
@@ -404,61 +632,85 @@ export function PropertiesPage({
         }
       />
 
-      <div className="ops-toolbar">
-        <label className="ops-search">
-          <Input
-            aria-label="Search properties"
-            placeholder="Search name, locality, landmark or zone"
-            value={filters.q ?? ""}
-            onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-          />
-        </label>
-        <label>
-          Status
-          <select
-            aria-label="Filter by status"
-            value={filters.status ?? ""}
-            onChange={(e) =>
-              setFilters({ ...filters, status: e.target.value as PropertyStatus | "" })
-            }
+      {operationalView && <PropertyKpis overview={overviewQuery.data} />}
+      {operationalView && overviewQuery.isError && (
+        <div className="ops-feedback error" role="alert">
+          <span>Capacity overview unavailable. Room and capacity columns show “—”.</span>
+        </div>
+      )}
+
+      {operationalView ? (
+        <PropertyFilterBar
+          filters={filters}
+          onChange={setFilters}
+          onRefresh={() => {
+            void propertiesQuery.refetch();
+            void overviewQuery.refetch();
+            void filterOptionsQuery.refetch();
+          }}
+          localities={filterLocalities}
+          zones={filterZones}
+        />
+      ) : (
+        <div className="ops-toolbar">
+          <label className="ops-search">
+            <Input
+              aria-label="Search properties"
+              placeholder="Search name, locality, landmark or zone"
+              value={filters.q ?? ""}
+              onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+            />
+          </label>
+          <label>
+            Status
+            <select
+              aria-label="Filter by status"
+              value={filters.status ?? ""}
+              onChange={(e) =>
+                setFilters({ ...filters, status: e.target.value as PropertyStatus | "" })
+              }
+            >
+              <option value="">All statuses</option>
+              {PROPERTY_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Locality
+            <Input
+              aria-label="Filter by locality"
+              placeholder="All localities"
+              value={filters.locality ?? ""}
+              onChange={(e) => setFilters({ ...filters, locality: e.target.value })}
+            />
+          </label>
+          <label>
+            Zone
+            <Input
+              aria-label="Filter by zone"
+              placeholder="All zones"
+              value={filters.zone ?? ""}
+              onChange={(e) => setFilters({ ...filters, zone: e.target.value })}
+            />
+          </label>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            title="Refresh properties"
+            aria-label="Refresh properties"
+            onClick={() => {
+              void propertiesQuery.refetch();
+              if (operationalView) void overviewQuery.refetch();
+            }}
           >
-            <option value="">All statuses</option>
-            {PROPERTY_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Locality
-          <Input
-            aria-label="Filter by locality"
-            placeholder="All localities"
-            value={filters.locality ?? ""}
-            onChange={(e) => setFilters({ ...filters, locality: e.target.value })}
-          />
-        </label>
-        <label>
-          Zone
-          <Input
-            aria-label="Filter by zone"
-            placeholder="All zones"
-            value={filters.zone ?? ""}
-            onChange={(e) => setFilters({ ...filters, zone: e.target.value })}
-          />
-        </label>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          title="Refresh properties"
-          aria-label="Refresh properties"
-          onClick={() => void propertiesQuery.refetch()}
-        >
-          <RefreshCw />
-        </Button>
-      </div>
+            <RefreshCw />
+          </Button>
+        </div>
+      )}
 
       <div className="ops-subbar">
         <label>
@@ -469,7 +721,11 @@ export function PropertiesPage({
           />{" "}
           Include archived
         </label>
-        <span>{properties.length} properties</span>
+        <span>
+          {propertiesQuery.isLoading
+            ? "Loading…"
+            : `${properties.length} ${properties.length === 1 ? "property" : "properties"}${operationalView && hasActiveFilters(filters) ? " match these filters" : ""}`}
+        </span>
       </div>
 
       {notice && (
@@ -501,6 +757,109 @@ export function PropertiesPage({
         <p role="status" className="py-8 text-sm text-muted-foreground">
           Loading properties from MongoDB…
         </p>
+      ) : properties.length > 0 && operationalView ? (
+        <div className="property-ops-table">
+          <Table
+            headers={[
+              "Property",
+              "Locality",
+              "Owner",
+              "Rooms",
+              "Capacity",
+              "Available tonight",
+              "Published rent range",
+              "Status",
+              "Actions",
+            ]}
+          >
+            {properties.map((p) => {
+              const o = overviewById.get(p.id);
+              return (
+                <tr key={p.id}>
+                  <td>
+                    <strong>{p.name}</strong>
+                  </td>
+                  <td>{p.locality}</td>
+                  <td>
+                    {o ? (o.owner ?? <span className="property-muted">Unassigned</span>) : "—"}
+                  </td>
+                  <td>
+                    {!o ? (
+                      "—"
+                    ) : o.configuredRooms === 0 ? (
+                      <span className="property-flag" title="No room or bed records yet">
+                        Not configured
+                      </span>
+                    ) : (
+                      o.configuredRooms
+                    )}
+                  </td>
+                  <td>{o && o.configuredRooms > 0 ? o.totalCapacity : "—"}</td>
+                  <td>
+                    {!o || o.configuredRooms === 0 ? (
+                      "—"
+                    ) : o.availableCapacity === null ? (
+                      <span
+                        className="property-muted"
+                        title="Only active rooms in published properties can be sold"
+                      >
+                        Not sellable
+                      </span>
+                    ) : (
+                      <span className={o.availableCapacity === 0 ? "property-full" : undefined}>
+                        {o.availableCapacity} of {o.totalCapacity}
+                      </span>
+                    )}
+                  </td>
+                  <td title="Published guidance shown to customers, not a room rent">
+                    {p.monthlyMin === null && p.monthlyMax === null ? (
+                      "—"
+                    ) : (
+                      <>
+                        <Money value={p.monthlyMin} /> – <Money value={p.monthlyMax} />
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    <span
+                      className="property-status"
+                      data-status={p.archived ? "ARCHIVED" : p.status}
+                      title={p.statusReason ?? undefined}
+                    >
+                      {(p.archived ? "Archived" : p.status).toLowerCase()}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="ops-row-actions">
+                      {canWrite && (
+                        <ActionIcon
+                          title={`Edit ${p.name}`}
+                          onClick={() => {
+                            setFormError("");
+                            setDraft(toDraft(p));
+                          }}
+                        >
+                          <Pencil />
+                        </ActionIcon>
+                      )}
+                      <ActionIcon title={`Preview ${p.name}`} onClick={() => setPreviewTarget(p)}>
+                        <Eye />
+                      </ActionIcon>
+                      {canWrite && (
+                        <ActionIcon
+                          title={p.archived ? `Restore ${p.name}` : `Archive ${p.name}`}
+                          onClick={() => setArchiveTarget(p)}
+                        >
+                          {p.archived ? <ArchiveRestore /> : <Archive />}
+                        </ActionIcon>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </Table>
+        </div>
       ) : properties.length > 0 ? (
         <Table
           headers={[
@@ -576,7 +935,20 @@ export function PropertiesPage({
           ))}
         </Table>
       ) : (
-        <Empty title="No matching properties in MongoDB">
+        <Empty
+          title={
+            operationalView
+              ? hasActiveFilters(filters)
+                ? "No properties match these filters"
+                : "No properties yet"
+              : "No matching properties in MongoDB"
+          }
+        >
+          {operationalView && hasActiveFilters(filters) && (
+            <Button type="button" variant="outline" onClick={() => setFilters(EMPTY_FILTERS)}>
+              Clear filters
+            </Button>
+          )}
           {canWrite && (
             <Button
               type="button"
@@ -596,7 +968,11 @@ export function PropertiesPage({
         <DialogContent className="ops-dialog ops-dialog-wide">
           <DialogHeader>
             <DialogTitle>{draft?.id ? "Edit property" : "Create property"}</DialogTitle>
-            <DialogDescription>Saves directly to MongoDB via Express API.</DialogDescription>
+            <DialogDescription>
+              {draft?.id
+                ? "Update the details below, then save your changes."
+                : "Fill in the details below, then create the property."}
+            </DialogDescription>
           </DialogHeader>
           {draft && (
             <PropertyForm
@@ -701,7 +1077,12 @@ export function PropertiesPage({
         </DialogContent>
       </Dialog>
 
-      <LivePropertyPreview property={previewTarget} onClose={() => setPreviewTarget(null)} />
+      <LivePropertyPreview
+        property={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+        ownerName={previewTarget ? overviewById.get(previewTarget.id)?.owner : undefined}
+        rooms={previewTarget ? overviewById.get(previewTarget.id) : undefined}
+      />
     </>
   );
 }

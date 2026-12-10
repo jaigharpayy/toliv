@@ -1,7 +1,36 @@
 // Shared Add/Edit Property form. All values live in one draft owned by the caller, so
 // switching tabs never loses input, and Save works from any tab.
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarX,
+  Clock,
+  House,
+  Wallet,
+  BedDouble,
+  Check,
+  FileText,
+  ImageIcon,
+  IndianRupee,
+  Info,
+  KeyRound,
+  MapPin,
+  Plus,
+  ScrollText,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -29,6 +58,138 @@ import {
   type OwnerOption,
   type PropertyDraft,
 } from "./property-draft";
+
+const TAB_ICONS: Record<FormTab, LucideIcon> = {
+  basic: Info,
+  rooms: BedDouble,
+  pricing: IndianRupee,
+  policies: ScrollText,
+  photos: ImageIcon,
+};
+
+const STATUS_LABELS: Record<PropertyStatus, string> = {
+  DRAFT: "Draft",
+  REVIEW: "In review",
+  PUBLISHED: "Published",
+  REJECTED: "Rejected",
+  DISABLED: "Disabled",
+};
+
+function Section({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
+  return (
+    <h4 className="pf-section pf-wide">
+      <Icon aria-hidden />
+      {title}
+    </h4>
+  );
+}
+
+/** Radix select that always opens below its trigger, at the trigger's width. */
+function FormSelect<T extends string>({
+  id,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <Select value={value} onValueChange={(v) => onChange(v as T)}>
+      <SelectTrigger id={id} className="pf-select-trigger">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent
+        position="popper"
+        side="bottom"
+        align="start"
+        sideOffset={6}
+        avoidCollisions={false}
+        className="pf-select-menu"
+      >
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function OwnerPicker({
+  owners,
+  ownersState,
+  value,
+  onChange,
+}: {
+  owners: OwnerOption[];
+  ownersState: "loading" | "error" | "ready";
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const q = search.trim().toLowerCase();
+  const matches = owners.filter(
+    (o) => !q || `${o.name ?? ""} ${o.email}`.toLowerCase().includes(q),
+  );
+  const current = owners.find((o) => o.id === value);
+  return (
+    <div className="pf-owner">
+      <label className="pf-owner-search">
+        <Search aria-hidden />
+        <Input
+          aria-label="Search owners"
+          type="search"
+          placeholder={ownersState === "loading" ? "Loading owners…" : "Search by name or email"}
+          value={search}
+          disabled={ownersState !== "ready"}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
+      <div className="pf-owner-status">
+        <span>
+          {!value
+            ? "No owner assigned"
+            : current
+              ? "Owner assigned"
+              : "Current owner (inactive or unavailable)"}
+        </span>
+        {value && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
+            Remove
+          </Button>
+        )}
+      </div>
+      {ownersState === "ready" && owners.length > 0 && (
+        <ul className="pf-owner-list" role="listbox" aria-label="Property owner">
+          {matches.length === 0 ? (
+            <li className="pf-owner-empty">No owners match “{search}”.</li>
+          ) : (
+            matches.map((o) => (
+              <li key={o.id}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={o.id === value}
+                  onClick={() => onChange(o.id)}
+                >
+                  <span>
+                    <strong>{o.name || o.email}</strong>
+                    {o.name && <small>{o.email}</small>}
+                  </span>
+                  {o.id === value && <Check aria-hidden />}
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function FieldRow({
   label,
@@ -165,22 +326,110 @@ function ListEditor({
   );
 }
 
-function QuickAdd({
-  children,
-  onAdd,
-  disabled,
+/** One bordered Policies section: quick-add rows, a custom entry row and the added items. */
+function PolicySection({
+  icon: Icon,
+  title,
+  listLabel,
+  placeholder,
+  values,
+  onChange,
+  quickRows,
 }: {
-  children: ReactNode;
-  onAdd: () => void;
-  disabled?: boolean;
+  icon: LucideIcon;
+  title: string;
+  listLabel: string;
+  placeholder: string;
+  values: string[];
+  onChange: (next: string[]) => void;
+  quickRows: Array<{ label: string; control: ReactNode; onAdd: () => void; disabled: boolean }>;
 }) {
+  const [entry, setEntry] = useState("");
+  const id = `pf-${slugify(listLabel)}`;
+  const add = () => {
+    const value = entry.trim();
+    if (value.length < 2 || values.includes(value)) return;
+    onChange([...values, value]);
+    setEntry("");
+  };
   return (
-    <div className="pf-inline pf-quick">
-      {children}
-      <Button type="button" variant="secondary" size="sm" onClick={onAdd} disabled={disabled}>
-        <Plus aria-hidden /> Add
-      </Button>
-    </div>
+    <section className="pf-policy" aria-labelledby={`${id}-title`}>
+      <h4 id={`${id}-title`} className="pf-policy-head">
+        <Icon aria-hidden />
+        {title}
+        <span className="pf-count">({values.length})</span>
+      </h4>
+      <div className="pf-policy-rows">
+        {quickRows.map((row) => (
+          <div key={row.label} className="pf-policy-row">
+            <span className="pf-policy-label">{row.label}</span>
+            <div className="pf-policy-control">{row.control}</div>
+            <Button
+              type="button"
+              className="pf-policy-add"
+              onClick={row.onAdd}
+              disabled={row.disabled}
+            >
+              <Plus aria-hidden /> Add
+            </Button>
+          </div>
+        ))}
+        <div className="pf-policy-row">
+          <label className="pf-policy-label" htmlFor={id}>
+            Custom
+          </label>
+          <div className="pf-policy-control">
+            <Input
+              id={id}
+              placeholder={placeholder}
+              value={entry}
+              onChange={(e) => setEntry(e.target.value)}
+              onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  add();
+                }
+              }}
+            />
+          </div>
+          <Button type="button" className="pf-policy-add" onClick={add}>
+            <Plus aria-hidden /> Add
+          </Button>
+        </div>
+      </div>
+      {values.length ? (
+        <table className="pf-policy-table">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Policy</th>
+              <th scope="col">Remove</th>
+            </tr>
+          </thead>
+          <tbody>
+            {values.map((item, idx) => (
+              <tr key={`${idx}-${item}`}>
+                <td>{idx + 1}</td>
+                <td>{item}</td>
+                <td>
+                  <button
+                    type="button"
+                    className="pf-policy-remove"
+                    aria-label={`Remove ${item}`}
+                    title={`Remove ${item}`}
+                    onClick={() => onChange(values.filter((_, i) => i !== idx))}
+                  >
+                    <X aria-hidden />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="pf-policy-empty">No {listLabel.toLowerCase()} added yet.</p>
+      )}
+    </section>
   );
 }
 
@@ -219,7 +468,6 @@ export function PropertyForm({
 }) {
   const [tab, setTab] = useState<FormTab>("basic");
   const [attempted, setAttempted] = useState(false);
-  const [ownerSearch, setOwnerSearch] = useState("");
   const [customAmenity, setCustomAmenity] = useState("");
   const [amenitySearch, setAmenitySearch] = useState("");
   const [photoNotice, setPhotoNotice] = useState("");
@@ -257,13 +505,6 @@ export function PropertyForm({
   const visibleAmenities = activeAmenities.filter((a) =>
     a.name.toLowerCase().includes(amenitySearch.trim().toLowerCase()),
   );
-  const filteredOwners = useMemo(() => {
-    const q = ownerSearch.trim().toLowerCase();
-    return owners.filter(
-      (o) => !q || `${o.name ?? ""} ${o.email}`.toLowerCase().includes(q) || o.id === draft.ownerId,
-    );
-  }, [owners, ownerSearch, draft.ownerId]);
-  const assignedMissing = draft.ownerId && !owners.some((o) => o.id === draft.ownerId);
   const usedBytes = inlinePhotoBytes(draft.photos);
 
   const uploadPhotos = async (files: FileList | null) => {
@@ -327,7 +568,11 @@ export function PropertyForm({
         <TabsList className="pf-tablist">
           {FORM_TABS.map((t) => (
             <TabsTrigger key={t.id} value={t.id} className="pf-tab">
-              {t.label}
+              {(() => {
+                const TabIcon = TAB_ICONS[t.id];
+                return <TabIcon aria-hidden />;
+              })()}
+              <span className="pf-tab-label">{t.label}</span>
               {tabErrors(t.id) > 0 && (
                 <span className="pf-tab-badge" aria-label={`${tabErrors(t.id)} error(s)`}>
                   {tabErrors(t.id)}
@@ -345,6 +590,7 @@ export function PropertyForm({
           )}
 
           <TabsContent value="basic" className="pf-grid">
+            <Section icon={FileText} title="Identity" />
             <FieldRow label="Property name *" htmlFor="pf-name" error={fieldError("name")}>
               <Input
                 id="pf-name"
@@ -377,6 +623,7 @@ export function PropertyForm({
                 }
               />
             </FieldRow>
+            <Section icon={MapPin} title="Location" />
             <FieldRow
               label="Locality *"
               htmlFor="pf-locality"
@@ -427,33 +674,25 @@ export function PropertyForm({
                 onChange={(e) => set("landmark", e.target.value)}
               />
             </FieldRow>
+            <Section icon={SlidersHorizontal} title="Listing" />
             <FieldRow label="Gender policy" htmlFor="pf-gender">
-              <select
+              <FormSelect<GenderPolicy>
                 id="pf-gender"
-                className="pf-select"
                 value={draft.genderPolicy}
-                onChange={(e) => set("genderPolicy", e.target.value as GenderPolicy)}
-              >
-                {GENDER_POLICIES.map((gp) => (
-                  <option key={gp} value={gp}>
-                    {GENDER_POLICY_LABELS[gp]}
-                  </option>
-                ))}
-              </select>
+                options={GENDER_POLICIES.map((gp) => ({
+                  value: gp,
+                  label: GENDER_POLICY_LABELS[gp],
+                }))}
+                onChange={(v) => set("genderPolicy", v)}
+              />
             </FieldRow>
             <FieldRow label="Status" htmlFor="pf-status">
-              <select
+              <FormSelect<PropertyStatus>
                 id="pf-status"
-                className="pf-select"
                 value={draft.status}
-                onChange={(e) => set("status", e.target.value as PropertyStatus)}
-              >
-                {PROPERTY_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+                options={PROPERTY_STATUSES.map((st) => ({ value: st, label: STATUS_LABELS[st] }))}
+                onChange={(v) => set("status", v)}
+              />
             </FieldRow>
             {(statusNeedsReason(draft.status) || draft.statusReason) && (
               <FieldRow
@@ -473,62 +712,32 @@ export function PropertyForm({
               </FieldRow>
             )}
             {canAssignOwner && (
-              <FieldRow
-                label="Property owner"
-                htmlFor="pf-owner"
-                wide
-                hint="Only active property owner accounts are listed."
-              >
-                <div className="pf-inline">
-                  <Input
-                    aria-label="Search owners"
-                    type="search"
-                    placeholder="Search by name or email"
-                    value={ownerSearch}
-                    onChange={(e) => setOwnerSearch(e.target.value)}
-                    className="pf-owner-search"
-                  />
-                  <select
-                    id="pf-owner"
-                    className="pf-select"
+              <>
+                <Section icon={KeyRound} title="Ownership" />
+                <div className="pf-field pf-wide">
+                  <span className="pf-label">Property owner</span>
+                  <OwnerPicker
+                    owners={owners}
+                    ownersState={ownersState}
                     value={draft.ownerId}
-                    onChange={(e) => set("ownerId", e.target.value)}
-                    disabled={ownersState !== "ready"}
-                  >
-                    <option value="">
-                      {ownersState === "loading" ? "Loading owners…" : "No owner assigned"}
-                    </option>
-                    {assignedMissing && (
-                      <option value={draft.ownerId}>Current owner (inactive or unavailable)</option>
-                    )}
-                    {filteredOwners.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name ? `${o.name} · ${o.email}` : o.email}
-                      </option>
-                    ))}
-                  </select>
-                  {draft.ownerId && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => set("ownerId", "")}
-                    >
-                      Remove
-                    </Button>
+                    onChange={(id) => set("ownerId", id)}
+                  />
+                  {ownersState === "error" ? (
+                    <small className="pf-error">Owner accounts could not be loaded.</small>
+                  ) : ownersState === "ready" && owners.length === 0 ? (
+                    <small className="pf-hint">
+                      No active property owner accounts yet. Create one under Users.
+                    </small>
+                  ) : (
+                    <small className="pf-hint">
+                      Only active property owner accounts are listed.
+                    </small>
                   )}
                 </div>
-                {ownersState === "error" && (
-                  <small className="pf-error">Owner accounts could not be loaded.</small>
-                )}
-                {ownersState === "ready" && owners.length === 0 && (
-                  <small className="pf-hint">
-                    No active property owner accounts yet. Create one under Users.
-                  </small>
-                )}
-              </FieldRow>
+              </>
             )}
-            <FieldRow label="Description" htmlFor="pf-description" wide>
+            <Section icon={FileText} title="Description" />
+            <FieldRow label="About this property" htmlFor="pf-description" wide>
               <Textarea
                 id="pf-description"
                 rows={3}
@@ -662,119 +871,134 @@ export function PropertyForm({
               )}
               {(draft.actualMonthlyMinPaise != null || draft.actualMonthlyMaxPaise != null) && (
                 <small className="pf-hint">
-                  Actual configured room range: ₹{draft.actualMonthlyMinPaise == null ? "?" : (draft.actualMonthlyMinPaise / 100).toFixed(2)} – ₹{draft.actualMonthlyMaxPaise == null ? "?" : (draft.actualMonthlyMaxPaise / 100).toFixed(2)} per month. Derived from active rooms with valid rates; published guidance above is separate.
+                  Actual room rent (from configured rooms): ₹
+                  {draft.actualMonthlyMinPaise == null
+                    ? "?"
+                    : (draft.actualMonthlyMinPaise / 100).toLocaleString("en-IN")}{" "}
+                  – ₹
+                  {draft.actualMonthlyMaxPaise == null
+                    ? "?"
+                    : (draft.actualMonthlyMaxPaise / 100).toLocaleString("en-IN")}{" "}
+                  per month. This is separate from the published guidance above.
                 </small>
               )}
             </div>
           </TabsContent>
 
-          <TabsContent value="policies" className="pf-grid">
-            <ListEditor
-              label="Check-in / check-out"
+          <TabsContent value="policies" className="pf-policy-tab">
+            <PolicySection
+              icon={Clock}
+              title="Check-in & Check-out"
+              listLabel="Check-in / check-out"
               placeholder="Custom policy"
               values={draft.checkInOutPolicy}
               onChange={(v) => set("checkInOutPolicy", v)}
-              quickAdd={
-                <>
-                  <QuickAdd
-                    onAdd={() => appendTo("checkInOutPolicy", `Check-in from ${checkIn}`)}
-                    disabled={!checkIn}
-                  >
-                    <span className="pf-quick-label">Check-in from</span>
+              quickRows={[
+                {
+                  label: "Check-in from",
+                  onAdd: () => appendTo("checkInOutPolicy", `Check-in from ${checkIn}`),
+                  disabled: !checkIn,
+                  control: (
                     <Input
                       aria-label="Check-in time"
                       type="time"
                       value={checkIn}
                       onChange={(e) => setCheckIn(e.target.value)}
                     />
-                  </QuickAdd>
-                  <QuickAdd
-                    onAdd={() => appendTo("checkInOutPolicy", `Check-out by ${checkOut}`)}
-                    disabled={!checkOut}
-                  >
-                    <span className="pf-quick-label">Check-out by</span>
+                  ),
+                },
+                {
+                  label: "Check-out by",
+                  onAdd: () => appendTo("checkInOutPolicy", `Check-out by ${checkOut}`),
+                  disabled: !checkOut,
+                  control: (
                     <Input
                       aria-label="Check-out time"
                       type="time"
                       value={checkOut}
                       onChange={(e) => setCheckOut(e.target.value)}
                     />
-                  </QuickAdd>
-                </>
-              }
+                  ),
+                },
+              ]}
             />
-            <ListEditor
-              label="House rules"
+            <PolicySection
+              icon={House}
+              title="House Rules"
+              listLabel="House rules"
               placeholder="Custom rule"
               values={draft.houseRules}
               onChange={(v) => set("houseRules", v)}
-              quickAdd={
-                <QuickAdd
-                  onAdd={() => appendTo("houseRules", `Quiet hours from ${quietFrom}`)}
-                  disabled={!quietFrom}
-                >
-                  <span className="pf-quick-label">Quiet hours from</span>
-                  <Input
-                    aria-label="Quiet hours start"
-                    type="time"
-                    value={quietFrom}
-                    onChange={(e) => setQuietFrom(e.target.value)}
-                  />
-                </QuickAdd>
-              }
+              quickRows={[
+                {
+                  label: "Quiet hours from",
+                  onAdd: () => appendTo("houseRules", `Quiet hours from ${quietFrom}`),
+                  disabled: !quietFrom,
+                  control: (
+                    <Input
+                      aria-label="Quiet hours start"
+                      type="time"
+                      value={quietFrom}
+                      onChange={(e) => setQuietFrom(e.target.value)}
+                    />
+                  ),
+                },
+              ]}
             />
-            <ListEditor
-              label="Deposit terms"
+            <PolicySection
+              icon={Wallet}
+              title="Deposit Terms"
+              listLabel="Deposit terms"
               placeholder="Custom deposit term"
               values={draft.depositTerms}
               onChange={(v) => set("depositTerms", v)}
-              quickAdd={
-                <QuickAdd
-                  onAdd={() =>
+              quickRows={[
+                {
+                  label: "Refundable deposit (months)",
+                  onAdd: () =>
                     appendTo(
                       "depositTerms",
                       `${depositMonths} month${depositMonths === "1" ? "" : "s"} refundable deposit`,
-                    )
-                  }
-                  disabled={!(Number(depositMonths) > 0)}
-                >
-                  <Input
-                    aria-label="Deposit months"
-                    type="number"
-                    min={1}
-                    max={12}
-                    value={depositMonths}
-                    onChange={(e) => setDepositMonths(e.target.value)}
-                    className="pf-num"
-                  />
-                  <span className="pf-quick-label">month(s) refundable deposit</span>
-                </QuickAdd>
-              }
+                    ),
+                  disabled: !(Number(depositMonths) > 0),
+                  control: (
+                    <Input
+                      aria-label="Deposit months"
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={depositMonths}
+                      onChange={(e) => setDepositMonths(e.target.value)}
+                    />
+                  ),
+                },
+              ]}
             />
-            <ListEditor
-              label="Cancellation terms"
+            <PolicySection
+              icon={CalendarX}
+              title="Cancellation Terms"
+              listLabel="Cancellation terms"
               placeholder="Custom cancellation term"
               values={draft.cancellationTerms}
               onChange={(v) => set("cancellationTerms", v)}
-              quickAdd={
-                <QuickAdd
-                  onAdd={() =>
-                    appendTo("cancellationTerms", `${noticeDays} days' notice before check-in`)
-                  }
-                  disabled={!(Number(noticeDays) > 0)}
-                >
-                  <Input
-                    aria-label="Notice days"
-                    type="number"
-                    min={1}
-                    max={90}
-                    value={noticeDays}
-                    onChange={(e) => setNoticeDays(e.target.value)}
-                    className="pf-num"
-                  />
-                  <span className="pf-quick-label">days&apos; notice before check-in</span>
-                </QuickAdd>
-              }
+              quickRows={[
+                {
+                  label: "Notice before check-in (days)",
+                  onAdd: () =>
+                    appendTo("cancellationTerms", `${noticeDays} days' notice before check-in`),
+                  disabled: !(Number(noticeDays) > 0),
+                  control: (
+                    <Input
+                      aria-label="Notice days"
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={noticeDays}
+                      onChange={(e) => setNoticeDays(e.target.value)}
+                    />
+                  ),
+                },
+              ]}
             />
           </TabsContent>
 
@@ -839,7 +1063,7 @@ export function PropertyForm({
                         disabled={index === 0}
                         onClick={() => movePhoto(index, -1)}
                       >
-                        ←
+                        <ArrowLeft aria-hidden />
                       </Button>
                       <Button
                         type="button"
@@ -849,7 +1073,7 @@ export function PropertyForm({
                         disabled={index === draft.photos.length - 1}
                         onClick={() => movePhoto(index, 1)}
                       >
-                        →
+                        <ArrowRight aria-hidden />
                       </Button>
                       <Button
                         type="button"
