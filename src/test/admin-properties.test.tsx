@@ -112,14 +112,10 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       const custom = extra?.(url, method, body);
       if (custom) return custom;
-      if (url.startsWith("/api/admin/users")) {
+      if (url.startsWith("/api/admin/properties/owner-options")) {
         return new Response(
           JSON.stringify({
-            users: [
-              owner("o1", "asha@owner.test"),
-              owner("o2", "ravi@owner.test"),
-              owner("o3", "gone@owner.test", false),
-            ],
+            owners: [owner("o1", "asha@owner.test"), owner("o2", "ravi@owner.test")],
           }),
           { status: 200 },
         );

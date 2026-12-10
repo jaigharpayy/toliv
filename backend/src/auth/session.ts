@@ -43,6 +43,7 @@ export const publicUserSelect = {
   companyDomain: true,
   preferredArea: true,
   monthlyBudget: true,
+  dailyBudget: true,
   dailyBudgetBand: true,
   invitation: { select: { expiresAt: true, acceptedAt: true } },
   lastLoginAt: true,
@@ -63,6 +64,7 @@ type PublicUserRow = Pick<
   | "companyDomain"
   | "preferredArea"
   | "monthlyBudget"
+  | "dailyBudget"
   | "dailyBudgetBand"
   | "lastLoginAt"
   | "createdAt"
@@ -70,6 +72,8 @@ type PublicUserRow = Pick<
 > & { invitation: { expiresAt: Date; acceptedAt: Date | null } | null };
 
 export function formatUser(row: PublicUserRow) {
+  const monthly = row.monthlyBudget == null ? Number.NaN : Number(row.monthlyBudget);
+  const derivedDaily = Number.isFinite(monthly) && monthly >= 0 ? (monthly / 30).toFixed(2) : null;
   const pending = Boolean(row.invitation && !row.invitation.acceptedAt);
   return {
     id: row.id,
@@ -84,6 +88,7 @@ export function formatUser(row: PublicUserRow) {
     companyDomain: row.companyDomain ?? null,
     preferredArea: row.preferredArea ?? null,
     monthlyBudget: row.monthlyBudget ?? null,
+    dailyBudget: row.dailyBudget ?? derivedDaily,
     dailyBudgetBand: row.dailyBudgetBand ?? null,
     invitationPending: pending,
     invitationExpiresAt: pending ? row.invitation!.expiresAt : null,

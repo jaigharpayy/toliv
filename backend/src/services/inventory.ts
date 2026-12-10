@@ -89,14 +89,15 @@ export function calendarWindow(from: string, days: number) {
   };
 }
 
-/** Loads units (already scoped by the caller's where clause) with their calendar. */
+/** Loads units (already scoped by the caller's where clause) with their calendar.
+ * Includes confirmed booking allocations alongside manual blocks. */
 export async function loadInventory(where: Prisma.UnitWhereInput, from: string, days: number) {
   const { dates, windowEnd } = calendarWindow(from, days);
   const units = await prisma.unit.findMany({
     where: { archived: false, ...where },
     include: {
       property: {
-        select: { id: true, name: true, locality: true, zone: true, status: true, archived: true },
+        select: { id: true, name: true, locality: true, zone: true, status: true, archived: true, monthlyMin: true, monthlyMax: true },
       },
       blocks: {
         where: { archived: false, from: { lt: windowEnd }, to: { gt: from } },
@@ -106,33 +107,57 @@ export async function loadInventory(where: Prisma.UnitWhereInput, from: string, 
     orderBy: [{ propertyId: "asc" }, { name: "asc" }],
   });
 
+  const unitIds = units.map((u) => u.id);
+  const bookings = unitIds.length
+    ? await prisma.booking.findMany({
+        where: {
+          unitId: { in: unitIds },
+          status: { in: ["CONFIRMED", "CHECKED_IN", "EXTENDED"] },
+          checkIn: { lt: windowEnd },
+          checkOut: { gt: from },
+        },
+        select: { unitId: true, checkIn: true, checkOut: true, quantity: true },
+      })
+    : [];
+
+  const bookingsByUnit = new Map<string, Allocation[]>();
+  for (const b of bookings) {
+    const list = bookingsByUnit.get(b.unitId) ?? [];
+    list.push({ from: b.checkIn, to: b.checkOut, quantity: b.quantity });
+    bookingsByUnit.set(b.unitId, list);
+  }
+
   return {
     from,
     windowEnd,
     dates,
-    units: units.map((unit) => ({
-      id: unit.id,
-      propertyId: unit.propertyId,
-      property: unit.property,
-      name: unit.name,
-      roomOption: unit.roomOption,
-      kind: unit.kind,
-      capacity: unit.capacity,
-      isActive: unit.isActive,
-      revision: unit.revision,
-      blocks: unit.blocks,
-      // Ready to sell = active unit on a published, non-archived property.
-      sellable: unit.isActive && unit.property.status === "PUBLISHED" && !unit.property.archived,
-      calendar: buildCalendar(
-        {
-          capacity: unit.capacity,
-          sellable:
-            unit.isActive && unit.property.status === "PUBLISHED" && !unit.property.archived,
-          allocations: blockAllocations(unit.blocks),
-        },
-        dates,
-      ),
-    })),
+    units: units.map((unit) => {
+      const allAllocations = [
+        ...blockAllocations(unit.blocks),
+        ...(bookingsByUnit.get(unit.id) ?? []),
+      ];
+      const sellable =
+        unit.isActive && unit.property.status === "PUBLISHED" && !unit.property.archived;
+      return {
+        id: unit.id,
+        propertyId: unit.propertyId,
+        property: unit.property,
+        name: unit.name,
+        roomOption: unit.roomOption,
+        kind: unit.kind,
+        capacity: unit.capacity,
+        monthlyRent: unit.monthlyRent,
+        dailyRate: unit.dailyRate,
+        isActive: unit.isActive,
+        revision: unit.revision,
+        blocks: unit.blocks,
+        sellable,
+        calendar: buildCalendar(
+          { capacity: unit.capacity, sellable, allocations: allAllocations },
+          dates,
+        ),
+      };
+    }),
   };
 }
 
@@ -174,6 +199,9 @@ export async function withUnitLock<T>(
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError) {
       if (err.code === "P2025") throw new HttpError(404, "NOT_FOUND", "Unit not found");
+      if (err.code === "P2002") {
+        throw new HttpError(409, "ALREADY_BOOKED", "A booking already exists for this quotation");
+      }
       if (err.code === "P2034") {
         throw new HttpError(
           409,
@@ -215,12 +243,24 @@ export async function assertRangeFits(
     },
     select: { from: true, to: true, blockedQuantity: true },
   });
-  // The query already returns BLOCKED rows only. Phase 3: add confirmed bookings here.
   const allocations: Allocation[] = overlapping.map((b) => ({
     from: b.from,
     to: b.to,
     quantity: b.blockedQuantity,
   }));
+
+  const overlappingBookings = await tx.booking.findMany({
+    where: {
+      unitId: unit.id,
+      status: { in: ["CONFIRMED", "CHECKED_IN", "EXTENDED"] },
+      checkIn: { lt: range.to },
+      checkOut: { gt: range.from },
+    },
+    select: { checkIn: true, checkOut: true, quantity: true },
+  });
+  for (const b of overlappingBookings) {
+    allocations.push({ from: b.checkIn, to: b.checkOut, quantity: b.quantity });
+  }
   for (const date of listDates(range.from, nightsBetween(range.from, range.to))) {
     const existing = allocatedOn(allocations, date);
     if (existing + range.blockedQuantity > unit.capacity) {

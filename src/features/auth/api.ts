@@ -23,6 +23,7 @@ export interface SessionUser {
   companyDomain: string | null;
   preferredArea: string | null;
   monthlyBudget: string | null;
+  dailyBudget?: string | null;
   dailyBudgetBand: string | null;
   invitationPending: boolean;
   invitationExpiresAt: string | null;

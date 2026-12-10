@@ -16,6 +16,12 @@ export const PERMISSIONS = [
   { key: "inventory.write", label: "Manage inventory blocks", group: "Inventory" },
   { key: "enquiries.read", label: "View enquiries", group: "Enquiries" },
   { key: "enquiries.write", label: "Create and edit enquiries", group: "Enquiries" },
+  { key: "quotes.read", label: "View quotations", group: "Quotations" },
+  { key: "quotes.write", label: "Create and manage quotations", group: "Quotations" },
+  { key: "bookings.read", label: "View bookings", group: "Bookings" },
+  { key: "bookings.write", label: "Create and manage bookings", group: "Bookings" },
+  { key: "invoices.read", label: "View invoices and payments", group: "Finance" },
+  { key: "invoices.write", label: "Create invoices and record payments", group: "Finance" },
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number]["key"];

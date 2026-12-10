@@ -1,6 +1,6 @@
 import { photoSrc } from "@/features/admin/properties-api";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, MapPin, UserRound, CalendarDays } from "lucide-react";
+import { Building2, MapPin, UserRound, CalendarDays, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiJson } from "@/features/admin/auth-api";
@@ -13,6 +13,8 @@ import {
 import { PortalHeading, PortalLayout, type PortalNavItem } from "@/features/auth/portal-layout";
 import { ProfilePanel } from "@/features/auth/profile-panel";
 import { useSessionUser } from "@/features/auth/session";
+import { fetchOwnerBookings } from "@/features/operations/bookings-api";
+import { fetchOwnerInvoices } from "@/features/operations/invoices-api";
 
 interface OwnerProperty {
   id: string;
@@ -30,6 +32,8 @@ interface OwnerProperty {
 const ownerNav: PortalNavItem[] = [
   { to: "/owner", label: "My properties", icon: Building2, exact: true },
   { to: "/owner/inventory", label: "Rooms & availability", icon: CalendarDays },
+  { to: "/owner/bookings", label: "Bookings", icon: CalendarDays },
+  { to: "/owner/invoices", label: "Financial visibility", icon: FileText },
   { to: "/owner/profile", label: "Profile", icon: UserRound },
 ];
 
@@ -136,4 +140,14 @@ export function OwnerProfilePage() {
       <ProfilePanel user={user} onUpdated={setUser} passwordMode="managed" />
     </>
   );
+}
+
+export function OwnerBookingsPage() {
+  const query = useQuery({ queryKey: ["owner-bookings"], queryFn: fetchOwnerBookings });
+  return <><PortalHeading title="Bookings" description="Bookings for your properties." />{query.isPending ? <p>Loading…</p> : <ul>{query.data?.bookings.map((b) => <li key={b.id} className="framed-tool mb-2">{b.number} · {b.checkIn} → {b.checkOut} · {b.status}</li>)}</ul>}</>;
+}
+
+export function OwnerInvoicesPage() {
+  const query = useQuery({ queryKey: ["owner-invoices"], queryFn: fetchOwnerInvoices });
+  return <><PortalHeading title="Financial visibility" description="Issued invoices and collection totals for your properties." />{query.isPending ? <p>Loading…</p> : <><div className="ops-metrics">{Object.entries(query.data?.totals ?? {}).map(([key, value]) => <div key={key}><span>{key}</span><strong>₹{(value / 100).toLocaleString("en-IN")}</strong></div>)}</div><ul>{query.data?.invoices.map((i) => <li key={i.id} className="framed-tool mb-2"><div className="flex justify-between"><strong>{i.number}</strong><span>{i.status}</span></div><div className="grid grid-cols-2 text-sm"><span>Invoiced</span><span>₹{(i.pricing.grandTotal / 100).toLocaleString("en-IN")}</span><span>Gross collected</span><span>₹{((i.grossCollectedPaise ?? i.paidPaise) / 100).toLocaleString("en-IN")}</span><span>Refunded</span><span>₹{(i.refundedPaise / 100).toLocaleString("en-IN")}</span><span>Outstanding</span><span>₹{((i.outstandingPaise ?? 0) / 100).toLocaleString("en-IN")}</span></div></li>)}</ul></>}</>;
 }

@@ -24,6 +24,8 @@ export const createUnitSchema = z.object({
     .int("Capacity must be a whole number")
     .min(1, "Capacity must be at least 1")
     .max(50, "Capacity must be at most 50"),
+  /** Stored as integer paise. Daily rate is derived server-side. */
+  monthlyRent: z.number().int().min(0).nullable().optional(),
   isActive: z.boolean().default(true),
 });
 
@@ -34,6 +36,18 @@ export const updateUnitSchema = createUnitSchema
   .refine((data) => Object.keys(data).some((key) => key !== "expectedRevision"), {
     message: "Provide at least one field to update",
   });
+
+export const bulkCreateUnitSchema = z.object({
+  propertyId: objectIdSchema,
+  namePrefix: z.string().trim().min(1).max(60),
+  startNumber: z.number().int().min(0).max(999999),
+  count: z.number().int().min(1).max(100),
+  roomOption: roomOptionSchema,
+  kind: unitKindSchema.default(UnitKind.ROOM),
+  capacity: z.number().int().min(1).max(50),
+  monthlyRent: z.number().int().min(0).nullable().optional(),
+  isActive: z.boolean().default(true),
+});
 
 export const unitQuerySchema = z.object({
   propertyId: objectIdSchema.optional(),
@@ -129,5 +143,6 @@ export const inventoryQuerySchema = z.object({
 
 export type CreateUnitInput = z.infer<typeof createUnitSchema>;
 export type UpdateUnitInput = z.infer<typeof updateUnitSchema>;
+export type BulkCreateUnitInput = z.infer<typeof bulkCreateUnitSchema>;
 export type CreateUnitBlockInput = z.infer<typeof createUnitBlockSchema>;
 export type UpdateUnitBlockInput = z.infer<typeof updateUnitBlockSchema>;

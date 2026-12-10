@@ -21,15 +21,40 @@ import { RequirePortal, useSessionUser } from "@/features/auth/session";
 import { localities } from "@/features/explore/inventory";
 import { budgetChoices } from "@/features/explore/budget";
 import { MyRequests } from "./my-requests";
+import { useQuery } from "@tanstack/react-query";
+import { fetchCustomerQuotes, transitionCustomerQuote } from "@/features/operations/quotes-api";
+import { fetchCustomerBookings } from "@/features/operations/bookings-api";
+import { fetchCustomerInvoices } from "@/features/operations/invoices-api";
 
-export type AccountView = "profile" | "password" | "preferences" | "requests";
+const inr = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
+
+export type AccountView = "profile" | "password" | "preferences" | "requests" | "quotes" | "bookings" | "invoices";
 
 const ACCOUNT_TABS: { id: AccountView; label: string; icon: typeof UserRound }[] = [
   { id: "profile", label: "My Profile", icon: UserRound },
   { id: "password", label: "Change Password", icon: KeyRound },
   { id: "preferences", label: "Stay Preferences", icon: Settings },
   { id: "requests", label: "My Stay Requests", icon: FileText },
+  { id: "quotes", label: "Quotations", icon: FileText },
+  { id: "bookings", label: "My Trips", icon: BriefcaseBusiness },
+  { id: "invoices", label: "Invoices & payments", icon: FileText },
 ];
+
+function CustomerOperations({ view }: { view: "quotes" | "bookings" | "invoices" }) {
+  const quotes = useQuery({ queryKey: ["customer-quotes"], queryFn: fetchCustomerQuotes });
+  const bookings = useQuery({ queryKey: ["customer-bookings"], queryFn: fetchCustomerBookings });
+  const invoices = useQuery({ queryKey: ["customer-invoices"], queryFn: fetchCustomerInvoices });
+  const transition = async (id: string, status: "ACCEPTED" | "REJECTED") => {
+    if (!window.confirm(`Confirm ${status === "ACCEPTED" ? "accepting" : "rejecting"} this quotation?`)) return;
+    await transitionCustomerQuote(id, status);
+    await quotes.refetch();
+  };
+  return <div className="grid gap-4">
+    {view === "quotes" && <section className="framed-tool"><h2>Quotations</h2>{quotes.isPending ? <p>Loading…</p> : quotes.data?.quotes.length ? <div className="grid gap-3">{quotes.data.quotes.map((q) => <article key={q.id} className="rounded border p-3"><div className="flex justify-between"><strong>{q.number}</strong><span>{q.status}</span></div><p>Property: {q.propertyName ?? "Unavailable"} · Room: {q.unitName ?? "Unavailable"} · {q.accommodation ?? "Accommodation not specified"}</p><p>{q.checkIn} → {q.checkOut} · {q.pricing.nights} night(s) · {q.quantity} room(s)</p><p>Rent {inr(q.pricing.rentPaise)} · Discount −{inr(q.pricing.discountPaise)} · Deposit {inr(q.pricing.depositTotal)} · Total <strong>{inr(q.pricing.grandTotal)}</strong></p><p>Valid until {q.validUntil}</p>{q.terms && <p>Terms: {q.terms}</p>}{q.status === "ISSUED" && <div className="flex gap-2"><Button onClick={() => void transition(q.id, "ACCEPTED")}>Accept quotation</Button><Button variant="outline" onClick={() => void transition(q.id, "REJECTED")}>Reject quotation</Button></div>}</article>)}</div> : <p className="muted-copy">No quotations yet.</p>}</section>}
+    {view === "bookings" && <section className="framed-tool"><h2>My trips</h2>{bookings.isPending ? <p>Loading…</p> : bookings.data?.bookings.length ? <ul>{bookings.data.bookings.map((b) => <li key={b.id} className="flex justify-between border-b py-2"><span>{b.number} · {b.checkIn} → {b.checkOut}</span><strong>{b.status}</strong></li>)}</ul> : <p className="muted-copy">No confirmed trips yet.</p>}</section>}
+    {view === "invoices" && <section className="framed-tool"><h2>Invoices & payment history</h2>{invoices.isPending ? <p>Loading…</p> : invoices.data?.invoices.length ? invoices.data.invoices.map((i) => <article key={i.id} className="border-b py-3"><div className="flex justify-between"><strong>{i.number}</strong><span>{i.status}</span></div><div className="grid grid-cols-2 gap-x-4 text-sm"><span>Invoice total</span><span>₹{(i.pricing.grandTotal / 100).toLocaleString("en-IN")}</span><span>Gross collected</span><span>₹{((i.grossCollectedPaise ?? i.paidPaise) / 100).toLocaleString("en-IN")}</span><span>Refunded</span><span>₹{(i.refundedPaise / 100).toLocaleString("en-IN")}</span><span>Net collected</span><span>₹{((i.netCollectedPaise ?? 0) / 100).toLocaleString("en-IN")}</span><span>Total outstanding</span><span>₹{((i.outstandingPaise ?? 0) / 100).toLocaleString("en-IN")}</span><span>Accommodation outstanding</span><span>₹{((i.accommodationOutstandingPaise ?? 0) / 100).toLocaleString("en-IN")}</span><span>Unpaid security deposit</span><span>₹{((i.unpaidDepositPaise ?? 0) / 100).toLocaleString("en-IN")}</span><span>Remaining deposit liability</span><span>₹{((i.depositLiabilityPaise ?? 0) / 100).toLocaleString("en-IN")}</span></div><h3 className="mt-2 text-sm font-semibold">Transactions</h3>{i.entries?.length ? <ul className="text-sm">{i.entries.map((entry, index) => <li key={`${i.id}-${index}`}>{entry.type === "REFUND" ? `${entry.refundType === "SECURITY_DEPOSIT" ? "Security deposit refund" : "Payment reversal"}${entry.reason ? ` — ${entry.reason}` : ""}` : "Payment"}: ₹{(entry.amountPaise / 100).toLocaleString("en-IN")} · {new Date(entry.createdAt).toLocaleDateString("en-IN")}</li>)}</ul> : <p className="muted-copy">No transactions recorded.</p>}<button type="button" onClick={() => window.print()} className="mt-2 underline">Print invoice</button></article>) : <p className="muted-copy">No invoices yet.</p>}</section>}
+  </div>;
+}
 
 /** `/login`: customer panel (Customer or Corporate Employee) in a dedicated auth layout. */
 export function CustomerLoginPage({ initial }: { initial?: Portal | undefined } = {}) {
@@ -72,6 +97,12 @@ function StayPreferences({
   const [band, setBand] = useState(user.dailyBudgetBand ?? "");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [editing, setEditing] = useState(false);
+  const parsedMonthlyBudget = budget.trim() === "" ? null : Number(budget);
+  const calculatedDailyBudget =
+    parsedMonthlyBudget !== null && Number.isFinite(parsedMonthlyBudget) && parsedMonthlyBudget >= 0
+      ? (parsedMonthlyBudget / 30).toFixed(2)
+      : "";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -84,6 +115,7 @@ function StayPreferences({
         dailyBudgetBand: band || null,
       });
       onUpdated(updated);
+      setEditing(false);
       setFeedback("Preferences saved.");
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "Unable to save.");
@@ -98,7 +130,13 @@ function StayPreferences({
       <p className="text-sm text-muted-foreground mb-4">
         Saved to your TOLIV account so they follow you across devices.
       </p>
-      <form className="framed-tool profile-form" onSubmit={(e) => void submit(e)}>
+      {!editing ? <div className="framed-tool profile-form grid gap-3">
+        <p>Preferred area: <strong>{area || "No preference"}</strong></p>
+        <p>Monthly budget: <strong>{budget || "No preference"}</strong></p>
+        <p>Calculated daily budget: <strong>{user.dailyBudget ?? calculatedDailyBudget ? `₹${user.dailyBudget ?? calculatedDailyBudget}` : "No preference"}</strong></p>
+        <p>Additional daily budget preference: <strong>{budgetChoices.find((choice) => choice.id === band)?.label ?? "No preference"}</strong></p>
+        <Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit Preferences</Button>
+      </div> : <form className="framed-tool profile-form" onSubmit={(e) => void submit(e)}>
         <label className="field-label">
           Preferred area
           <select value={area} onChange={(e) => setArea(e.target.value)}>
@@ -123,7 +161,11 @@ function StayPreferences({
           />
         </label>
         <label className="field-label">
-          Daily budget preference
+          Calculated daily budget (₹)
+          <Input type="text" value={calculatedDailyBudget} readOnly aria-readonly="true" placeholder="Enter a valid monthly budget" />
+        </label>
+        <label className="field-label">
+          Additional daily budget preference (Optional)
           <select value={band} onChange={(e) => setBand(e.target.value)}>
             <option value="">No preference</option>
             {budgetChoices
@@ -135,15 +177,13 @@ function StayPreferences({
               ))}
           </select>
         </label>
-        <Button type="submit" disabled={saving}>
-          {saving ? "Saving…" : "Save preferences"}
-        </Button>
+        <div className="flex gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save Changes"}</Button><Button type="button" variant="outline" onClick={() => { setArea(user.preferredArea ?? ""); setBudget(user.monthlyBudget ?? ""); setBand(user.dailyBudgetBand ?? ""); setEditing(false); }}>Cancel</Button></div>
         {feedback && (
           <p className="notice mt-2" role="status">
             {feedback}
           </p>
         )}
-      </form>
+      </form>}
     </div>
   );
 }
@@ -188,6 +228,7 @@ function CustomerAccount({ view }: { view: AccountView }) {
         {view === "password" && <PasswordPanel user={user} />}
         {view === "preferences" && <StayPreferences user={user} onUpdated={setUser} />}
         {view === "requests" && <MyRequests />}
+        {(view === "quotes" || view === "bookings" || view === "invoices") && <CustomerOperations view={view} />}
       </div>
     </section>
   );

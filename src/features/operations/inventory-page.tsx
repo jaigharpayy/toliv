@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useMutation,
   useQuery,
@@ -21,6 +21,7 @@ import {
   archiveBlock,
   createBlock,
   createUnit,
+  createUnitsBulk,
   deleteUnit,
   fetchInventory,
   inventoryPath,
@@ -31,6 +32,8 @@ import {
 } from "./api";
 
 const DAYS = 14;
+const toPaise = (value: string) => (value === "" ? null : Math.round(Number(value) * 100));
+const fromPaise = (value: number | null | undefined) => value == null ? "" : (value / 100).toFixed(2).replace(/\.00$/, "");
 const STATUS_STYLE: Record<AvailabilityStatus, string> = {
   AVAILABLE: "bg-emerald-100 text-emerald-900",
   PARTIAL: "bg-amber-100 text-amber-900",
@@ -49,6 +52,8 @@ interface PropertyOption {
   name: string;
   locality: string;
   roomOptions: RoomOption[];
+  monthlyMin?: number | null;
+  monthlyMax?: number | null;
 }
 
 /**
@@ -120,7 +125,7 @@ export function InventoryManager({
         <Legend />
       </div>
 
-      {canEditUnits && selected && <UnitForm property={selected} />}
+      {canEditUnits && selected && <UnitCreationForms property={selected} />}
 
       {inventory.isPending ? (
         <p role="status">Loading inventory…</p>
@@ -175,12 +180,39 @@ function useInvalidateInventory() {
   return () => client.invalidateQueries({ queryKey: ["inventory"] });
 }
 
+function UnitCreationForms({ property }: { property: PropertyOption }) {
+  const [bulk, setBulk] = useState(false);
+  return <div className="grid gap-3"><div className="flex gap-2"><Button type="button" size="sm" variant={!bulk ? "default" : "outline"} onClick={() => setBulk(false)}>Single room</Button><Button type="button" size="sm" variant={bulk ? "default" : "outline"} onClick={() => setBulk(true)}>Bulk add rooms</Button></div>{bulk ? <BulkUnitForm property={property} /> : <UnitForm property={property} />}</div>;
+}
+
+function BulkUnitForm({ property }: { property: PropertyOption }) {
+  const invalidate = useInvalidateInventory();
+  const [prefix, setPrefix] = useState("Room "); const [start, setStart] = useState("101"); const [count, setCount] = useState("5");
+  const [roomOption, setRoomOption] = useState<RoomOption>(property.roomOptions[0] ?? "SHARED"); const [kind, setKind] = useState<UnitKind>("ROOM"); const [capacity, setCapacity] = useState("1"); const [monthly, setMonthly] = useState("");
+  const names = Array.from({ length: Math.min(100, Math.max(0, Number(count) || 0)) }, (_, i) => `${prefix.trim()}${(Number(start) || 0) + i}`);
+  const daily = monthly === "" ? "" : (Math.round(Number(monthly) * 100 / 30) / 100).toFixed(2);
+  const outside = monthly !== "" && ((property.monthlyMin != null && Number(monthly) < property.monthlyMin) || (property.monthlyMax != null && Number(monthly) > property.monthlyMax));
+  const mutation = useMutation({ mutationFn: () => createUnitsBulk({ propertyId: property.id, namePrefix: prefix, startNumber: Number(start), count: Number(count), roomOption, kind, capacity: Number(capacity), monthlyRent: monthly === "" ? null : Math.round(Number(monthly) * 100) }), onSuccess: () => { void invalidate(); setBulkFormDefaults(); } });
+  const setBulkFormDefaults = () => { setPrefix("Room "); setStart("101"); setCount("5"); setMonthly(""); };
+  return <form className="grid gap-3 rounded-lg border p-3" onSubmit={(e) => { e.preventDefault(); mutation.mutate(); }}><strong className="text-sm">Bulk add rooms to {property.name}</strong><div className="grid grid-cols-2 gap-3 md:grid-cols-4"><label className="grid gap-1 text-sm">Name prefix<Input value={prefix} onChange={(e) => setPrefix(e.target.value)} required /></label><label className="grid gap-1 text-sm">Starting number<Input type="number" min="0" value={start} onChange={(e) => setStart(e.target.value)} required /></label><label className="grid gap-1 text-sm">Number of rooms<Input type="number" min="1" max="100" value={count} onChange={(e) => setCount(e.target.value)} required /></label><label className="grid gap-1 text-sm">Capacity<Input type="number" min="1" max="50" value={capacity} onChange={(e) => setCapacity(e.target.value)} required /></label><label className="grid gap-1 text-sm">Accommodation<select className="h-10 rounded-md border bg-background px-3" value={roomOption} onChange={(e) => setRoomOption(e.target.value as RoomOption)}>{property.roomOptions.map((o) => <option key={o}>{o}</option>)}</select></label><label className="grid gap-1 text-sm">Type<select className="h-10 rounded-md border bg-background px-3" value={kind} onChange={(e) => setKind(e.target.value as UnitKind)}><option value="ROOM">Room</option><option value="BED">Beds (pool)</option></select></label><label className="grid gap-1 text-sm">Monthly rent (INR)<Input type="number" min="0" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="Unknown" /></label><label className="grid gap-1 text-sm">Daily rate (INR)<Input type="number" value={daily} readOnly /></label></div>{(property.monthlyMin != null || property.monthlyMax != null) && <p className="text-xs text-muted-foreground">Published guidance: ₹{property.monthlyMin ?? "?"}–₹{property.monthlyMax ?? "?"} per month.</p>}{outside && <p className="text-xs text-amber-700" role="alert">Entered rent is outside published guidance; saving is allowed.</p>}<div className="rounded-md bg-muted/40 p-2 text-xs"><strong>Preview ({names.length}{Number(count) > 100 ? " of " + Number(count) : ""})</strong><div className="mt-1 flex flex-wrap gap-1">{names.slice(0, 12).map((name) => <span key={name} className="rounded border px-2 py-1">{name}</span>)}{names.length > 12 && <span className="px-2 py-1">…</span>}</div></div>{mutation.isError && <p role="alert" className="text-sm text-destructive">{mutation.error.message}</p>}<Button type="submit" disabled={mutation.isPending || names.length === 0 || Number(count) > 100}>{mutation.isPending ? "Creating…" : `Create ${Number(count) || 0} rooms`}</Button></form>;
+}
+
 function UnitForm({ property }: { property: PropertyOption }) {
   const invalidate = useInvalidateInventory();
   const [name, setName] = useState("");
   const [roomOption, setRoomOption] = useState<RoomOption>(property.roomOptions[0] ?? "SHARED");
   const [kind, setKind] = useState<UnitKind>("ROOM");
   const [capacity, setCapacity] = useState("1");
+  const [monthlyRent, setMonthlyRent] = useState("");
+  const [dailyRate, setDailyRate] = useState("");
+  useEffect(() => {
+    const monthlyPaise = toPaise(monthlyRent);
+    setDailyRate(monthlyPaise == null ? "" : (Math.round(monthlyPaise / 30) / 100).toFixed(2));
+  }, [monthlyRent]);
+  const enteredRent = toPaise(monthlyRent);
+  const outsideRange = enteredRent != null &&
+    ((property.monthlyMin != null && enteredRent < property.monthlyMin * 100) ||
+      (property.monthlyMax != null && enteredRent > property.monthlyMax * 100));
   const mutation = useMutation({
     mutationFn: () =>
       createUnit({
@@ -189,6 +221,7 @@ function UnitForm({ property }: { property: PropertyOption }) {
         roomOption,
         kind,
         capacity: Number(capacity),
+        monthlyRent: toPaise(monthlyRent),
       }),
     onSuccess: () => {
       setName("");
@@ -213,6 +246,10 @@ function UnitForm({ property }: { property: PropertyOption }) {
           required
         />
       </label>
+      <label className="grid gap-1 text-sm">Monthly rent (INR)<Input type="number" min="0" value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} placeholder="Unknown" /></label>
+      {(property.monthlyMin != null || property.monthlyMax != null) && <p className="w-full text-xs text-muted-foreground">Published guidance: ₹{property.monthlyMin ?? "?"}–₹{property.monthlyMax ?? "?"} per month.</p>}
+      {outsideRange && <p className="w-full text-xs text-amber-700" role="alert">Entered rent is outside the published property guidance. You can still save the actual room rent.</p>}
+      <label className="grid gap-1 text-sm">Daily rate (INR)<Input type="number" value={dailyRate} readOnly aria-readonly="true" /></label>
       <label className="grid gap-1 text-sm">
         Accommodation
         <select
@@ -305,6 +342,7 @@ function UnitCard({
           <p className="text-xs text-muted-foreground">
             {ROOM_OPTION_LABELS[unit.roomOption]} · {unit.kind === "BED" ? "beds" : "room"} ·
             capacity {unit.capacity}
+            {` · monthly ${unit.monthlyRent == null ? "unknown" : `₹${fromPaise(unit.monthlyRent)}`} · daily ${unit.dailyRate == null ? "unknown" : `₹${fromPaise(unit.dailyRate)}`}`}
             {!unit.isActive && " · inactive"}
           </p>
         </div>
@@ -389,6 +427,18 @@ function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () =>
   const [roomOption, setRoomOption] = useState(unit.roomOption);
   const [kind, setKind] = useState<UnitKind>(unit.kind);
   const [capacity, setCapacity] = useState(String(unit.capacity));
+  const [monthlyRent, setMonthlyRent] = useState(fromPaise(unit.monthlyRent));
+  const [dailyRate, setDailyRate] = useState(fromPaise(unit.dailyRate));
+  useEffect(() => {
+    const monthlyPaise = toPaise(monthlyRent);
+    setDailyRate(monthlyPaise == null ? "" : (Math.round(monthlyPaise / 30) / 100).toFixed(2));
+  }, [monthlyRent]);
+  const editOutsideRange = (() => {
+    const enteredRent = toPaise(monthlyRent);
+    return enteredRent != null &&
+      ((unit.property.monthlyMin != null && enteredRent < unit.property.monthlyMin * 100) ||
+        (unit.property.monthlyMax != null && enteredRent > unit.property.monthlyMax * 100));
+  })();
   const mutation = useMutation({
     mutationFn: () =>
       updateUnit(unit.id, {
@@ -396,6 +446,7 @@ function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () =>
         roomOption,
         kind,
         capacity: Number(capacity),
+        monthlyRent: toPaise(monthlyRent),
         expectedRevision: unit.revision,
       }),
     onSuccess: () => {
@@ -445,6 +496,16 @@ function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () =>
               <option value="ROOM">Room</option>
               <option value="BED">Beds (pool)</option>
             </select>
+          </label>
+          <label className="grid gap-1 text-sm">
+            Monthly rent (INR)
+            <Input type="number" min={0} value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} placeholder="Unknown" />
+          </label>
+          {(unit.property.monthlyMin != null || unit.property.monthlyMax != null) && <p className="text-xs text-muted-foreground">Published guidance: ₹{unit.property.monthlyMin ?? "?"}–₹{unit.property.monthlyMax ?? "?"} per month.</p>}
+          {editOutsideRange && <p className="text-xs text-amber-700" role="alert">Entered rent is outside the published property guidance. You can still save the actual room rent.</p>}
+          <label className="grid gap-1 text-sm">
+            Daily rate (INR)
+            <Input type="number" value={dailyRate} readOnly aria-readonly="true" />
           </label>
           <label className="grid gap-1 text-sm">
             Capacity

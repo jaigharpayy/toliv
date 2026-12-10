@@ -127,6 +127,7 @@ model User {
   companyDomain     String?
   preferredArea     String?
   monthlyBudget     String?
+  dailyBudget       String?
   dailyBudgetBand   String?
   invitation        UserInvitation?
   lastLoginAt       DateTime?
@@ -203,6 +204,8 @@ model Unit {
   roomOption  RoomOption
   kind        UnitKind    @default(ROOM)
   capacity    Int
+  monthlyRent Int?
+  dailyRate   Int?
   isActive    Boolean     @default(true)
   archived    Boolean     @default(false)
   // Incremented inside every inventory write transaction so concurrent writes on the
@@ -215,6 +218,8 @@ model Unit {
   updatedAt   DateTime    @updatedAt
 
   @@index([propertyId, archived])
+  // Required for atomic duplicate protection in single and bulk creation.
+  @@unique([propertyId, name])
   @@map("units")
 }
 
@@ -280,6 +285,172 @@ model Enquiry {
   @@index([propertyId, archived])
   @@index([assignedToId, archived])
   @@index([customerId, createdAt])
-  @@index([submissionKey])
   @@map("enquiries")
+}
+
+// --- Phase 3/4 models ---
+
+enum QuoteStatus {
+  DRAFT
+  ISSUED
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  EXPIRED
+  SUPERSEDED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  EXTENDED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+enum LedgerType {
+  PAYMENT
+  REFUND
+  CREDIT
+}
+
+type QuoteLine {
+  label       String
+  unitPaise   Int
+  quantity    Int
+  taxBps      Int     @default(0)
+  inclusive   Boolean @default(false)
+}
+
+type PricingSnapshot {
+  nightlyPaise   Int
+  depositPaise   Int
+  nights         Int
+  quantity       Int
+  basis          String
+  rentPaise      Int
+  lines          QuoteLine[]
+  discountPaise  Int
+  netPaise       Int
+  taxPaise       Int
+  totalPaise     Int
+  depositTotal   Int
+  grandTotal     Int
+}
+
+model Quote {
+  id              String          @id @default(auto()) @map("_id") @db.ObjectId
+  number          String          @unique
+  enquiryId       String          @db.ObjectId
+  customerId      String?         @db.ObjectId
+  propertyId      String          @db.ObjectId
+  unitId          String          @db.ObjectId
+  checkIn         String
+  checkOut        String
+  guests          Int             @default(1)
+  quantity        Int             @default(1)
+  pricing         PricingSnapshot
+  terms           String?
+  validUntil      String
+  status          QuoteStatus     @default(DRAFT)
+  statusReason    String?
+  previousId      String?         @db.ObjectId
+  version         Int             @default(1)
+  issuedAt        DateTime?
+  acceptedAt      DateTime?
+  createdById     String          @db.ObjectId
+  updatedById     String?         @db.ObjectId
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([enquiryId])
+  @@index([customerId, status])
+  @@index([propertyId, status])
+  @@index([status, validUntil])
+  @@map("quotes")
+}
+
+model Booking {
+  id              String          @id @default(auto()) @map("_id") @db.ObjectId
+  number          String          @unique
+  quoteId         String          @unique @db.ObjectId
+  enquiryId       String          @db.ObjectId
+  customerId      String?         @db.ObjectId
+  propertyId      String          @db.ObjectId
+  unitId          String          @db.ObjectId
+  guestName       String
+  guestPhone      String
+  checkIn         String
+  checkOut        String
+  guests          Int             @default(1)
+  quantity        Int             @default(1)
+  pricing         PricingSnapshot
+  status          BookingStatus   @default(CONFIRMED)
+  statusReason    String?
+  checkedInAt     DateTime?
+  checkedOutAt    DateTime?
+  cancelledAt     DateTime?
+  originalCheckOut String?
+  createdById     String          @db.ObjectId
+  updatedById     String?         @db.ObjectId
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([propertyId, status])
+  @@index([unitId, checkIn, checkOut])
+  @@index([customerId, status])
+  @@index([enquiryId])
+  @@map("bookings")
+}
+
+model Invoice {
+  id              String          @id @default(auto()) @map("_id") @db.ObjectId
+  number          String          @unique
+  bookingId       String          @db.ObjectId
+  customerId      String?         @db.ObjectId
+  propertyId      String          @db.ObjectId
+  pricing         PricingSnapshot
+  status          InvoiceStatus   @default(DRAFT)
+  issuedAt        DateTime?
+  dueDate         String?
+  notes           String?
+  paidPaise       Int             @default(0)
+  refundedPaise   Int             @default(0)
+  creditPaise     Int             @default(0)
+  createdById     String          @db.ObjectId
+  updatedById     String?         @db.ObjectId
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([bookingId])
+  @@index([customerId, status])
+  @@index([propertyId, status])
+  @@map("invoices")
+}
+
+model LedgerEntry {
+  id              String          @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceId       String          @db.ObjectId
+  bookingId       String          @db.ObjectId
+  type            LedgerType
+  amountPaise     Int
+  method          String?
+  reference       String?
+  notes           String?
+  // Client supplied key makes manual payment/refund recording safely retryable.
+  idempotencyKey  String?
+  createdById     String          @db.ObjectId
+  createdAt       DateTime        @default(now())
+
+  @@index([invoiceId])
+  @@index([bookingId])
+  @@map("ledger_entries")
 }

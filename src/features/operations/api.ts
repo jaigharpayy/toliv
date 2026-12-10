@@ -12,6 +12,8 @@ export interface CalendarCell {
   date: string;
   status: AvailabilityStatus;
   capacity: number;
+  monthlyRent: number | null;
+  dailyRate: number | null;
   allocatedQuantity: number;
   blockedQuantity: number;
   availableQuantity: number;
@@ -29,11 +31,13 @@ export interface UnitBlock {
 export interface InventoryUnit {
   id: string;
   propertyId: string;
-  property: { id: string; name: string; locality: string; zone: string };
+  property: { id: string; name: string; locality: string; zone: string; monthlyMin?: number | null; monthlyMax?: number | null };
   name: string;
   roomOption: RoomOption;
   kind: UnitKind;
   capacity: number;
+  monthlyRent?: number | null;
+  dailyRate?: number | null;
   isActive: boolean;
   /** Active unit on a published, non-archived property. */
   sellable: boolean;
@@ -64,8 +68,25 @@ export function createUnit(input: {
   roomOption: RoomOption;
   kind: UnitKind;
   capacity: number;
+  monthlyRent?: number | null;
+  dailyRate?: never;
 }) {
   return apiJson<{ unit: { id: string } }>("/api/admin/units", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+export function createUnitsBulk(input: {
+  propertyId: string;
+  namePrefix: string;
+  startNumber: number;
+  count: number;
+  roomOption: RoomOption;
+  kind: UnitKind;
+  capacity: number;
+  monthlyRent?: number | null;
+}) {
+  return apiJson<{ units: Array<{ id: string }> }>("/api/admin/units/bulk", {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -77,6 +98,7 @@ export function updateUnit(
     roomOption: RoomOption;
     kind: UnitKind;
     capacity: number;
+    monthlyRent?: number | null;
     isActive: boolean;
   }> & { expectedRevision: number },
 ) {
