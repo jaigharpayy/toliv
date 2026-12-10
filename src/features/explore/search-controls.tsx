@@ -42,8 +42,6 @@ import {
 } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
-  destinations,
-  localities,
   dateError,
   iso,
   nights,
@@ -54,6 +52,7 @@ import {
   minimumNightsFor,
   type SearchValues,
 } from "./inventory";
+import { useCatalogueLocations } from "./catalogue";
 import { GuestSelector } from "./shared";
 import { personas } from "./personas";
 import { BudgetFields } from "./budget-fields";
@@ -233,22 +232,27 @@ export function DateRangePicker({
 }
 
 export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues }) {
-  const [search, setSearch] = useState(initial);
+  const [search, setSearch] = useState<SearchValues>(() => ({ ...searchDefaults, ...initial, q: initial.q ?? '' }));
   const [destinationOpen, setDestinationOpen] = useState(false);
   const [guestOpen, setGuestOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const destInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const query = search.q.trim().toLowerCase();
+  const locations = useCatalogueLocations(destinationOpen);
+  const liveLocations = Array.from(new Map([
+    ...locations.localities.map((name) => [name, { name, locality: name, kind: 'Locality' as const }] as const),
+    ...locations.zones.map((name) => [name, { name, locality: name, kind: 'Zone' as const }] as const),
+  ].map(([key, value]) => [key.toLocaleLowerCase(), value] as const)).values());
+  const query = (search.q ?? '').trim().toLowerCase();
   const matches = query
-    ? destinations
+    ? liveLocations
         .filter(
           (destination) =>
             destination.name.toLowerCase().includes(query) ||
             destination.locality.toLowerCase().includes(query),
         )
         .slice(0, 8)
-    : destinations.filter((destination) => destination.kind === "Locality");
+    : liveLocations;
   const minimum = minimumNightsFor(search);
   const error = search.from || search.to ? dateError(search.from, search.to, minimum) : "";
   const submit = () => {
@@ -275,10 +279,10 @@ export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues
                   id="destination"
                   value={search.q}
                   autoComplete="off"
-                  placeholder="Locality, office or university"
+                  placeholder="Search zone or locality"
                   onFocus={() => setDestinationOpen(true)}
                   onChange={(event) => {
-                    setSearch({ ...search, q: event.target.value });
+                    setSearch((current) => ({ ...current, q: event.target.value }));
                     setDestinationOpen(true);
                   }}
                   onKeyDown={(event) => {
@@ -301,8 +305,10 @@ export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues
             collisionPadding={12}
             className="dest-popover p-2"
           >
-            <p className="fine-print px-3 py-2">NEIGHBOURHOODS & NEARBY LANDMARKS</p>
+            <p className="fine-print px-3 py-2">PUBLISHED LOCATIONS</p>
             <div className="dest-popover-list">
+              {locations.status === 'loading' && <p className="p-3 text-sm">Loading published locations…</p>}
+              {locations.status === 'error' && <p className="p-3 text-sm" role="alert">Unable to load published locations. Try again.</p>}
               {matches.map((destination) => (
                 <Button
                   key={destination.name}
@@ -310,7 +316,7 @@ export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues
                   variant="ghost"
                   className="w-full h-auto min-h-11 justify-start py-2.5"
                   onClick={() => {
-                    setSearch({ ...search, q: destination.name });
+                    setSearch((current) => ({ ...current, q: destination.name }));
                     setDestinationOpen(false);
                   }}
                 >
@@ -323,9 +329,7 @@ export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues
                   </span>
                 </Button>
               ))}
-              {!matches.length && (
-                <p className="p-3 text-sm">No suggestions. Search any locality by name.</p>
-              )}
+              {locations.status === 'ready' && !matches.length && <p className="p-3 text-sm">No published locations match this search.</p>}
             </div>
           </PopoverContent>
         </Popover>
@@ -435,7 +439,9 @@ export function FilterDrawer({
     (value.segment ? 1 : 0) +
     (value.band ? 1 : 0) +
     (value.gender !== "Any" ? 1 : 0);
-  const customQuery = draft.q && !localities.includes(draft.q) ? draft.q : "";
+  const locations = useCatalogueLocations(open);
+  const liveLocalities = [...new Set([...locations.localities, ...locations.zones])].sort();
+  const customQuery = draft.q && !liveLocalities.includes(draft.q) ? draft.q : "";
   return (
     <>
       <Button
@@ -471,14 +477,17 @@ export function FilterDrawer({
                 value={draft.q}
                 onChange={(event) => setDraft({ ...draft, q: event.target.value })}
               >
-                <option value="">All localities</option>
+                <option value="">All published locations</option>
                 {customQuery && <option value={customQuery}>{customQuery}</option>}
-                {localities.map((locality) => (
+                {locations.status === 'loading' && <option disabled>Loading published locations…</option>}
+                {liveLocalities.map((locality) => (
                   <option key={locality} value={locality}>
                     {locality}
                   </option>
                 ))}
               </select>
+              {locations.status === 'error' && <span className="fine-print" role="alert">Published locations could not be loaded.</span>}
+              {locations.status === 'ready' && !liveLocalities.length && <span className="fine-print">No published locations are available.</span>}
             </label>
             <label className="field-label">
               <span className="filter-field-name">

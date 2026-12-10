@@ -11,13 +11,29 @@ export interface PermissionDefinition {
   group: string;
 }
 
-export async function listUsers(filters: { role?: Role | ""; q?: string } = {}) {
+export interface UserListResponse {
+  users: ManagedUser[];
+  total: number;
+  page: number;
+  pages: number;
+  pageSize?: number;
+}
+
+/** Keeps older test fixtures/compatible callers safe while the API carries pagination metadata. */
+export function normalizeUserList(value: UserListResponse | ManagedUser[]): UserListResponse {
+  if (Array.isArray(value)) return { users: value, total: value.length, page: 1, pages: 1 };
+  return value;
+}
+
+export async function listUsers(filters: { role?: Role | ""; q?: string; status?: "active" | "inactive"; invitation?: "pending" | "accepted" | "none"; page?: number } = {}) {
   const params = new URLSearchParams();
   if (filters.role) params.set("role", filters.role);
   if (filters.q?.trim()) params.set("q", filters.q.trim());
+  if (filters.status) params.set("status", filters.status);
+  if (filters.invitation) params.set("invitation", filters.invitation);
+  if (filters.page) params.set("page", String(filters.page));
   const query = params.toString();
-  return (await apiJson<{ users: ManagedUser[] }>(`/api/admin/users${query ? `?${query}` : ""}`))
-    .users;
+  return apiJson<UserListResponse | ManagedUser[]>(`/api/admin/users${query ? `?${query}` : ""}`).then(normalizeUserList);
 }
 
 export async function listPermissionDefinitions() {

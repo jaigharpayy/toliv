@@ -1,11 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { StayRequestPage } from '@/features/stay-request/landing';
 import { safeUtm } from '@/features/stay-request/requirement';
-import { localityGuide } from '@/features/explore/inventory';
 import { exploreHead } from '@/lib/explore-meta';
 export const Route = createFileRoute('/stay-request')({
   validateSearch: (raw: Record<string, unknown>) => {
-    const area = typeof raw['area'] === 'string' && localityGuide.some(l => l.name === raw['area']) ? raw['area'] : '';
+    // This is a free-text requirement, not a catalogue filter. Keep it usable
+    // when the published catalogue changes and never validate against stale UI data.
+    const area = typeof raw['area'] === 'string' && raw['area'].trim().length <= 100 ? raw['area'].trim() : '';
     const purpose = typeof raw['purpose'] === 'string' && /^[a-z-]{1,40}$/.test(raw['purpose']) ? raw['purpose'] : '';
     return { ...safeUtm(raw), ...(area ? { area } : {}), ...(purpose ? { purpose } : {}) };
   },

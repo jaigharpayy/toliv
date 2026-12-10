@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, Heart, MapPin, Share2, ChevronLeft, ChevronRight, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { useCatalogue } from './catalogue';
+import { fetchPropertyDetail, useCatalogue } from './catalogue';
 import { CatalogueStatus } from './catalogue-status';
 import { allStays, type Stay, nights, iso, addNights, requestError, createDraft, canonicalListingUrl, stayConfig, type SearchValues, searchDefaults } from './inventory';
 import { BudgetFields } from './budget-fields';
@@ -20,9 +20,11 @@ function GalleryImage({url,alt,className=''}:{url:string;alt:string;className?:s
 }
 export function StayPage({id,search}:{id:string;search:SearchValues}) {
  const catalogue=useCatalogue();
- // The detail view initialises its selection from the record, so it mounts once data is in.
- if(catalogue.status!=='ready')return <div className="page-width"><CatalogueStatus status={catalogue.status} error={catalogue.error} retry={catalogue.retry}/></div>;
- return <LoadedStayPage id={id} search={search} properties={catalogue.properties}/>;
+ const [detail,setDetail]=useState<Stay|null>(null); const [detailError,setDetailError]=useState('');
+ useEffect(()=>{let active=true; setDetail(null); setDetailError(''); void fetchPropertyDetail(id).then(value=>{if(active)setDetail(value);}).catch(error=>{if(active)setDetailError(error instanceof Error?error.message:'Unable to load this property.');}); return()=>{active=false;};},[id]);
+ if(catalogue.status==='loading'||catalogue.status==='idle'||(!detail&&!detailError))return <div className="page-width"><CatalogueStatus status="loading" error="" retry={catalogue.retry}/></div>;
+ if(detailError)return <div className="page-width"><CatalogueStatus status="error" error={detailError} retry={()=>void fetchPropertyDetail(id).then(setDetail).catch(()=>setDetailError('Unable to load this property.'))}/></div>;
+ return <LoadedStayPage id={id} search={search} properties={[detail!,...catalogue.properties.filter(item=>item.id!==detail!.id)]}/>;
 }
 function LoadedStayPage({id,search,properties}:{id:string;search:SearchValues;properties:readonly Stay[]}) {
  const inventory=allStays(properties);const stay=inventory.find(s=>s.id===id);const {state,toggleSaved,addTrip}=useDemo();

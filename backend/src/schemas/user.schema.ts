@@ -82,4 +82,8 @@ export const userQuerySchema = z.object({
     .enum([Role.ADMIN, Role.COMPANY_STAFF, Role.PROPERTY_OWNER, Role.CORPORATE_EMPLOYEE])
     .optional(),
   q: z.string().trim().max(100).optional(),
+  status: z.enum(["active", "inactive"]).optional(),
+  invitation: z.enum(["pending", "accepted", "none"]).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(10).max(100).default(50),
 });

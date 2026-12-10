@@ -104,7 +104,7 @@ adminUsersRouter.get("/permissions", (_req, res) => {
 });
 
 adminUsersRouter.get("/", async (req, res) => {
-  const { role, q } = userQuerySchema.parse(req.query);
+  const { role, q, status, invitation, page, pageSize } = userQuerySchema.parse(req.query);
   const where: Prisma.UserWhereInput = {
     role: role ? role : { in: LISTED_ROLES },
     ...(q
@@ -116,18 +116,23 @@ adminUsersRouter.get("/", async (req, res) => {
           ],
         }
       : {}),
+    ...(status ? { isActive: status === "active" } : {}),
+    ...(invitation === "pending" ? { invitation: { is: { acceptedAt: null } } } : {}),
+    ...(invitation === "accepted" ? { invitation: { is: { acceptedAt: { not: null } } } } : {}),
+    ...(invitation === "none" ? { invitation: { is: null } } : {}),
   };
-  const rows = await prisma.user.findMany({
+  const [total, rows] = await Promise.all([prisma.user.count({ where }), prisma.user.findMany({
     where,
     select: publicUserSelect,
     orderBy: { createdAt: "desc" },
-    take: 500,
-  });
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+  })]);
   const owners = await ownedPropertyIds(
     rows.filter((r) => r.role === Role.PROPERTY_OWNER).map((r) => r.id),
   );
   res.status(200).json({
-    users: rows.map((row) => ({ ...formatUser(row), propertyIds: owners.get(row.id) ?? [] })),
+    users: rows.map((row) => ({ ...formatUser(row), propertyIds: owners.get(row.id) ?? [] })), total, page, pageSize, pages: Math.max(1, Math.ceil(total / pageSize)),
   });
 });
 

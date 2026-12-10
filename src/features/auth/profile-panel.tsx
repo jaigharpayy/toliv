@@ -109,6 +109,12 @@ export function ProfilePanel({
             <Button type="submit" disabled={savingProfile}>
               {savingProfile ? "Saving…" : "Save profile"}
             </Button>
+            <div className="grid gap-3 rounded-md bg-muted/40 p-3 text-sm sm:grid-cols-2">
+              <div><span className="block text-muted-foreground">Account status</span><strong>{user.isActive ? "Active" : "Inactive"}</strong></div>
+              <div><span className="block text-muted-foreground">Created</span><strong>{new Date(user.createdAt).toLocaleDateString()}</strong></div>
+              <div><span className="block text-muted-foreground">Last sign-in</span><strong>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "Never"}</strong></div>
+              <div><span className="block text-muted-foreground">Email and role</span><strong>Read-only</strong></div>
+            </div>
           </form>
         </CardContent>
       </Card>

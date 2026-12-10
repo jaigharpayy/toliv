@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dateError, filterStays, allStays, availabilityFor, quoteFor, monthlyPgBands, nights, searchDefaults, stayConfig, validateSearch, createDraft, contactLink, localityGuide } from '@/features/explore/inventory';
+import { normalizeCatalogueLocations } from '@/features/explore/catalogue';
 const TODAY = '2026-12-04';
 function firstStay() { const stay = allStays()[0]; if (!stay) throw new Error('Catalogue is empty'); return stay; }
 describe('request duration rules', () => {
@@ -14,6 +15,8 @@ describe('sourced catalogue truthfulness', () => {
  it('uses no-photo locality discovery rather than borrowed property images', () => { const s=allStays().find(s=>s.locality==='Manyata'); expect(s?.kind).toBe('locality'); expect(s?.images).toEqual([]); expect(localityGuide.map(l=>l.name)).toEqual(['Koramangala','Bellandur','Mahadevapura','Manyata','Whitefield','Vasanth Nagar','Nagawara','Marathahalli','Brookfield','YPR','Electronic City']); expect(filterStays(searchDefaults).every(s=>s.kind==='property')).toBe(true); expect(filterStays({...searchDefaults,q:'Manyata'})).toEqual([]); });
 });
 describe('search and unsent plans', () => {
+ it('normalizes the live empty-query location response for both selectors', () => { const locations = normalizeCatalogueLocations({ zones: ['Bellandur', 'Koramangala', 'Whitefield'], localities: ['Bellandur', 'Koramangala', 'Whitefield'], properties: [] }); expect([...new Set([...locations.zones, ...locations.localities])]).toEqual(['Bellandur', 'Koramangala', 'Whitefield']); });
+ it('accepts a database-backed locality without a static destination mapping', () => { const stay = { ...firstStay(), locality: 'Future locality', zone: 'Future zone' }; expect(filterStays({ ...searchDefaults, q: 'Future locality' }, [stay])).toHaveLength(1); expect(filterStays({ ...searchDefaults, q: '' }, [stay])).toHaveLength(1); });
  it('filters locality while treating guest count and amenities as unconfirmed requests', () => { const results=filterStays({...searchDefaults,q:'Bellandur',guests:6,amenities:'Kitchen,WiFi'}); expect(results).toHaveLength(6); expect(results.every(s=>s.locality==='Bellandur')).toBe(true); });
  it('rejects dates below the planning minimum', () => { expect(filterStays({...searchDefaults,from:'2027-01-05',to:'2027-01-08'})).toEqual([]); });
  it('retains valid route preferences and safe defaults', () => { expect(validateSearch({guests:'abc',max:'nope'})).toEqual(searchDefaults); expect(validateSearch({q:'Whitefield',guests:'3'}).guests).toBe(3); });

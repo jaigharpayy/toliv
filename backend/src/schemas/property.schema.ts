@@ -185,6 +185,28 @@ export const publicPropertyQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
 });
 
+export const publicPropertySearchSchema = z.object({
+  zone: z.string().trim().min(1).max(50).optional(),
+  locality: z.string().trim().min(1).max(80).optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+  checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  guests: z.coerce.number().int().min(1).max(12).default(1),
+  roomOption: roomOptionSchema.optional(),
+}).superRefine((value, ctx) => {
+  if (Boolean(value.checkIn) !== Boolean(value.checkOut)) ctx.addIssue({ code: "custom", path: ["checkOut"], message: "Provide both check-in and check-out dates" });
+  if (value.checkIn && value.checkOut) {
+    const from = parseDate(value.checkIn); const to = parseDate(value.checkOut);
+    if (!from || !to || to <= from) ctx.addIssue({ code: "custom", path: ["checkOut"], message: "Check-out must be after check-in" });
+    else if (Math.round((to.getTime() - from.getTime()) / 86400000) < 5 || Math.round((to.getTime() - from.getTime()) / 86400000) > 28) ctx.addIssue({ code: "custom", path: ["checkOut"], message: "Stay duration must be between 5 and 28 nights" });
+  }
+});
+
+function parseDate(value: string) {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : date;
+}
+
 export const adminPropertyQuerySchema = publicPropertyQuerySchema.extend({
   zone: z.string().trim().min(1).max(50).optional(),
   status: propertyStatusSchema.optional(),
