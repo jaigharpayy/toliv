@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { DateRangePicker } from './search-controls';
 import { EmptyState, PriceBreakdown, StayCard } from './shared';
 import { useCatalogue } from './catalogue';
-import { destinations, filterStays, minimumNightsFor, nights, dateError, addNights, createDraft, contactLink, searchDefaults, type SearchValues } from './inventory';
+import { filterStays, minimumNightsFor, nights, dateError, addNights, createDraft, contactLink, searchDefaults, type SearchValues } from './inventory';
 import { personaSearch, getPersona } from './personas';
 import { useDemo } from './demo-state';
 export type Funding = 'employer' | 'allowance' | 'employee';
@@ -21,9 +21,9 @@ const checklist = [
   { group: 'Search for a permanent home', items: ['Compare morning and evening commute routes', 'Visit homes at different times of day', 'Read lease, notice and deposit terms before signing'] },
 ];
 
-const officeLandmarks=destinations.filter(item=>item.kind==='Office hub');
 export function RelocatePage() {
  const [search,setSearch]=useState<SearchValues>(defaultRelocationSearch);const [funding,setFunding]=useState<Funding>('employer');const [allowance,setAllowance]=useState('');const [stayId,setStayId]=useState('');const [saved,setSaved]=useState(false);const [concierge,setConcierge]=useState(false);const [checked,setChecked]=useState<string[]>([]);const {addTrip}=useDemo();const catalogue=useCatalogue();
+ const officeLandmarks=catalogue.properties.map(item=>({name:item.name,locality:item.locality}));
  const minimum=minimumNightsFor(search);const results=filterStays(search,catalogue.properties);const stay=catalogue.properties.find(item=>item.id===stayId);const count=nights(search.from,search.to);const error=dateError(search.from,search.to,minimum)||(!search.from||!search.to?'Choose proposed dates.':'');const allowanceError=allowance!==''&&(!Number.isFinite(Number(allowance))||Number(allowance)<0);
  const fundingName=funding==='employer'?'Employer sponsored':funding==='allowance'?'Relocation allowance':'Employee pays';const allowanceValue=funding==='allowance'&&allowance!==''?Number(allowance):undefined;
  const change=(next:SearchValues)=>{setSearch(next);setStayId('');setSaved(false);};

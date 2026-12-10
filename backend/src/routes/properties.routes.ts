@@ -12,10 +12,13 @@ import {
   createPropertySchema,
   normalizePhotos,
   publicPropertyQuerySchema,
+  publicPropertySearchSchema,
   updatePropertySchema,
   validatePropertyInvariants,
 } from "../schemas/property.schema.js";
 import { assertActiveAmenities } from "../utils/amenities.js";
+import { loadInventory } from "../services/inventory.js";
+import { nightsBetween } from "../utils/dates.js";
 import { objectIdSchema, toSlug } from "../utils/slug.js";
 
 export const propertyInclude = {
@@ -28,7 +31,7 @@ export const propertyInclude = {
   },
   units: {
     where: { archived: false, isActive: true, monthlyRent: { gt: 0 }, dailyRate: { gt: 0 } },
-    select: { monthlyRent: true, dailyRate: true },
+    select: { name: true, roomOption: true, kind: true, capacity: true, monthlyRent: true, dailyRate: true },
   },
 } satisfies Prisma.PropertyInclude;
 
@@ -72,7 +75,10 @@ export function formatProperty(row: PropertyWithAmenities, includeAdminFields: b
     updatedAt: row.updatedAt,
   };
 
-  if (!includeAdminFields) return base;
+  if (!includeAdminFields) return {
+    ...base,
+    roomPrices: pricedUnits.map((unit) => ({ name: unit.name, roomOption: unit.roomOption, kind: unit.kind, capacity: unit.capacity, monthlyRentPaise: unit.monthlyRent, dailyRatePaise: unit.dailyRate })),
+  };
 
   return {
     ...base,
@@ -147,6 +153,28 @@ function buildPropertyWhere(
 
 export const publicPropertiesRouter = Router();
 export const adminPropertiesRouter = Router();
+
+publicPropertiesRouter.get("/locations", async (_req, res) => {
+  const rows = await prisma.property.findMany({ where: { status: PropertyStatus.PUBLISHED, archived: false }, select: { id: true, name: true, zone: true, locality: true }, orderBy: { name: "asc" } });
+  const unique = (values: string[]) => [...new Map(values.map((value) => [value.trim().toLocaleLowerCase(), value.trim()])).values()].sort((a, b) => a.localeCompare(b));
+  res.json({ zones: unique(rows.map((row) => row.zone)), localities: unique(rows.map((row) => row.locality)), properties: rows });
+});
+
+publicPropertiesRouter.get("/search", async (req, res) => {
+  const input = publicPropertySearchSchema.parse(req.query);
+  const propertyRows = await prisma.property.findMany({ where: buildPropertyWhere({ zone: input.zone, locality: input.locality, q: input.q, roomOption: input.roomOption }, false), include: propertyInclude, orderBy: { name: "asc" } });
+  if (!input.checkIn || !input.checkOut) return res.json({ properties: propertyRows.map((row) => formatProperty(row, false)), availabilityChecked: false });
+  const days = nightsBetween(input.checkIn, input.checkOut);
+  const inventory = await loadInventory({ propertyId: { in: propertyRows.map((row) => row.id) } }, input.checkIn, days);
+  const byProperty = new Map<string, typeof inventory.units>();
+  for (const unit of inventory.units) byProperty.set(unit.propertyId, [...(byProperty.get(unit.propertyId) ?? []), unit]);
+  const results = propertyRows.flatMap((row) => {
+    const eligible = (byProperty.get(row.id) ?? []).filter((unit) => (!input.roomOption || unit.roomOption === input.roomOption) && unit.calendar.every((cell) => cell.availableQuantity >= input.guests));
+    if (!eligible.length) return [];
+    return [{ ...formatProperty(row, false), availabilityChecked: true, eligibleUnits: eligible.map((unit) => ({ name: unit.name, roomOption: unit.roomOption, kind: unit.kind, capacity: unit.capacity, monthlyRentPaise: unit.monthlyRent, dailyRatePaise: unit.dailyRate })) }];
+  });
+  return res.json({ properties: results, availabilityChecked: true, checkIn: input.checkIn, checkOut: input.checkOut, guests: input.guests });
+});
 
 publicPropertiesRouter.get("/", async (req, res) => {
   const filters = publicPropertyQuerySchema.parse(req.query);

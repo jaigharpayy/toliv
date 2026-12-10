@@ -278,9 +278,17 @@ select {
   line-height: 1;
 }
 .brand-logo img {
-  width: 36px;
-  height: 36px;
+  display: block;
   flex: none;
+  object-fit: contain;
+}
+.brand-logo-wordmark {
+  width: 140px;
+  height: 52px;
+}
+.brand-logo-mark {
+  width: 42px;
+  height: 42px;
   border-radius: 9px;
 }
 .brand-logo-text {
@@ -296,8 +304,14 @@ select {
   gap: 8px;
 }
 .brand-logo--sm img {
-  width: 28px;
-  height: 28px;
+  height: 36px;
+}
+.brand-logo--sm .brand-logo-wordmark {
+  width: 110px;
+  height: 36px;
+}
+.brand-logo--sm .brand-logo-mark {
+  width: 30px;
   border-radius: 7px;
 }
 .brand-logo--sm .brand-logo-text {

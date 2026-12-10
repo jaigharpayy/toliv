@@ -6,7 +6,7 @@ export const stayConfig = { minimumNights: 5, maximumNights: 28, presets: [5, 7,
 // Relocation defaults to fourteen nights; the general five-night minimum still applies.
 export const relocationProgrammeNights = 14;
 // Decorative hero asset (self-hosted); property cards only ever use their own record's photos.
-export const photos = ['/images/properties/catalogue-bellavent-coed-0.jpg'];
+export const photos: string[] = [];
 export const retrievedAt = '2026-12-04';
 export const officialContactNumber = '+918307396042';
 export const officialContactUrl = 'https://wa.me/918307396042?text=';
@@ -24,6 +24,8 @@ export const monthlyPgBands = [
 ] as const;
 export const propertyTypes = ['All stays', 'Private', 'Shared'] as const;
 export const amenityOptions = ['WiFi', 'Workspace', 'Kitchen', 'Laundry', 'Housekeeping', 'Food', 'AC', 'Power backup'] as const;
+// Locality guidance is presentation-only fallback content; property/search facts
+// and selectable catalogue locations come from the backend catalogue.
 export const localityGuide = [
  { name: 'Koramangala', landmarks: ['Forum Mall', 'Christ University', 'Jyoti Nivas'] },
  { name: 'Bellandur', landmarks: ['RMZ Ecoworld', 'Embassy Tech', 'ORR'] },
@@ -44,11 +46,13 @@ export const destinations = [
  { name: 'Manyata Tech Park', locality: 'Manyata', kind: 'Office hub' },
 ].filter((item, index, all) => all.findIndex(other => other.name === item.name) === index);
 export interface Stay {
- id: string; propertyId?: string; name: string; locality: string; kind: 'property' | 'locality'; sourceUrl: string; retrievedAt: string;
+ id: string; propertyId?: string; name: string; locality: string; zone?: string; kind: 'property' | 'locality'; sourceUrl: string; retrievedAt: string;
  publishedStayMonths: readonly [number, number] | null; monthlyBand: readonly [number, number] | null;
  roomOptions: readonly string[];
  monthlyTier?: string; publishedFacts?: readonly string[];
  images: readonly { url: string; sourceUrl: string; matchedHeading: string; verifiedAt: string }[];
+ address?: string | null; landmark?: string | null; description?: string | null; amenities?: readonly string[]; genderPolicy?: string; houseRules?: readonly string[]; checkInOutPolicy?: readonly string[]; depositTerms?: readonly string[]; cancellationTerms?: readonly string[];
+ roomPrices?: readonly { name: string; roomOption: string; kind: string; capacity: number; monthlyRentPaise: number; dailyRatePaise: number }[];
 }
 // Locality discovery rows carry no photographs of their own: a specific property,
 // room and matching photographs still have to be confirmed with TOLIV directly.
@@ -101,8 +105,7 @@ export function availabilityFor(_stay: Stay) { return 'on-request' as const; }
 export function quoteFor(_stay: Stay, _count: number) { return { total: null, deposit: null, status: 'on-request' as const }; }
 export function filterStays(search: SearchValues, properties: readonly Stay[] = catalogueProperties()) {
  if ((search.from || search.to) && dateError(search.from, search.to, minimumNightsFor(search))) return [];
- const destination = destinations.find(item => item.name.toLowerCase() === search.q.toLowerCase());
- const query = (destination?.locality ?? search.q).toLowerCase();
+ const query = (search.q ?? '').trim().toLowerCase();
  // Guest count, amenities and gender are request preferences, not unverified property facts.
  // Locality discovery rows guide a search but are not bookable stays, so results stay property-only.
  const result = properties.filter(stay => stay.kind === 'property' && (!query || `${stay.locality} ${stay.name}`.toLowerCase().includes(query)) &&
