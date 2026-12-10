@@ -4,6 +4,7 @@ import { getEnv } from "../config/env.js";
 import { prisma } from "../db/prisma.js";
 import {
   effectivePermissions,
+  type OwnerPermission,
   hasPermission,
   type Permission,
   type PermissionResource,
@@ -123,4 +124,23 @@ export function requireOperations(resource: PermissionResource) {
     requireRole(Role.ADMIN, Role.COMPANY_STAFF),
     requireResourcePermission(resource),
   ];
+}
+
+/**
+ * Owner portal gate. The session's effective owner permissions must include the key;
+ * record filtering by ownerId stays in each route.
+ */
+export function requireOwnerPermission(permission: OwnerPermission) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.authUser) {
+      return next(new HttpError(401, "UNAUTHORIZED", "Authentication required"));
+    }
+    if (
+      req.authUser.role !== Role.PROPERTY_OWNER ||
+      !req.authUser.permissions.includes(permission)
+    ) {
+      return next(new HttpError(403, "FORBIDDEN", "Insufficient permissions"));
+    }
+    next();
+  };
 }

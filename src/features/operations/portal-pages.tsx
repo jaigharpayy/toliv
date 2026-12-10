@@ -2,7 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { fetchSession } from "@/features/auth/api";
 import { useSessionUser } from "@/features/auth/session";
+import { OwnerAccessGuard } from "@/features/portals/owner";
+import { BookingsPage } from "./bookings-page";
 import { EnquiriesManager } from "./enquiries-page";
+import { ActualInvoicesPage } from "./invoices-page";
+import { QuotesPage } from "./quotes-page";
 import { InventoryManager } from "./inventory-page";
 
 /** Admin: full inventory access including permanent deletion. */
@@ -63,5 +67,34 @@ export function StaffEnquiriesPage() {
 
 /** Owners: read-only rooms and availability for their own properties. */
 export function OwnerInventoryPage() {
-  return <InventoryManager scope="owner" canEditUnits={false} canEditInventory={false} />;
+  return (
+    <OwnerAccessGuard permission="inventory.read" title="Rooms & availability">
+      <InventoryManager scope="owner" canEditUnits={false} canEditInventory={false} />
+    </OwnerAccessGuard>
+  );
+}
+
+/** Staff direct-URL guards: the page only renders with the matching read permission. */
+export function StaffQuotesPage() {
+  const { user } = useSessionUser();
+  if (!user.permissions.includes("quotes.read")) {
+    return <NoAccess title="No access to quotations" permission="View quotations" />;
+  }
+  return <QuotesPage />;
+}
+
+export function StaffBookingsPage() {
+  const { user } = useSessionUser();
+  if (!user.permissions.includes("bookings.read")) {
+    return <NoAccess title="No access to bookings" permission="View bookings" />;
+  }
+  return <BookingsPage />;
+}
+
+export function StaffInvoicesPage() {
+  const { user } = useSessionUser();
+  if (!user.permissions.includes("invoices.read")) {
+    return <NoAccess title="No access to finance" permission="View invoices and payments" />;
+  }
+  return <ActualInvoicesPage />;
 }

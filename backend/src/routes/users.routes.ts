@@ -1,6 +1,12 @@
 import { Prisma, Role } from "@prisma/client";
 import { Router } from "express";
-import { PERMISSIONS, normalizePermissions } from "../auth/permissions.js";
+import {
+  OWNER_PERMISSION_KEYS,
+  PERMISSIONS,
+  isOwnerPermission,
+  normalizeOwnerPermissions,
+  normalizePermissions,
+} from "../auth/permissions.js";
 import {
   formatUser,
   hashPassword,
@@ -225,8 +231,34 @@ adminUsersRouter.patch("/:id", async (req, res) => {
   });
   if (!existing) throw new HttpError(404, "NOT_FOUND", "Account not found");
   assertManageable(existing.role);
-  if (input.permissions !== undefined && existing.role !== Role.COMPANY_STAFF) {
-    throw new HttpError(400, "INVALID_FIELD", "Only company staff can hold permissions");
+  if (
+    input.permissions !== undefined &&
+    existing.role !== Role.COMPANY_STAFF &&
+    existing.role !== Role.PROPERTY_OWNER
+  ) {
+    throw new HttpError(
+      400,
+      "INVALID_FIELD",
+      "Only company staff and property owners can hold permissions",
+    );
+  }
+  if (input.permissions !== undefined && existing.role === Role.PROPERTY_OWNER) {
+    // Owners hold only owner-portal read grants, scoped to their own properties.
+    const unsupported = input.permissions.filter((p) => !isOwnerPermission(p));
+    if (unsupported.length) {
+      throw new HttpError(
+        400,
+        "INVALID_FIELD",
+        `Property owners can only hold: ${OWNER_PERMISSION_KEYS.join(", ")}`,
+      );
+    }
+    if (!input.permissions.length) {
+      throw new HttpError(
+        400,
+        "INVALID_FIELD",
+        "Keep at least one owner permission; deactivate the account to remove all access",
+      );
+    }
   }
   if (input.propertyIds !== undefined && existing.role !== Role.PROPERTY_OWNER) {
     throw new HttpError(400, "INVALID_FIELD", "Only property owners can be assigned properties");
@@ -248,7 +280,12 @@ adminUsersRouter.patch("/:id", async (req, res) => {
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
       ...(input.password !== undefined ? { passwordHash: await hashPassword(input.password) } : {}),
       ...(input.permissions !== undefined
-        ? { permissions: normalizePermissions(input.permissions) }
+        ? {
+            permissions:
+              existing.role === Role.PROPERTY_OWNER
+                ? normalizeOwnerPermissions(input.permissions)
+                : normalizePermissions(input.permissions),
+          }
         : {}),
     },
     select: publicUserSelect,

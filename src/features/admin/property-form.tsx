@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { ValueCombobox } from "./value-combobox";
 import {
   GENDER_POLICIES,
   GENDER_POLICY_LABELS,
@@ -443,6 +444,7 @@ export function PropertyForm({
   canAssignOwner,
   knownLocalities,
   knownZones,
+  optionsLoading,
   onCreateAmenity,
   creatingAmenity,
   saving,
@@ -459,6 +461,7 @@ export function PropertyForm({
   canAssignOwner: boolean;
   knownLocalities: string[];
   knownZones: string[];
+  optionsLoading?: boolean;
   onCreateAmenity: (name: string) => Promise<string>;
   creatingAmenity: boolean;
   saving: boolean;
@@ -628,37 +631,35 @@ export function PropertyForm({
               label="Locality *"
               htmlFor="pf-locality"
               error={fieldError("locality")}
-              hint="Pick an existing locality or type a new one."
+              hint="Search existing localities or add a new one. New values are saved with the property."
             >
-              <Input
+              <ValueCombobox
                 id="pf-locality"
-                list="pf-localities"
+                noun="locality"
                 value={draft.locality}
-                onChange={(e) => set("locality", e.target.value)}
+                options={knownLocalities}
+                loading={optionsLoading}
+                maxLength={80}
+                invalid={Boolean(fieldError("locality"))}
+                onChange={(v) => set("locality", v)}
               />
-              <datalist id="pf-localities">
-                {knownLocalities.map((l) => (
-                  <option key={l} value={l} />
-                ))}
-              </datalist>
             </FieldRow>
             <FieldRow
               label="Zone *"
               htmlFor="pf-zone"
               error={fieldError("zone")}
-              hint="Pick an existing zone or type a new one."
+              hint="Search existing zones or add a new one. New values are saved with the property."
             >
-              <Input
+              <ValueCombobox
                 id="pf-zone"
-                list="pf-zones"
+                noun="zone"
                 value={draft.zone}
-                onChange={(e) => set("zone", e.target.value)}
+                options={knownZones}
+                loading={optionsLoading}
+                maxLength={50}
+                invalid={Boolean(fieldError("zone"))}
+                onChange={(v) => set("zone", v)}
               />
-              <datalist id="pf-zones">
-                {knownZones.map((z) => (
-                  <option key={z} value={z} />
-                ))}
-              </datalist>
             </FieldRow>
             <FieldRow label="Address" htmlFor="pf-address">
               <Input

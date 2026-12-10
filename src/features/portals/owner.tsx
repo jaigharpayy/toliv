@@ -1,4 +1,5 @@
 import { photoSrc } from "@/features/admin/properties-api";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, MapPin, UserRound, CalendarDays, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,10 +31,10 @@ interface OwnerProperty {
 }
 
 const ownerNav: PortalNavItem[] = [
-  { to: "/owner", label: "My properties", icon: Building2, exact: true },
-  { to: "/owner/inventory", label: "Rooms & availability", icon: CalendarDays },
-  { to: "/owner/bookings", label: "Bookings", icon: CalendarDays },
-  { to: "/owner/invoices", label: "Financial visibility", icon: FileText },
+  { to: "/owner", label: "My properties", icon: Building2, exact: true, permission: "properties.read" },
+  { to: "/owner/inventory", label: "Rooms & availability", icon: CalendarDays, permission: "inventory.read" },
+  { to: "/owner/bookings", label: "Bookings", icon: CalendarDays, permission: "bookings.read" },
+  { to: "/owner/invoices", label: "Financial visibility", icon: FileText, permission: "invoices.read" },
   { to: "/owner/profile", label: "Profile", icon: UserRound },
 ];
 
@@ -41,7 +42,41 @@ export function OwnerLayout() {
   return <PortalLayout portal="owner" nav={ownerNav} />;
 }
 
+/** Direct-URL guard: owner pages render only with the matching owner permission. */
+export function OwnerAccessGuard({
+  permission,
+  title,
+  children,
+}: {
+  permission: string;
+  title: string;
+  children: ReactNode;
+}) {
+  const { user } = useSessionUser();
+  if (user.permissions.includes(permission)) return <>{children}</>;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">
+          <h1>{title}</h1>
+        </CardTitle>
+        <CardDescription>
+          This section is not enabled for your owner account. Contact TOLIV to request access.
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
+
 export function OwnerPropertiesPage() {
+  return (
+    <OwnerAccessGuard permission="properties.read" title="My properties">
+      <OwnerPropertiesContent />
+    </OwnerAccessGuard>
+  );
+}
+
+function OwnerPropertiesContent() {
   const { user } = useSessionUser();
   const query = useQuery({
     queryKey: ["owner", "properties", user.id],
@@ -143,11 +178,27 @@ export function OwnerProfilePage() {
 }
 
 export function OwnerBookingsPage() {
+  return (
+    <OwnerAccessGuard permission="bookings.read" title="Bookings">
+      <OwnerBookingsContent />
+    </OwnerAccessGuard>
+  );
+}
+
+function OwnerBookingsContent() {
   const query = useQuery({ queryKey: ["owner-bookings"], queryFn: fetchOwnerBookings });
   return <><PortalHeading title="Bookings" description="Bookings for your properties." />{query.isPending ? <p>Loading…</p> : <ul>{query.data?.bookings.map((b) => <li key={b.id} className="framed-tool mb-2">{b.number} · {b.checkIn} → {b.checkOut} · {b.status}</li>)}</ul>}</>;
 }
 
 export function OwnerInvoicesPage() {
+  return (
+    <OwnerAccessGuard permission="invoices.read" title="Financial visibility">
+      <OwnerInvoicesContent />
+    </OwnerAccessGuard>
+  );
+}
+
+function OwnerInvoicesContent() {
   const query = useQuery({ queryKey: ["owner-invoices"], queryFn: fetchOwnerInvoices });
   return <><PortalHeading title="Financial visibility" description="Issued invoices and collection totals for your properties." />{query.isPending ? <p>Loading…</p> : <><div className="ops-metrics">{Object.entries(query.data?.totals ?? {}).map(([key, value]) => <div key={key}><span>{key}</span><strong>₹{(value / 100).toLocaleString("en-IN")}</strong></div>)}</div><ul>{query.data?.invoices.map((i) => <li key={i.id} className="framed-tool mb-2"><div className="flex justify-between"><strong>{i.number}</strong><span>{i.status}</span></div><div className="grid grid-cols-2 text-sm"><span>Invoiced</span><span>₹{(i.pricing.grandTotal / 100).toLocaleString("en-IN")}</span><span>Gross collected</span><span>₹{((i.grossCollectedPaise ?? i.paidPaise) / 100).toLocaleString("en-IN")}</span><span>Refunded</span><span>₹{(i.refundedPaise / 100).toLocaleString("en-IN")}</span><span>Outstanding</span><span>₹{((i.outstandingPaise ?? 0) / 100).toLocaleString("en-IN")}</span></div></li>)}</ul></>}</>;
 }
