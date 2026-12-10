@@ -1,32 +1,47 @@
 import { apiJson } from "@/features/admin/auth-api";
 
-export interface DashboardMetrics {
-  properties: number;
-  publishedProperties: number;
-  units: number;
-  totalCapacity: number;
-  availableCapacity: number;
-  occupiedCapacity: number;
-  blockedCapacity: number;
-  reservedCapacity: number;
-  occupancyPercent: number;
-  enquiries: number;
-  newEnquiries: number;
-  followUpDue: number;
-  quotes: number;
-  issuedQuotes: number;
-  bookings: number;
-  confirmedBookings: number;
-  checkedIn: number;
-  upcomingCheckIns: number;
-  upcomingCheckOuts: number;
-  cancelledBookings: number;
-  completedBookings: number;
-  invoices: number;
-  invoicedPaise: number;
-  collectedPaise: number;
-  refundedPaise: number;
-  outstandingPaise: number;
+export type DashboardSectionId =
+  "today" | "inventory" | "users" | "enquiries" | "quotes" | "bookings" | "finance";
+export type DashboardValueKind = "count" | "capacity" | "percent" | "money";
+
+export interface DashboardMetric {
+  id: string;
+  section: DashboardSectionId;
+  label: string;
+  icon: string;
+  kind: DashboardValueKind;
+  description: string;
+  value: number;
+  detail: string | null;
+}
+
+export interface DashboardSummary {
+  date: string;
+  timezone: string;
+  metrics: DashboardMetric[];
+}
+
+export interface DashboardColumn {
+  key: string;
+  label: string;
+  kind: "text" | "status" | "number" | "money" | "date" | "datetime";
+}
+
+export interface DashboardDrilldown {
+  id: string;
+  label: string;
+  kind: DashboardValueKind;
+  description: string;
+  date: string;
+  value: number;
+  detail: string | null;
+  recordCount: number;
+  columns: DashboardColumn[];
+  matched: number;
+  page: number;
+  pages: number;
+  pageSize: number;
+  rows: Array<Record<string, string | number | null>>;
 }
 
 export interface OwnerDashboardMetrics {
@@ -42,7 +57,20 @@ export interface OwnerDashboardMetrics {
 }
 
 export function fetchDashboard() {
-  return apiJson<DashboardMetrics>("/api/admin/dashboard");
+  return apiJson<DashboardSummary>("/api/admin/dashboard");
+}
+
+export function fetchDashboardMetric(
+  metricId: string,
+  params: { q?: string; page?: number; pageSize?: number } = {},
+) {
+  const query = new URLSearchParams();
+  if (params.q) query.set("q", params.q);
+  if (params.page) query.set("page", String(params.page));
+  if (params.pageSize) query.set("pageSize", String(params.pageSize));
+  return apiJson<DashboardDrilldown>(
+    `/api/admin/dashboard/metrics/${encodeURIComponent(metricId)}?${query}`,
+  );
 }
 
 export function fetchOwnerDashboard() {

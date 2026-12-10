@@ -3,123 +3,28 @@ import { Router } from "express";
 import { prisma } from "../db/prisma.js";
 import { summarizeInvoice } from "../services/finance.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { HttpError } from "../middleware/error.js";
+import { buildDrilldown, buildSummary, isMetricId, loadSnapshot } from "../services/admin-dashboard.js";
+import { z } from "zod";
 import { todayIso } from "../utils/dates.js";
 
 export const adminDashboardRouter = Router();
 adminDashboardRouter.use(requireAuth, requireRole(Role.ADMIN, Role.COMPANY_STAFF));
 
-adminDashboardRouter.get("/", async (req, res) => {
-  const today = todayIso();
+adminDashboardRouter.get("/", async (_req, res) => {
+  res.json(buildSummary(await loadSnapshot()));
+});
 
-  const [
-    propertyCount,
-    publishedCount,
-    unitCount,
-    totalCapacity,
-    enquiryCount,
-    newEnquiries,
-    followUpDue,
-    quoteCount,
-    issuedQuotes,
-    bookingCount,
-    confirmedBookings,
-    checkedIn,
-    upcomingCheckIns,
-    upcomingCheckOuts,
-    cancelledBookings,
-    completedBookings,
-    invoiceCount,
-    invoiceAgg,
-    ledgerPayments,
-    ledgerRefunds,
-  ] = await Promise.all([
-    prisma.property.count({ where: { archived: false } }),
-    prisma.property.count({ where: { archived: false, status: "PUBLISHED" } }),
-    prisma.unit.count({ where: { archived: false } }),
-    prisma.unit.aggregate({ where: { archived: false, isActive: true }, _sum: { capacity: true } }),
-    prisma.enquiry.count({ where: { archived: false } }),
-    prisma.enquiry.count({ where: { archived: false, stage: "NEW" } }),
-    prisma.enquiry.count({ where: { archived: false, followUpAt: { lte: today }, stage: { in: ["QUALIFIED", "QUOTE", "FOLLOW_UP"] } } }),
-    prisma.quote.count(),
-    prisma.quote.count({ where: { status: "ISSUED" } }),
-    prisma.booking.count(),
-    prisma.booking.count({ where: { status: "CONFIRMED" } }),
-    prisma.booking.count({ where: { status: "CHECKED_IN" } }),
-    prisma.booking.count({ where: { status: { in: ["CONFIRMED", "EXTENDED"] }, checkIn: today } }),
-    prisma.booking.count({ where: { status: "CHECKED_IN", checkOut: today } }),
-    prisma.booking.count({ where: { status: "CANCELLED" } }),
-    prisma.booking.count({ where: { status: "CHECKED_OUT" } }),
-    prisma.invoice.count({ where: { status: { not: "CANCELLED" } } }),
-    prisma.invoice.aggregate({
-      where: { status: { not: "CANCELLED" } },
-      _sum: { paidPaise: true, refundedPaise: true },
-    }),
-    prisma.ledgerEntry.aggregate({ where: { type: "PAYMENT" }, _sum: { amountPaise: true } }),
-    prisma.ledgerEntry.aggregate({ where: { type: "REFUND" }, _sum: { amountPaise: true } }),
-  ]);
+const drilldownQuery = z.object({
+  q: z.string().max(100).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(5).max(100).optional(),
+});
 
-  // Compute blocked capacity from unit_blocks for today
-  const blockedBlocks = await prisma.unitBlock.findMany({
-    where: { archived: false, state: "BLOCKED", from: { lte: today }, to: { gt: today } },
-    select: { blockedQuantity: true },
-  });
-  const blockedCapacity = blockedBlocks.reduce((s, b) => s + b.blockedQuantity, 0);
-
-  // Compute reserved capacity from bookings for today
-  const activeBookings = await prisma.booking.findMany({
-    where: { status: { in: ["CONFIRMED", "CHECKED_IN", "EXTENDED"] }, checkIn: { lte: today }, checkOut: { gt: today } },
-    select: { quantity: true },
-  });
-  const reservedCapacity = activeBookings.reduce((s, b) => s + b.quantity, 0);
-
-  const capacity = totalCapacity._sum.capacity ?? 0;
-  const occupied = blockedCapacity + reservedCapacity;
-  const available = Math.max(0, capacity - occupied);
-  const occupancy = capacity > 0 ? Math.round((occupied / capacity) * 100) : 0;
-
-  // Invoice totals
-  // Outstanding = total grand totals of non-cancelled invoices minus paid
-  const allInvoices = await prisma.invoice.findMany({
-    where: { status: { not: "CANCELLED" } },
-    select: { id: true, pricing: true, paidPaise: true, refundedPaise: true },
-  });
-  const allEntries = await prisma.ledgerEntry.findMany({ where: { invoiceId: { in: allInvoices.map((invoice) => invoice.id) } }, select: { invoiceId: true, type: true, amountPaise: true, notes: true } });
-  const grouped = new Map<string, typeof allEntries>();
-  for (const entry of allEntries) grouped.set(entry.invoiceId, [...(grouped.get(entry.invoiceId) ?? []), entry]);
-  const summaries = allInvoices.map((invoice) => summarizeInvoice(invoice, grouped.get(invoice.id) ?? []));
-  const invoicedPaise = allInvoices.reduce((sum, invoice) => sum + ((invoice.pricing as any)?.grandTotal ?? 0), 0);
-  const collectedPaise = summaries.reduce((sum, summary) => sum + summary.grossCollectedPaise, 0);
-  const refundedPaise = summaries.reduce((sum, summary) => sum + summary.refundedPaise, 0);
-  const outstandingPaise = summaries.reduce((sum, summary) => sum + summary.outstandingPaise, 0);
-
-  res.json({
-    properties: propertyCount,
-    publishedProperties: publishedCount,
-    units: unitCount,
-    totalCapacity: capacity,
-    availableCapacity: available,
-    occupiedCapacity: occupied,
-    blockedCapacity,
-    reservedCapacity,
-    occupancyPercent: occupancy,
-    enquiries: enquiryCount,
-    newEnquiries,
-    followUpDue,
-    quotes: quoteCount,
-    issuedQuotes,
-    bookings: bookingCount,
-    confirmedBookings,
-    checkedIn,
-    upcomingCheckIns,
-    upcomingCheckOuts,
-    cancelledBookings,
-    completedBookings,
-    invoices: invoiceCount,
-    invoicedPaise,
-    collectedPaise,
-    refundedPaise,
-    outstandingPaise,
-  });
+adminDashboardRouter.get("/metrics/:metricId", async (req, res) => {
+  const metricId = req.params["metricId"] ?? "";
+  if (!isMetricId(metricId)) throw new HttpError(404, "UNKNOWN_METRIC", "Unknown dashboard metric");
+  res.json(buildDrilldown(await loadSnapshot(), metricId, drilldownQuery.parse(req.query)));
 });
 
 // Owner dashboard
