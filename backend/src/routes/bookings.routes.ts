@@ -1,7 +1,12 @@
 import { BookingStatus, EnquiryStage, Role } from "@prisma/client";
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
-import { requireOperations, requireAuth, requireRole } from "../middleware/auth.js";
+import {
+  requireOperations,
+  requireAuth,
+  requireOwnerPermission,
+  requireRole,
+} from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import {
   confirmBookingSchema,
@@ -301,7 +306,11 @@ customerBookingsRouter.get("/:id", async (req, res) => {
 
 // --- Owner routes ---
 export const ownerBookingsRouter = Router();
-ownerBookingsRouter.use(requireAuth, requireRole(Role.PROPERTY_OWNER));
+ownerBookingsRouter.use(
+  requireAuth,
+  requireRole(Role.PROPERTY_OWNER),
+  requireOwnerPermission("bookings.read"),
+);
 
 ownerBookingsRouter.get("/", async (req, res) => {
   const owned = await prisma.property.findMany({

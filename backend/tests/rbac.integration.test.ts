@@ -158,6 +158,24 @@ suite("Authentication and RBAC (real MongoDB)", () => {
       .send({ permissions: ["enquiries.write"] });
     expect((await sam.get("/api/admin/enquiries")).status).toBe(200);
     expect((await sam.get("/api/admin/properties")).status).toBe(403);
+
+    // Settings matrix: a write grant stores its read grant and dependencies; revoking applies at once.
+    const granted = await admin
+      .patch(`/api/admin/users/${staff.body.user.id}`)
+      .send({ permissions: ["properties.write", "invoices.read"] });
+    expect(granted.body.user.permissions).toEqual([
+      "properties.read",
+      "properties.write",
+      "amenities.read",
+      "invoices.read",
+    ]);
+    const stored = await prisma.user.findUnique({ where: { id: staff.body.user.id } });
+    expect(stored?.permissions).toEqual(granted.body.user.permissions);
+    expect((await sam.get("/api/admin/invoices")).status).toBe(200);
+    expect((await sam.get("/api/admin/enquiries")).status).toBe(403);
+    await admin.patch(`/api/admin/users/${staff.body.user.id}`).send({ permissions: [] });
+    expect((await sam.get("/api/admin/invoices")).status).toBe(403);
+    expect((await sam.get("/api/admin/properties")).status).toBe(403);
   });
 
   it("isolates owners to their assigned properties", async () => {
@@ -181,6 +199,57 @@ suite("Authentication and RBAC (real MongoDB)", () => {
     expect(list.body.properties.map((p: { id: string }) => p.id)).toEqual([ownerAProperty]);
     expect((await olive.get(`/api/owner/properties/${ownerBProperty}`)).status).toBe(404);
     expect((await olive.get("/api/admin/properties")).status).toBe(403);
+
+    // Owner permissions: no stored grants means the full owner portal (existing accounts).
+    const oliveId = (await prisma.user.findUnique({ where: { email: "olive@toliv.test" } }))!.id;
+    const me = await olive.get("/api/auth/me");
+    expect(me.body.user.permissions).toEqual([
+      "properties.read",
+      "inventory.read",
+      "bookings.read",
+      "invoices.read",
+    ]);
+    expect((await olive.get("/api/owner/bookings")).status).toBe(200);
+    expect((await olive.get("/api/owner/invoices")).status).toBe(200);
+
+    // Unsupported or empty owner grants are refused; admin-only keys never reach owners.
+    for (const permissions of [["properties.write"], ["enquiries.read"], []]) {
+      const bad = await admin.patch(`/api/admin/users/${oliveId}`).send({ permissions });
+      expect(bad.status).toBe(400);
+    }
+
+    // Revoke bookings + finance; inventory.read implies properties.read.
+    const narrowed = await admin
+      .patch(`/api/admin/users/${oliveId}`)
+      .send({ permissions: ["inventory.read"] });
+    expect(narrowed.status).toBe(200);
+    expect(narrowed.body.user.permissions).toEqual(["properties.read", "inventory.read"]);
+    expect((await prisma.user.findUnique({ where: { id: oliveId } }))!.permissions).toEqual([
+      "properties.read",
+      "inventory.read",
+    ]);
+    expect((await olive.get("/api/owner/bookings")).status).toBe(403);
+    expect((await olive.get("/api/owner/invoices")).status).toBe(403);
+    expect((await olive.get("/api/owner/properties")).status).toBe(200);
+    const dash = await olive.get("/api/owner/dashboard");
+    expect(dash.status).toBe(200);
+    expect(dash.body.activeBookings).toBeNull();
+    expect(dash.body.collectedPaise).toBeNull();
+    // Still scoped to her own records, and never admin routes.
+    expect((await olive.get(`/api/owner/properties/${ownerBProperty}`)).status).toBe(404);
+    expect((await olive.get("/api/admin/inventory")).status).toBe(403);
+
+    // Re-grant applies on the next request, and survives a fresh login.
+    await admin.patch(`/api/admin/users/${oliveId}`).send({ permissions: ["bookings.read"] });
+    expect((await olive.get("/api/owner/bookings")).status).toBe(200);
+    expect((await olive.get("/api/owner/properties")).status).toBe(403);
+    const { agent: again } = await login("owner", "olive@toliv.test");
+    expect((await again.get("/api/auth/me")).body.user.permissions).toEqual(["bookings.read"]);
+    expect((await again.get("/api/owner/invoices")).status).toBe(403);
+
+    // Oscar is unaffected by Olive's grants.
+    const { agent: oscar } = await login("owner", "oscar@toliv.test");
+    expect((await oscar.get("/api/owner/invoices")).status).toBe(200);
   });
 
   it("lets only ADMIN reset staff and owner passwords; their self-service change is 403", async () => {

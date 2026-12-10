@@ -153,7 +153,10 @@ export function validateDraft(
     add("basic", "name", "Property name needs at least 2 characters.");
   if (draft.locality.trim().length < 2)
     add("basic", "locality", "Locality needs at least 2 characters.");
+  else if (draft.locality.trim().length > 80)
+    add("basic", "locality", "Locality can be at most 80 characters.");
   if (draft.zone.trim().length < 2) add("basic", "zone", "Zone needs at least 2 characters.");
+  else if (draft.zone.trim().length > 50) add("basic", "zone", "Zone can be at most 50 characters.");
   const slug = draft.slug.trim();
   if (slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))
     add("basic", "slug", "Slug may contain only lowercase letters, numbers and single hyphens.");
@@ -181,8 +184,8 @@ export function buildPayload(draft: PropertyDraft, includeOwner: boolean): Prope
   return {
     ...(slug ? { slug } : {}),
     name: draft.name.trim(),
-    locality: draft.locality.trim(),
-    zone: draft.zone.trim(),
+    locality: draft.locality.replace(/\s+/g, " ").trim(),
+    zone: draft.zone.replace(/\s+/g, " ").trim(),
     address: draft.address.trim() || null,
     landmark: draft.landmark.trim() || null,
     description: draft.description.trim() || null,

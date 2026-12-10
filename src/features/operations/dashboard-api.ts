@@ -48,12 +48,13 @@ export interface OwnerDashboardMetrics {
   properties: number;
   units: number;
   totalCapacity: number;
-  occupiedCapacity: number;
-  availableCapacity: number;
-  occupancyPercent: number;
-  activeBookings: number;
-  upcomingCheckIns: number;
-  upcomingCheckOuts: number;
+  /** Null when the owner does not hold bookings.read. */
+  occupiedCapacity: number | null;
+  availableCapacity: number | null;
+  occupancyPercent: number | null;
+  activeBookings: number | null;
+  upcomingCheckIns: number | null;
+  upcomingCheckOuts: number | null;
 }
 
 export function fetchDashboard() {

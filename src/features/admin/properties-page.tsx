@@ -1,3 +1,4 @@
+import { distinctValues as distinctNormalized } from "./value-combobox";
 import { photoSrc } from "@/features/admin/properties-api";
 import { PropertyForm } from "./property-form";
 import { buildPayload, emptyDraft, toDraft, type PropertyDraft } from "./property-draft";
@@ -491,14 +492,7 @@ function hasActiveFilters(f: AdminPropertyFilters) {
 }
 
 /** Case-insensitive distinct values (the API matches locality/zone case-insensitively). */
-function distinctValues(values: string[]) {
-  const seen = new Map<string, string>();
-  for (const v of values) {
-    const t = v.trim();
-    if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
-  }
-  return [...seen.values()].sort((a, b) => a.localeCompare(b));
-}
+const distinctValues = distinctNormalized;
 
 export function PropertiesPage({
   canWrite = true,
@@ -588,12 +582,13 @@ export function PropertiesPage({
   const filterOptionsQuery = useQuery({
     queryKey: ["admin", "properties", "filter-options"],
     queryFn: () => listAdminProperties({ includeArchived: true }),
-    enabled: operationalView,
+    enabled: operationalView || Boolean(draft),
   });
   const filterLocalities = distinctValues((filterOptionsQuery.data ?? []).map((p) => p.locality));
   const filterZones = distinctValues((filterOptionsQuery.data ?? []).map((p) => p.zone));
-  const knownLocalities = Array.from(new Set(properties.map((p) => p.locality))).sort();
-  const knownZones = Array.from(new Set(properties.map((p) => p.zone))).sort();
+  // Form options also come from every stored property, never the filtered table.
+  const knownLocalities = filterLocalities;
+  const knownZones = filterZones;
   const ownersQuery = useQuery({
     queryKey: ["admin", "properties", "owner-options"],
     queryFn: () => listPropertyOwners(),
@@ -988,6 +983,7 @@ export function PropertiesPage({
               canAssignOwner={canAssignOwner}
               knownLocalities={knownLocalities}
               knownZones={knownZones}
+              optionsLoading={filterOptionsQuery.isLoading}
               onCreateAmenity={async (name) => (await createAmenityMutation.mutateAsync(name)).id}
               creatingAmenity={createAmenityMutation.isPending}
               saving={savePropertyMutation.isPending}

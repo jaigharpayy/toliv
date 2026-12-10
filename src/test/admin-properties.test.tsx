@@ -151,6 +151,25 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
     releasePointerCapture: () => {},
     scrollIntoView: () => {},
   });
+  // cmdk (zone/locality picker) observes list size.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  /** Opens the searchable zone/locality picker, types, and picks the matching option. */
+  const pickValue = async (
+    modal: ReturnType<typeof within>,
+    label: string,
+    typed: string,
+    option: RegExp,
+  ) => {
+    fireEvent.click(modal.getByLabelText(label));
+    const search = await screen.findByPlaceholderText(/Search or add a/);
+    fireEvent.change(search, { target: { value: typed } });
+    fireEvent.click(await screen.findByRole("option", { name: option }));
+    await waitFor(() => expect(screen.queryByPlaceholderText(/Search or add a/)).toBeNull());
+  };
   const ownerValues = (modal: ReturnType<typeof within>) =>
     modal.getByRole("listbox", { name: "Property owner" }).querySelectorAll("[role=option]").length;
   const openTab = (modal: ReturnType<typeof within>, name: string) =>
@@ -179,8 +198,18 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
       target: { value: "New House Koramangala" },
     });
     expect(modal.getByLabelText("Slug")).toHaveValue("new-house-koramangala");
-    fireEvent.change(modal.getByLabelText("Locality *"), { target: { value: "Koramangala" } });
-    fireEvent.change(modal.getByLabelText("Zone *"), { target: { value: "South" } });
+    await pickValue(modal, "Locality *", "Koramangala", /Add new locality “Koramangala”/);
+    // An existing zone is offered from stored properties; a differently cased copy is not re-added.
+    fireEvent.click(modal.getByLabelText("Zone *"));
+    await screen.findByRole("option", { name: /^East$/ });
+    fireEvent.change(await screen.findByPlaceholderText(/Search or add a/), {
+      target: { value: "  east " },
+    });
+    expect(screen.queryByRole("option", { name: /Add new zone/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/Search or add a/), { target: { value: "South" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Add new zone “South”/ }));
+    expect(modal.getByLabelText("Zone *")).toHaveTextContent("South");
+    expect(modal.getByLabelText("Zone *")).toHaveTextContent("New");
     // Only active owner accounts are offered; the search narrows the list.
     await modal.findByRole("listbox", { name: "Property owner" });
     expect(modal.getByText("No owner assigned")).toBeInTheDocument();
@@ -226,8 +255,8 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
     const modal = within(await screen.findByRole("dialog"));
     expect(modal.queryByLabelText(/Status reason/)).not.toBeInTheDocument();
     fireEvent.change(modal.getByLabelText("Property name *"), { target: { value: "X House" } });
-    fireEvent.change(modal.getByLabelText("Locality *"), { target: { value: "HSR" } });
-    fireEvent.change(modal.getByLabelText("Zone *"), { target: { value: "South" } });
+    await pickValue(modal, "Locality *", "HSR", /Add new locality “HSR”/);
+    await pickValue(modal, "Zone *", "East", /^East$/);
     openTab(modal, "Pricing");
     fireEvent.change(modal.getByLabelText("Monthly minimum"), { target: { value: "20000" } });
     fireEvent.change(modal.getByLabelText("Monthly maximum"), { target: { value: "10000" } });

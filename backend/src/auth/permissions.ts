@@ -46,6 +46,47 @@ export function normalizePermissions(values: readonly string[]): Permission[] {
   return PERMISSION_KEYS.filter((key) => set.has(key));
 }
 
+/**
+ * Permissions a PROPERTY_OWNER may hold. They gate the owner portal routes only, which are
+ * always filtered to the owner's own properties; they never grant any /api/admin access.
+ * The owner portal is read-only, so no write key is supported.
+ */
+export const OWNER_PERMISSION_KEYS = [
+  "properties.read",
+  "inventory.read",
+  "bookings.read",
+  "invoices.read",
+] as const satisfies readonly Permission[];
+export type OwnerPermission = (typeof OWNER_PERMISSION_KEYS)[number];
+
+export function isOwnerPermission(value: string): value is OwnerPermission {
+  return (OWNER_PERMISSION_KEYS as readonly string[]).includes(value);
+}
+
+/**
+ * Owner grants, de-duplicated in canonical order. The availability view lists the owner's
+ * properties, so inventory.read implies properties.read.
+ */
+export function normalizeOwnerPermissions(values: readonly string[]): OwnerPermission[] {
+  const set = new Set<string>();
+  for (const value of values) {
+    if (!isOwnerPermission(value)) continue;
+    set.add(value);
+    if (value === "inventory.read") set.add("properties.read");
+  }
+  return OWNER_PERMISSION_KEYS.filter((key) => set.has(key));
+}
+
+/**
+ * An owner with no stored grants keeps the full owner portal (the behaviour before owner
+ * permissions existed), so existing accounts are unaffected. Saving requires at least one
+ * grant; to remove all access, deactivate the account.
+ */
+export function ownerEffectivePermissions(stored: readonly string[]): OwnerPermission[] {
+  const normalized = normalizeOwnerPermissions(stored);
+  return normalized.length ? normalized : [...OWNER_PERMISSION_KEYS];
+}
+
 export function hasPermission(
   user: { role: Role; permissions: readonly string[] },
   permission: Permission,
@@ -62,6 +103,7 @@ export function effectivePermissions(user: {
 }): Permission[] {
   if (user.role === Role.ADMIN) return [...PERMISSION_KEYS];
   if (user.role === Role.COMPANY_STAFF) return normalizePermissions(user.permissions);
+  if (user.role === Role.PROPERTY_OWNER) return ownerEffectivePermissions(user.permissions);
   return [];
 }
 

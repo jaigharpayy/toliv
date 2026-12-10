@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SettingsPage } from '@/features/admin/operations';
+import { ProductionSettingsPage } from '@/features/admin/settings-page';
 import { exploreHead } from '@/lib/explore-meta';
+const head = exploreHead('Settings — TOLIV admin', 'Zone and locality configuration and server-enforced roles and permissions.');
 export const Route = createFileRoute('/admin/settings')({
- head:()=>({...exploreHead('Operations configuration — local training','Isolated TOLIV operations training workspace. No live operational data or staff authentication.'), meta:[...exploreHead('Operations configuration — local training','Isolated TOLIV operations training workspace. No live operational data or staff authentication.').meta,{name:'robots',content:'noindex, nofollow'}]}),
- component:SettingsPage,
+ head:()=>({...head, meta:[...head.meta,{name:'robots',content:'noindex, nofollow'}]}),
+ component:ProductionSettingsPage,
 });

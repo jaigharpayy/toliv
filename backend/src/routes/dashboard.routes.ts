@@ -2,7 +2,7 @@ import { Role } from "@prisma/client";
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
 import { summarizeInvoice } from "../services/finance.js";
-import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireAuth, requireOwnerPermission, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import { buildDrilldown, buildSummary, isMetricId, loadSnapshot } from "../services/admin-dashboard.js";
 import { z } from "zod";
@@ -29,7 +29,11 @@ adminDashboardRouter.get("/metrics/:metricId", async (req, res) => {
 
 // Owner dashboard
 export const ownerDashboardRouter = Router();
-ownerDashboardRouter.use(requireAuth, requireRole(Role.PROPERTY_OWNER));
+ownerDashboardRouter.use(
+  requireAuth,
+  requireRole(Role.PROPERTY_OWNER),
+  requireOwnerPermission("properties.read"),
+);
 
 ownerDashboardRouter.get("/", async (req, res) => {
   const today = todayIso();
@@ -61,19 +65,22 @@ ownerDashboardRouter.get("/", async (req, res) => {
   for (const entry of ownerEntries) ownerGrouped.set(entry.invoiceId, [...(ownerGrouped.get(entry.invoiceId) ?? []), entry]);
   const ownerSummaries = invoices.map((invoice) => summarizeInvoice(invoice, ownerGrouped.get(invoice.id) ?? []));
 
+  // Booking and finance figures follow the owner's bookings/invoices permissions.
+  const canBookings = req.authUser!.permissions.includes("bookings.read");
+  const canFinance = req.authUser!.permissions.includes("invoices.read");
   res.json({
     properties: owned.length,
     units: unitCount,
     totalCapacity: capacity,
-    occupiedCapacity: occupied,
-    availableCapacity: Math.max(0, capacity - occupied),
-    occupancyPercent: capacity > 0 ? Math.round((occupied / capacity) * 100) : 0,
-    activeBookings: bookings.length,
-    upcomingCheckIns,
-    upcomingCheckOuts,
-    invoicedPaise: invoices.reduce((sum, invoice) => sum + ((invoice.pricing as any)?.grandTotal ?? 0), 0),
-    collectedPaise: ownerSummaries.reduce((sum, summary) => sum + summary.grossCollectedPaise, 0),
-    refundedPaise: ownerSummaries.reduce((sum, summary) => sum + summary.refundedPaise, 0),
-    outstandingPaise: ownerSummaries.reduce((sum, summary) => sum + summary.outstandingPaise, 0),
+    occupiedCapacity: canBookings ? occupied : null,
+    availableCapacity: canBookings ? Math.max(0, capacity - occupied) : null,
+    occupancyPercent: canBookings ? (capacity > 0 ? Math.round((occupied / capacity) * 100) : 0) : null,
+    activeBookings: canBookings ? bookings.length : null,
+    upcomingCheckIns: canBookings ? upcomingCheckIns : null,
+    upcomingCheckOuts: canBookings ? upcomingCheckOuts : null,
+    invoicedPaise: canFinance ? invoices.reduce((sum, invoice) => sum + ((invoice.pricing as any)?.grandTotal ?? 0), 0) : null,
+    collectedPaise: canFinance ? ownerSummaries.reduce((sum, summary) => sum + summary.grossCollectedPaise, 0) : null,
+    refundedPaise: canFinance ? ownerSummaries.reduce((sum, summary) => sum + summary.refundedPaise, 0) : null,
+    outstandingPaise: canFinance ? ownerSummaries.reduce((sum, summary) => sum + summary.outstandingPaise, 0) : null,
   });
 });

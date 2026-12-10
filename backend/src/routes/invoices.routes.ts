@@ -1,7 +1,12 @@
 import { InvoiceStatus, LedgerType, Role } from "@prisma/client";
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
-import { requireOperations, requireAuth, requireRole } from "../middleware/auth.js";
+import {
+  requireOperations,
+  requireAuth,
+  requireOwnerPermission,
+  requireRole,
+} from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import {
   createInvoiceSchema,
@@ -283,7 +288,11 @@ customerInvoicesRouter.get("/:id", async (req, res) => {
 });
 
 export const ownerInvoicesRouter = Router();
-ownerInvoicesRouter.use(requireAuth, requireRole(Role.PROPERTY_OWNER));
+ownerInvoicesRouter.use(
+  requireAuth,
+  requireRole(Role.PROPERTY_OWNER),
+  requireOwnerPermission("invoices.read"),
+);
 ownerInvoicesRouter.get("/", async (req, res) => {
   const properties = await prisma.property.findMany({ where: { ownerId: req.authUser!.id, archived: false }, select: { id: true } });
   const propertyIds = properties.map((property) => property.id);

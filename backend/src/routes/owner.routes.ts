@@ -1,7 +1,7 @@
 import { Role } from "@prisma/client";
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
-import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireAuth, requireOwnerPermission, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import { inventoryQuerySchema } from "../schemas/unit.schema.js";
 import { loadInventory } from "../services/inventory.js";
@@ -13,7 +13,7 @@ import { formatProperty, propertyInclude } from "./properties.routes.js";
 export const ownerRouter = Router();
 ownerRouter.use(requireAuth, requireRole(Role.PROPERTY_OWNER));
 
-ownerRouter.get("/properties", async (req, res) => {
+ownerRouter.get("/properties", requireOwnerPermission("properties.read"), async (req, res) => {
   const rows = await prisma.property.findMany({
     where: { ownerId: req.authUser!.id, archived: false },
     include: propertyInclude,
@@ -22,7 +22,7 @@ ownerRouter.get("/properties", async (req, res) => {
   res.status(200).json({ properties: rows.map((row) => formatProperty(row, false)) });
 });
 
-ownerRouter.get("/properties/:id", async (req, res) => {
+ownerRouter.get("/properties/:id", requireOwnerPermission("properties.read"), async (req, res) => {
   const id = objectIdSchema.parse(req.params["id"]);
   const row = await prisma.property.findFirst({
     where: { id, ownerId: req.authUser!.id, archived: false },
@@ -34,7 +34,7 @@ ownerRouter.get("/properties/:id", async (req, res) => {
 });
 
 /** Read-only room/bed configuration and calendar for the owner's own properties. */
-ownerRouter.get("/inventory", async (req, res) => {
+ownerRouter.get("/inventory", requireOwnerPermission("inventory.read"), async (req, res) => {
   const query = inventoryQuerySchema.parse(req.query);
   const inventory = await loadInventory(
     {
