@@ -145,6 +145,14 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
       return new Response("Not found", { status: 404 });
     });
   }
+  // Radix Select relies on pointer-capture/scroll APIs that jsdom lacks.
+  Object.assign(Element.prototype, {
+    hasPointerCapture: () => false,
+    releasePointerCapture: () => {},
+    scrollIntoView: () => {},
+  });
+  const ownerValues = (modal: ReturnType<typeof within>) =>
+    modal.getByRole("listbox", { name: "Property owner" }).querySelectorAll("[role=option]").length;
   const openTab = (modal: ReturnType<typeof within>, name: string) =>
     fireEvent.mouseDown(modal.getByRole("tab", { name: new RegExp(`^${name}`) }));
   const savedBody = (fetchMock: ReturnType<typeof mockApi>, method: string) => {
@@ -174,12 +182,16 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
     fireEvent.change(modal.getByLabelText("Locality *"), { target: { value: "Koramangala" } });
     fireEvent.change(modal.getByLabelText("Zone *"), { target: { value: "South" } });
     // Only active owner accounts are offered; the search narrows the list.
-    const ownerSelect = (await modal.findByLabelText("Property owner")) as HTMLSelectElement;
-    await waitFor(() => expect(ownerSelect).not.toBeDisabled());
-    expect(Array.from(ownerSelect.options).map((o) => o.value)).toEqual(["", "o1", "o2"]);
+    await modal.findByRole("listbox", { name: "Property owner" });
+    expect(modal.getByText("No owner assigned")).toBeInTheDocument();
+    expect(ownerValues(modal)).toBe(2);
     fireEvent.change(modal.getByLabelText("Search owners"), { target: { value: "ravi" } });
-    expect(Array.from(ownerSelect.options).map((o) => o.value)).toEqual(["", "o2"]);
-    fireEvent.change(ownerSelect, { target: { value: "o2" } });
+    expect(ownerValues(modal)).toBe(1);
+    fireEvent.click(modal.getByRole("option", { name: /ravi@owner\.test/ }));
+    expect(modal.getByRole("option", { name: /ravi@owner\.test/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     openTab(modal, "Rooms & Amenities");
     fireEvent.click(modal.getByLabelText("Shared"));
@@ -220,7 +232,12 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
     fireEvent.change(modal.getByLabelText("Monthly minimum"), { target: { value: "20000" } });
     fireEvent.change(modal.getByLabelText("Monthly maximum"), { target: { value: "10000" } });
     openTab(modal, "Basic Details");
-    fireEvent.change(modal.getByLabelText("Status"), { target: { value: "REJECTED" } });
+    const statusTrigger = modal.getByLabelText("Status");
+    expect(statusTrigger).toHaveTextContent("Draft");
+    statusTrigger.focus();
+    fireEvent.keyDown(statusTrigger, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: "Rejected" }));
+    expect(modal.getByLabelText("Status")).toHaveTextContent("Rejected");
     expect(modal.getByLabelText("Status reason *")).toBeInTheDocument();
 
     fireEvent.click(modal.getByRole("button", { name: "Create property" }));
@@ -242,8 +259,12 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
       target: { value: "Bellavent Coed Renamed" },
     });
     expect(modal.getByLabelText("Slug")).toHaveValue("bellavent-coed");
-    const ownerSelect = (await modal.findByLabelText("Property owner")) as HTMLSelectElement;
-    await waitFor(() => expect(ownerSelect.value).toBe("o1"));
+    await waitFor(() =>
+      expect(modal.getByRole("option", { name: /asha@owner\.test/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
     fireEvent.click(modal.getByRole("button", { name: "Remove" }));
     openTab(modal, "Photos");
     fireEvent.click(modal.getByRole("button", { name: "Save changes" }));
@@ -267,7 +288,7 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
     await screen.findByText("Bellavent Coed");
     fireEvent.click(screen.getByTitle(/Edit/));
     const modal = within(await screen.findByRole("dialog"));
-    expect(modal.queryByLabelText("Property owner")).not.toBeInTheDocument();
+    expect(modal.queryByRole("listbox", { name: "Property owner" })).not.toBeInTheDocument();
     fireEvent.click(modal.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(savedBody(fetchMock, "PATCH")).toBeDefined());
     expect(savedBody(fetchMock, "PATCH")).not.toHaveProperty("ownerId");

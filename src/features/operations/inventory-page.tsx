@@ -456,18 +456,19 @@ function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () =>
   });
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent>
+      <DialogContent className="ops-dialog">
         <DialogHeader>
           <DialogTitle>Edit room — {unit.name}</DialogTitle>
           <DialogDescription>{unit.property.name}</DialogDescription>
         </DialogHeader>
         <form
-          className="grid gap-3"
+          className="ops-dialog-form"
           onSubmit={(e) => {
             e.preventDefault();
             mutation.mutate();
           }}
         >
+          <div className="ops-editor-body grid gap-3">
           <label className="grid gap-1 text-sm">
             Name
             <Input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} />
@@ -522,7 +523,8 @@ function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () =>
               {mutation.error.message}
             </p>
           )}
-          <div className="flex justify-end gap-2">
+          </div>
+          <div className="ops-editor-footer">
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>

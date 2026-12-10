@@ -1,4 +1,5 @@
 import { Prisma, PropertyStatus, Role } from "@prisma/client";
+import { buildPropertyMetric, buildPropertyOverview, isPropertyMetric, loadPropertyOverview } from "../services/property-overview.js";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
@@ -185,6 +186,26 @@ publicPropertiesRouter.get("/:slug", async (req, res) => {
 });
 
 adminPropertiesRouter.use(...requireOperations("properties"));
+
+// Read-only operational overview (KPIs + per-property capacity) for the admin Properties page.
+const overviewQuery = z.object({
+  q: z.string().max(100).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(5).max(100).optional(),
+});
+
+adminPropertiesRouter.get("/overview", async (_req, res) => {
+  res.json(buildPropertyOverview(await loadPropertyOverview()));
+});
+
+adminPropertiesRouter.get("/overview/metrics/:metricId", async (req, res) => {
+  const metricId = String(req.params["metricId"] ?? "");
+  if (!isPropertyMetric(metricId)) throw new HttpError(404, "UNKNOWN_METRIC", "Unknown property metric");
+  const query = overviewQuery.parse(req.query);
+  res.json(buildPropertyMetric(await loadPropertyOverview(), metricId, {
+    ...(query.q ? { q: query.q } : {}), ...(query.page ? { page: query.page } : {}), ...(query.pageSize ? { pageSize: query.pageSize } : {}),
+  }));
+});
 
 adminPropertiesRouter.get("/owner-options", async (req, res) => {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";

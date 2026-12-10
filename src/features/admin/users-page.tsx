@@ -492,7 +492,7 @@ export function UsersPage() {
       )}
 
       <Dialog open={Boolean(draft)} onOpenChange={(open) => !open && setDraft(null)}>
-        <DialogContent className="ops-dialog ops-dialog-wide max-h-[90vh] overflow-y-auto">
+        <DialogContent className="ops-dialog ops-dialog-wide">
           <DialogHeader>
             <DialogTitle>
               {draft?.id
@@ -506,82 +506,84 @@ export function UsersPage() {
             </DialogDescription>
           </DialogHeader>
           {draft && (
-            <form className="space-y-4" onSubmit={submitDraft} noValidate>
-              {formError && (
-                <p className="ops-feedback error" role="alert">
-                  {formError}
-                </p>
-              )}
-              <div className="ops-form-grid">
-                <Field label="Name">
-                  <Input
-                    value={draft.name}
-                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                  />
-                </Field>
-                <Field label="Email">
-                  <Input
-                    type="email"
-                    value={draft.email}
-                    disabled={Boolean(draft.id)}
-                    onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-                  />
-                </Field>
-                <Field label="Phone (optional)">
-                  <Input
-                    type="tel"
-                    value={draft.phone}
-                    onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
-                  />
-                </Field>
-                <Field label={draft.id ? "New password (optional)" : "Temporary password"}>
-                  <PasswordInput
-                    autoComplete="new-password"
-                    value={draft.password}
-                    onChange={(e) => setDraft({ ...draft, password: e.target.value })}
-                  />
-                </Field>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Passwords need 10+ characters with a letter and a number.
-              </p>
-              {draft.id &&
-                !(
-                  draft.role === "CORPORATE_EMPLOYEE" &&
-                  users.data?.find((u) => u.id === draft.id)?.invitationPending
-                ) && (
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={draft.isActive}
-                      onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })}
-                    />
-                    Account active
-                  </label>
+            <form className="ops-dialog-form" onSubmit={submitDraft} noValidate>
+              <div className="ops-editor-body space-y-4">
+                {formError && (
+                  <p className="ops-feedback error" role="alert">
+                    {formError}
+                  </p>
                 )}
-              {draft.role === "COMPANY_STAFF" &&
-                (definitions.isPending ? (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    Loading permissions…
-                  </p>
-                ) : definitions.isError ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    Unable to load permissions.
-                  </p>
-                ) : (
-                  <PermissionChecklist
-                    definitions={definitions.data}
-                    value={draft.permissions}
-                    onChange={(permissions) => setDraft({ ...draft, permissions })}
+                <div className="ops-form-grid">
+                  <Field label="Name">
+                    <Input
+                      value={draft.name}
+                      onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Email">
+                    <Input
+                      type="email"
+                      value={draft.email}
+                      disabled={Boolean(draft.id)}
+                      onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Phone (optional)">
+                    <Input
+                      type="tel"
+                      value={draft.phone}
+                      onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+                    />
+                  </Field>
+                  <Field label={draft.id ? "New password (optional)" : "Temporary password"}>
+                    <PasswordInput
+                      autoComplete="new-password"
+                      value={draft.password}
+                      onChange={(e) => setDraft({ ...draft, password: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Passwords need 10+ characters with a letter and a number.
+                </p>
+                {draft.id &&
+                  !(
+                    draft.role === "CORPORATE_EMPLOYEE" &&
+                    users.data?.find((u) => u.id === draft.id)?.invitationPending
+                  ) && (
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={draft.isActive}
+                        onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })}
+                      />
+                      Account active
+                    </label>
+                  )}
+                {draft.role === "COMPANY_STAFF" &&
+                  (definitions.isPending ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      Loading permissions…
+                    </p>
+                  ) : definitions.isError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      Unable to load permissions.
+                    </p>
+                  ) : (
+                    <PermissionChecklist
+                      definitions={definitions.data}
+                      value={draft.permissions}
+                      onChange={(permissions) => setDraft({ ...draft, permissions })}
+                    />
+                  ))}
+                {draft.role === "PROPERTY_OWNER" && (
+                  <PropertyChecklist
+                    value={draft.propertyIds}
+                    onChange={(propertyIds) => setDraft({ ...draft, propertyIds })}
                   />
-                ))}
-              {draft.role === "PROPERTY_OWNER" && (
-                <PropertyChecklist
-                  value={draft.propertyIds}
-                  onChange={(propertyIds) => setDraft({ ...draft, propertyIds })}
-                />
-              )}
-              <div className="flex flex-wrap justify-end gap-2">
+                )}
+              </div>
+              <div className="ops-editor-footer flex-wrap">
                 <Button type="button" variant="outline" onClick={() => setDraft(null)}>
                   Cancel
                 </Button>

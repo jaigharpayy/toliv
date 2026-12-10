@@ -12,5 +12,9 @@ export const Route = createFileRoute("/admin/properties")({
     ...headMeta,
     meta: [...headMeta.meta, { name: "robots", content: "noindex, nofollow" }],
   }),
-  component: PropertiesPage,
+  component: AdminPropertiesPage,
 });
+
+function AdminPropertiesPage() {
+  return <PropertiesPage operationalView />;
+}
