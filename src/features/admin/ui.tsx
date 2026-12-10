@@ -25,6 +25,7 @@ import {
   LogOut,
   UserCog,
   UserRound,
+  Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-logo";
@@ -62,6 +63,12 @@ export const adminLinks = [
   { path: "/admin/users", label: "Users", icon: UserCog },
   { path: "/admin/profile", label: "Profile", icon: UserRound },
 ] as const;
+
+/**
+ * Admin pages temporarily switched off: shown locked in the sidebar and redirected to the
+ * overview when opened directly. Remove a path here to re-enable it; routes and pages are kept.
+ */
+export const DISABLED_ADMIN_PATHS = new Set<string>(["/admin/relocation", "/admin/owners", "/admin/tasks"]);
 
 /** Pages backed by the server API. */
 const LIVE_ADMIN_PATHS = new Set<string>([
@@ -151,9 +158,21 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
   const [confirm, setConfirm] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const training = !LIVE_ADMIN_PATHS.has(path.replace(/\/+$/, ""));
+  const blocked = DISABLED_ADMIN_PATHS.has(path.replace(/\/+$/, ""));
+  const goTo = useNavigate();
+  useEffect(() => {
+    if (blocked) void goTo({ to: "/admin", replace: true });
+  }, [blocked, goTo]);
   const nav = (mini = false) => (
     <nav aria-label="Operations navigation">
-      {adminLinks.map((item) => (
+      {adminLinks.map((item) =>
+        DISABLED_ADMIN_PATHS.has(item.path) ? (
+          <span key={item.path} className="ops-nav-item ops-nav-disabled" aria-disabled="true">
+            <item.icon aria-hidden />
+            {!mini && <span>{item.label}</span>}
+            <Lock className="ops-nav-lock" aria-hidden />
+          </span>
+        ) : (
         <Button
           key={item.path}
           asChild
@@ -172,7 +191,8 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
             {!mini && <span>{item.label}</span>}
           </Link>
         </Button>
-      ))}
+        ),
+      )}
     </nav>
   );
   return (
@@ -291,7 +311,7 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
               </Button>
             </div>
           )}
-          {!ready ? <p role="status">Loading local training workspace…</p> : <Outlet />}
+          {!ready ? <p role="status">Loading local training workspace…</p> : blocked ? null : <Outlet />}
         </main>
         <footer className="ops-footer">
           {training && <span>{w.audit.length} local audit events</span>}

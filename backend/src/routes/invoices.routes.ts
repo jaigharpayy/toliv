@@ -79,6 +79,12 @@ adminInvoicesRouter.post("/", async (req, res) => {
   if (booking.status === "CANCELLED") {
     throw new HttpError(409, "CANCELLED", "Cannot create an invoice for a cancelled booking");
   }
+  // One invoice per booking (the rule the Generate Invoice list already applies);
+  // enforced here so stale screens or repeated submissions cannot create duplicates.
+  const existingInvoice = await prisma.invoice.findFirst({ where: { bookingId: input.bookingId }, select: { number: true } });
+  if (existingInvoice) {
+    throw new HttpError(409, "ALREADY_INVOICED", `Booking already has invoice ${existingInvoice.number}`);
+  }
 
   const number = await nextNumber("INV");
   const invoice = await prisma.invoice.create({

@@ -44,6 +44,7 @@ import {
   OpsSelect,
   OpsTable,
   RowActions,
+  SelectTable,
   SummaryCards,
   fmtDate,
   inr,
@@ -91,7 +92,6 @@ export function BookingsPage() {
   const [confirmTarget, setConfirmTarget] = useState(false);
   const [acceptedQuotes, setAcceptedQuotes] = useState<Quote[]>([]);
   const [selectedQuoteId, setSelectedQuoteId] = useState("");
-  const [quoteSearch, setQuoteSearch] = useState("");
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState("");
   const [busy, setBusy] = useState("");
@@ -107,11 +107,7 @@ export function BookingsPage() {
 
   useEffect(() => { load(); }, []);
 
-  const openConfirm = async () => {
-    setConfirmTarget(true);
-    setSelectedQuoteId("");
-    setQuoteSearch("");
-    setDialogError("");
+  const loadEligibleQuotes = async () => {
     setQuoteLoading(true); setQuoteError("");
     try {
       // The API's ACCEPTED filter returns only customer-accepted, unexpired, unused quotations.
@@ -120,9 +116,15 @@ export function BookingsPage() {
     } catch (e) { setQuoteError(e instanceof Error ? e.message : "Unable to load accepted quotations"); }
     finally { setQuoteLoading(false); }
   };
+  const openConfirm = async () => {
+    setConfirmTarget(true);
+    setSelectedQuoteId("");
+    setDialogError("");
+    await loadEligibleQuotes();
+  };
 
   const doConfirm = async () => {
-    if (!selectedQuoteId) return;
+    if (!selectedQuote || busy === "confirm") return;
     setBusy("confirm");
     try {
       await confirmBooking(selectedQuoteId);
@@ -130,13 +132,26 @@ export function BookingsPage() {
       setSelectedQuoteId("");
       load();
     } catch (e: any) {
+      // The quotation may have been booked, expired or lost availability meanwhile:
+      // show the reason and re-read the eligible list so stale rows disappear.
       setDialogError(e.message);
+      setSelectedQuoteId("");
+      void loadEligibleQuotes();
     } finally {
       setBusy("");
     }
   };
   const selectedQuote = acceptedQuotes.find((q) => q.id === selectedQuoteId);
-  const visibleQuotes = acceptedQuotes.filter((q) => `${q.number} ${q.customerName ?? ""} ${q.propertyName ?? ""} ${q.unitName ?? ""}`.toLowerCase().includes(quoteSearch.toLowerCase()));
+  const quoteColumns: Column<Quote>[] = [
+    { key: "number", label: "Quotation", text: (q) => q.number, render: (q) => <><strong>{q.number}</strong><small>Version {q.version}</small></> },
+    { key: "customer", label: "Customer", text: (q) => `${q.customerName ?? ""} ${q.customerPhone ?? ""}`, render: (q) => <><strong>{q.customerName ?? "Customer unavailable"}</strong><small>{q.customerPhone ?? q.customerEmail ?? "No contact"}</small></> },
+    { key: "property", label: "Property", text: (q) => q.propertyName ?? "", render: (q) => q.propertyName ?? "Property unavailable" },
+    { key: "room", label: "Room", text: (q) => q.unitName ?? "", render: (q) => <>{q.unitName ?? "Room unavailable"}<small>{roomLabel(q.accommodation) ?? ""}</small></> },
+    { key: "stay", label: "Stay", text: (q) => `${q.checkIn} ${q.checkOut}`, render: (q) => <>{fmtDate(q.checkIn)} → {fmtDate(q.checkOut)}<small>{q.pricing.nights} night(s)</small></> },
+    { key: "guests", label: "Guests", text: (q) => String(q.guests), render: (q) => <>{q.guests}<small>{q.quantity} place(s)</small></> },
+    { key: "amount", label: "Amount", text: (q) => inr(q.pricing.grandTotal), render: (q) => <strong>{inr(q.pricing.grandTotal)}</strong> },
+    { key: "valid", label: "Valid until", text: (q) => q.validUntil, render: (q) => <Chip tone="success">{fmtDate(q.validUntil)}</Chip> },
+  ];
 
   const runAction = async (b: Booking, kind: "in" | "out") => {
     const verb = kind === "in" ? "Check in" : "Check out";
@@ -286,23 +301,21 @@ export function BookingsPage() {
         description="Only quotations the customer accepted themselves, that are unexpired and not yet booked, are eligible."
         footer={<>
           <Button variant="outline" onClick={() => setConfirmTarget(false)}>Cancel</Button>
-          <Button disabled={!selectedQuoteId || busy === "confirm"} onClick={() => void doConfirm()}>{busy === "confirm" ? "Confirming…" : "Confirm booking"}</Button>
+          <Button disabled={!selectedQuote || busy === "confirm"} onClick={() => void doConfirm()}>{busy === "confirm" ? "Confirming…" : "Confirm booking"}</Button>
         </>}
       >
-        <div className="ops-x-form">
-          <FormField label="Search quotations"><Input placeholder="Quotation, customer, property or room" value={quoteSearch} onChange={(e) => setQuoteSearch(e.target.value)} /></FormField>
-          <OpsSelect
-            variant="field"
-            label="Accepted quotation"
-            disabled={quoteLoading || !visibleQuotes.length}
-            placeholder={quoteLoading ? "Loading…" : visibleQuotes.length ? "Select accepted quotation" : "No eligible accepted quotations"}
-            value={selectedQuoteId}
-            onChange={setSelectedQuoteId}
-            options={visibleQuotes.map((q) => ({ value: q.id, label: `${q.number} · ${q.customerName ?? "Customer unavailable"} · ${q.propertyName ?? "Property unavailable"} · ${inr(q.pricing.grandTotal)}` }))}
-          />
-        </div>
-        {quoteError && <p role="alert" className="ops-x-alert">Unable to load eligible quotations: {quoteError}</p>}
-        {!quoteLoading && !quoteError && !visibleQuotes.length && <p className="ops-x-note">No quotation is explicitly customer-accepted, unexpired and unused. Legacy staff-accepted quotations remain blocked.</p>}
+        <SelectTable
+          rows={acceptedQuotes}
+          columns={quoteColumns}
+          rowKey={(q) => q.id}
+          selectedId={selectedQuoteId}
+          onSelect={(id) => { setSelectedQuoteId(id); setDialogError(""); }}
+          loading={quoteLoading}
+          error={quoteError}
+          onRetry={() => void loadEligibleQuotes()}
+          noun="quotations"
+          emptyText="No quotation is customer-accepted, unexpired and not yet booked. Legacy staff-accepted quotations remain blocked."
+        />
         {selectedQuote && (
           <div className="ops-x-sections">
             <DetailSection title="Customer & stay" icon={User} rows={[

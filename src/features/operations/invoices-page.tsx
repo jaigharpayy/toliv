@@ -43,6 +43,7 @@ import {
   OpsSelect,
   OpsTable,
   RowActions,
+  SelectTable,
   SummaryCards,
   fmtDate,
   inr,
@@ -97,8 +98,9 @@ export function ActualInvoicesPage() {
   const [propertyFilter, setPropertyFilter] = useState("");
   // generate
   const [generateOpen, setGenerateOpen] = useState(false);
-  const [bookingSearch, setBookingSearch] = useState("");
   const [selectedBooking, setSelectedBooking] = useState("");
+  const [genLoading, setGenLoading] = useState(false);
+  const [genError, setGenError] = useState("");
   // detail + ledger
   const [detail, setDetail] = useState<Row | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[] | null>(null);
@@ -116,10 +118,11 @@ export function ActualInvoicesPage() {
   const load = () => {
     setRefreshing(true);
     setLoadError("");
-    return Promise.all([fetchInvoices(), fetchBookings()])
+    // Bookings only add names to invoice rows; without bookings access the invoice list still loads.
+    return Promise.all([fetchInvoices(), fetchBookings().catch(() => null)])
       .then(([i, b]) => {
         setInvoices(i.invoices);
-        setBookings(b.bookings);
+        if (b) setBookings(b.bookings);
         return i.invoices;
       })
       .catch((e: unknown) => {
@@ -135,11 +138,29 @@ export function ActualInvoicesPage() {
     [invoices, bookings],
   );
 
-  // Generate invoice (unchanged rules: active or completed bookings without an invoice).
-  const eligible = bookings.filter((b) => ["CONFIRMED", "CHECKED_IN", "EXTENDED", "CHECKED_OUT"].includes(b.status) && !invoices?.some((i) => i.bookingId === b.id) && `${b.number} ${b.guestName} ${b.propertyName ?? ""} ${b.unitName ?? ""}`.toLowerCase().includes(bookingSearch.toLowerCase()));
-  const selected = bookings.find((b) => b.id === selectedBooking);
+  // Generate invoice (unchanged rules: confirmed, in-house, extended or completed bookings
+  // that have no invoice yet; the API enforces the same one-invoice-per-booking rule).
+  const eligible = bookings.filter((b) => ["CONFIRMED", "CHECKED_IN", "EXTENDED", "CHECKED_OUT"].includes(b.status) && !invoices?.some((i) => i.bookingId === b.id));
+  const selected = eligible.find((b) => b.id === selectedBooking);
+  const openGenerate = async () => {
+    setGenerateOpen(true);
+    setDialogError("");
+    setSelectedBooking("");
+    setGenError("");
+    setGenLoading(true);
+    try {
+      // Always re-read both collections so eligibility reflects the latest records.
+      const [i, b] = await Promise.all([fetchInvoices(), fetchBookings()]);
+      setInvoices(i.invoices);
+      setBookings(b.bookings);
+    } catch (e) {
+      setGenError(e instanceof Error ? e.message : "Unable to load bookings");
+    } finally {
+      setGenLoading(false);
+    }
+  };
   const generate = async () => {
-    if (!selected) return;
+    if (!selected || busy) return;
     setBusy(true);
     setDialogError("");
     try {
@@ -245,6 +266,15 @@ export function ActualInvoicesPage() {
     (!search.trim() || text(i).includes(search.trim().toLowerCase())),
   );
   const filtersActive = Boolean(search.trim() || statusFilter || propertyFilter);
+  const eligibleColumns: Column<Booking>[] = [
+    { key: "number", label: "Booking", text: (b) => b.number, render: (b) => <strong>{b.number}</strong> },
+    { key: "customer", label: "Customer", text: (b) => `${b.guestName} ${b.guestPhone}`, render: (b) => <><strong>{b.guestName}</strong><small>{b.guestPhone}</small></> },
+    { key: "property", label: "Property", text: (b) => b.propertyName ?? "", render: (b) => b.propertyName ?? "Property unavailable" },
+    { key: "room", label: "Room", text: (b) => b.unitName ?? "", render: (b) => b.unitName ?? "Room unavailable" },
+    { key: "stay", label: "Stay", text: (b) => `${b.checkIn} ${b.checkOut}`, render: (b) => <>{fmtDate(b.checkIn)} → {fmtDate(b.checkOut)}<small>{b.pricing.nights} night(s)</small></> },
+    { key: "amount", label: "Amount", text: (b) => inr(b.pricing.grandTotal), render: (b) => <strong>{inr(b.pricing.grandTotal)}</strong> },
+    { key: "status", label: "Status", text: (b) => b.status, render: (b) => <Chip tone={b.status === "CHECKED_OUT" ? "muted" : b.status === "CHECKED_IN" ? "success" : b.status === "EXTENDED" ? "warning" : "info"}>{b.status === "CHECKED_IN" ? "Checked in" : b.status === "CHECKED_OUT" ? "Checked out" : b.status === "EXTENDED" ? "Extended" : "Confirmed"}</Chip> },
+  ];
   const canCollect = (i: Invoice) => i.status !== "CANCELLED" && i.status !== "DRAFT";
 
   const columns: Column<Row>[] = [
@@ -286,7 +316,7 @@ export function ActualInvoicesPage() {
       <OpsHeader
         title="Invoices & payments"
         description="Issued invoices and their payment ledger. Amounts are stored in integer paise."
-        actions={<Button onClick={() => { setGenerateOpen(true); setDialogError(""); setBookingSearch(""); setSelectedBooking(""); }}><FilePlus2 size={16} /> Generate invoice</Button>}
+        actions={<Button onClick={() => void openGenerate()}><FilePlus2 size={16} /> Generate invoice</Button>}
       />
       {error && <div className="ops-x-alert" role="alert"><span>{error}</span><Button size="sm" variant="ghost" onClick={() => setError("")}>Dismiss</Button></div>}
 
@@ -334,23 +364,26 @@ export function ActualInvoicesPage() {
           <Button disabled={!selected || busy} onClick={() => void generate()}>{busy ? "Generating…" : "Generate and issue invoice"}</Button>
         </>}
       >
-        <div className="ops-x-form">
-          <FormField label="Search bookings"><Input placeholder="Booking, customer, property or room" value={bookingSearch} onChange={(e) => setBookingSearch(e.target.value)} /></FormField>
-          <OpsSelect
-            variant="field"
-            label="Booking"
-            disabled={!eligible.length}
-            placeholder={eligible.length ? "Select eligible booking" : "No eligible bookings"}
-            value={selectedBooking}
-            onChange={setSelectedBooking}
-            options={eligible.map((b) => ({ value: b.id, label: `${b.number} · ${b.guestName} · ${b.propertyName ?? "Property unavailable"} · ${b.unitName ?? "Room unavailable"}` }))}
-          />
-        </div>
+        <SelectTable
+          rows={eligible}
+          columns={eligibleColumns}
+          rowKey={(b) => b.id}
+          selectedId={selectedBooking}
+          onSelect={(id) => { setSelectedBooking(id); setDialogError(""); }}
+          loading={genLoading}
+          error={genError}
+          onRetry={() => void openGenerate()}
+          noun="bookings"
+          emptyText="No eligible bookings. Every confirmed, in-house, extended or completed booking already has an invoice."
+        />
         {selected && (
           <DetailSection title="Invoice preview" icon={ReceiptText} rows={[
             ["Customer", selected.guestName],
             ["Booking / stay", `${selected.number} · ${fmtDate(selected.checkIn)} → ${fmtDate(selected.checkOut)}`],
             ["Property / room", `${selected.propertyName ?? "Property unavailable"} · ${selected.unitName ?? "Room unavailable"}`],
+            ["Rent", `${inr(selected.pricing.rentPaise)} (${selected.pricing.nights} night(s) × ${inr(selected.pricing.nightlyPaise)} × ${selected.pricing.quantity})`],
+            ["Discount", `−${inr(selected.pricing.discountPaise)}`],
+            ["Tax", inr(selected.pricing.taxPaise)],
             ["Accommodation", inr(Math.max(0, selected.pricing.grandTotal - selected.pricing.depositTotal))],
             ["Security deposit", inr(selected.pricing.depositTotal)],
             ["Invoice total", <strong key="t">{inr(selected.pricing.grandTotal)}</strong>],

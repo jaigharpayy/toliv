@@ -86,6 +86,11 @@ adminBookingsRouter.post("/confirm", async (req, res) => {
     throw new HttpError(409, "CUSTOMER_ACCEPTANCE_UNVERIFIED", "Customer acceptance must be verified before booking confirmation");
   }
 
+  // Same validity rule as the eligible-quotation list (validUntil on or after today).
+  if (quote.validUntil < new Date().toISOString().slice(0, 10)) {
+    throw new HttpError(409, "QUOTE_EXPIRED", "This quotation has expired and cannot be confirmed");
+  }
+
   const existing = await prisma.booking.findFirst({ where: { quoteId } });
   if (existing) throw new HttpError(409, "ALREADY_BOOKED", "A booking already exists for this quotation");
 

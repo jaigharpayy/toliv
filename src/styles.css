@@ -6751,3 +6751,16 @@ html[data-filter-open] .site-header {
 @media (max-width: 1199px) { .inv-matrix .inv-actions { position: static; } }
 @media (max-width: 760px) { .inv-matrix .inv-room { min-width: 9.5rem; max-width: 11rem; padding: .5rem; } .inv-room .ops-x-chips { justify-content: flex-start; } }
 @media (max-width: 1100px) and (min-width: 561px) { .ops-x-filter-bar .property-filter-actions { grid-column: auto; justify-content: flex-start; } }
+/* Temporarily disabled admin nav items (see DISABLED_ADMIN_PATHS). */
+.ops-nav-item.ops-nav-disabled { display: flex; align-items: center; gap: 12px; padding: .5rem 1rem; border-radius: calc(var(--radius) - 2px); font-weight: 500; opacity: .5; cursor: not-allowed; pointer-events: none; user-select: none; }
+.ops-nav-disabled .ops-nav-lock { width: .85rem; height: .85rem; margin-left: auto; flex: none; }
+.ops-nav-disabled > svg:first-child { width: 1rem; height: 1rem; flex: none; }
+.ops-collapsed .ops-nav-disabled { padding: 0; justify-content: center; }
+.ops-collapsed .ops-nav-disabled .ops-nav-lock { display: none; }
+.ops-attention > div[aria-disabled="true"] { display: flex; align-items: center; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--border); }
+.ops-x-select { display: flex; flex-direction: column; gap: .6rem; }
+.ops-x-select-table { max-height: none; }
+.ops-x-select-table tbody tr { cursor: pointer; }
+.ops-x-select-table tbody tr.is-selected { background: color-mix(in oklab, var(--primary) 9%, transparent); }
+.ops-x-select-table td small { display: block; color: var(--muted-foreground); font-size: .7rem; }
+.ops-x-select-table input[type="radio"] { width: 1rem; height: 1rem; accent-color: var(--primary); cursor: pointer; }

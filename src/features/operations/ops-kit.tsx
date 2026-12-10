@@ -3,6 +3,8 @@
 // records it already loaded, so KPIs and their drill-down tables always reconcile.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  ChevronLeft,
+  ChevronRight,
   Gauge,
   Hash,
   IndianRupee,
@@ -635,6 +637,108 @@ export function LoadState({ error, onRetry, label }: { error?: string | undefine
       <Button variant="outline" size="sm" onClick={onRetry}>
         Try again
       </Button>
+    </div>
+  );
+}
+
+/* ---------- single-select record table (radio rows) ---------- */
+
+export function SelectTable<T>({
+  rows,
+  columns,
+  rowKey,
+  selectedId,
+  onSelect,
+  loading,
+  error,
+  onRetry,
+  emptyText,
+  noun,
+  pageSize = 5,
+}: {
+  rows: T[];
+  columns: Column<T>[];
+  rowKey: (row: T) => string;
+  selectedId: string;
+  onSelect: (id: string) => void;
+  loading: boolean;
+  error?: string | undefined;
+  onRetry: () => void;
+  emptyText: string;
+  noun: string;
+  pageSize?: number;
+}) {
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const q = query.trim().toLowerCase();
+  const matched = q ? rows.filter((r) => columns.some((c) => (c.text?.(r) ?? "").toLowerCase().includes(q))) : rows;
+  const pages = Math.max(1, Math.ceil(matched.length / pageSize));
+  const current = Math.min(page, pages);
+  const visible = matched.slice((current - 1) * pageSize, current * pageSize);
+  useEffect(() => setPage(1), [q]);
+
+  if (loading) return <p className="ops-x-state" role="status">Loading eligible {noun}…</p>;
+  if (error)
+    return (
+      <div className="ops-x-state ops-x-state-error" role="alert">
+        <p>Couldn’t load eligible {noun}: {error}</p>
+        <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>
+      </div>
+    );
+  if (!rows.length) return <p className="ops-x-state">{emptyText}</p>;
+  return (
+    <div className="ops-x-select">
+      <label className="admin-kpi-dialog-search">
+        <Search size={16} aria-hidden />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${noun} (optional)`} aria-label={`Search ${noun}`} />
+      </label>
+      {matched.length === 0 ? (
+        <p className="ops-x-state">No {noun} match “{query.trim()}”.</p>
+      ) : (
+        <div className="admin-kpi-table-scroll ops-x-select-table" role="radiogroup" aria-label={`Eligible ${noun}`}>
+          <table className="admin-kpi-table">
+            <thead>
+              <tr>
+                <th scope="col"><span className="sr-only">Select</span></th>
+                {columns.map((c) => <th key={c.key} scope="col">{c.label}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((r) => {
+                const id = rowKey(r);
+                const checked = id === selectedId;
+                return (
+                  <tr key={id} className={checked ? "is-selected" : undefined} onClick={() => onSelect(id)}>
+                    <td>
+                      <input
+                        type="radio"
+                        name={`select-${noun}`}
+                        checked={checked}
+                        onChange={() => onSelect(id)}
+                        aria-label={`Select ${columns[0]?.text?.(r) ?? id}`}
+                      />
+                    </td>
+                    {columns.map((c) => <td key={c.key}>{c.render(r)}</td>)}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="admin-kpi-dialog-foot">
+        <span>
+          {matched.length ? `Showing ${(current - 1) * pageSize + 1}–${Math.min(current * pageSize, matched.length)} of ${matched.length}` : "Showing 0"}
+          {q ? ` (filtered from ${rows.length})` : ""}
+        </span>
+        {pages > 1 && (
+          <div>
+            <Button variant="outline" size="sm" disabled={current <= 1} onClick={() => setPage(current - 1)} aria-label="Previous page"><ChevronLeft size={16} /></Button>
+            <span>{current} / {pages}</span>
+            <Button variant="outline" size="sm" disabled={current >= pages} onClick={() => setPage(current + 1)} aria-label="Next page"><ChevronRight size={16} /></Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
