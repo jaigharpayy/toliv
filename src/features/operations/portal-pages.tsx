@@ -14,7 +14,7 @@ export function AdminInventoryPage() {
 export function AdminEnquiriesPage() {
   const session = useQuery({ queryKey: ["session"], queryFn: fetchSession });
   const id = session.data?.status === "authenticated" ? session.data.user.id : "";
-  return <EnquiriesManager canWrite currentUserId={id} />;
+  return <EnquiriesManager canWrite currentUserId={id} quotePath="/admin/quotes" />;
 }
 
 function NoAccess({ title, permission }: { title: string; permission: string }) {
@@ -56,6 +56,7 @@ export function StaffEnquiriesPage() {
     <EnquiriesManager
       canWrite={user.permissions.includes("enquiries.write")}
       currentUserId={user.id}
+      {...(user.permissions.includes("quotes.write") ? { quotePath: "/staff/quotes" } : {})}
     />
   );
 }

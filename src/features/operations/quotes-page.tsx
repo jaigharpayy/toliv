@@ -1,23 +1,59 @@
-import { useEffect, useState } from "react";
-import { Check, FileText, Pencil, Send, X, ArrowRight, Plus, Eye } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  BadgeCheck,
+  BedDouble,
+  Building2,
+  CalendarDays,
+  CalendarRange,
+  CircleX,
+  ClipboardList,
+  Eye,
+  FilePen,
+  FileText,
+  History,
+  IndianRupee,
+  Plus,
+  Send,
+  Timer,
+  User,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   fetchQuotes,
   createQuote,
-  updateQuote,
   transitionQuote,
   calculatePrice,
   type Quote,
   type PriceCalcResult,
   type PricingSnapshot,
 } from "./quotes-api";
+import { fetchBookings, type Booking } from "./bookings-api";
 import { fetchEnquiries, fetchInventory, inventoryPath, type AdminEnquiry, type InventoryUnit } from "./api";
-import type { RoomOption } from "@/features/admin/properties-api";
-
-const inr = (paise: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
+import { ROOM_OPTION_LABELS, type RoomOption } from "@/features/admin/properties-api";
+import {
+  Chip,
+  DetailSection,
+  FilterBar,
+  FormField,
+  IconAction,
+  KpiGrid,
+  LoadState,
+  OpsDialog,
+  OpsHeader,
+  OpsSelect,
+  OpsTable,
+  RowActions,
+  SummaryCards,
+  fmtDate,
+  inr,
+  todayIso,
+  type Column,
+  type Kpi,
+  type Tone,
+} from "./ops-kit";
 
 interface DraftQuote {
   enquiryId: string;
@@ -35,12 +71,56 @@ interface DraftQuote {
   previousId?: string;
 }
 
+const STATUS_OPTIONS = ["DRAFT", "ISSUED", "ACCEPTED", "REJECTED", "CANCELLED", "EXPIRED", "SUPERSEDED"] as const;
+const STATUS_LABEL: Record<string, string> = {
+  DRAFT: "Draft",
+  ISSUED: "Issued",
+  ACCEPTED: "Accepted",
+  REJECTED: "Rejected",
+  CANCELLED: "Cancelled",
+  EXPIRED: "Expired",
+  SUPERSEDED: "Superseded",
+};
+const CLOSED = ["REJECTED", "CANCELLED", "EXPIRED", "SUPERSEDED"];
+
+/** Only a customer's own acceptance counts; legacy staff-accepted records are flagged. */
+const customerAccepted = (q: Quote) => q.status === "ACCEPTED" && q.statusReason === "CUSTOMER_ACCEPTED";
+
+function QuoteStatus({ quote }: { quote: Quote }) {
+  const lapsed = quote.status === "ISSUED" && quote.validUntil < todayIso();
+  let tone: Tone = "neutral";
+  let label = STATUS_LABEL[quote.status] ?? quote.status;
+  if (quote.status === "DRAFT") tone = "muted";
+  else if (quote.status === "ISSUED") tone = "info";
+  else if (quote.status === "ACCEPTED") {
+    tone = customerAccepted(quote) ? "success" : "warning";
+    label = customerAccepted(quote) ? "Accepted by customer" : "Accepted (not customer-verified)";
+  } else if (quote.status === "REJECTED" || quote.status === "CANCELLED") tone = "danger";
+  else if (quote.status === "EXPIRED") tone = "warning";
+  else tone = "muted";
+  return (
+    <span className="ops-x-chips">
+      <Chip tone={tone}>{label}</Chip>
+      {lapsed && (
+        <Chip tone="warning" title={`Valid until ${quote.validUntil} has passed`}>
+          Validity lapsed
+        </Chip>
+      )}
+    </span>
+  );
+}
+
 export function QuotesPage() {
-  const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [quotes, setQuotes] = useState<Quote[] | null>(null);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loadError, setLoadError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [propertyFilter, setPropertyFilter] = useState("");
   const [draft, setDraft] = useState<DraftQuote | null>(null);
+  const [draftError, setDraftError] = useState("");
   const [calc, setCalc] = useState<PriceCalcResult | null>(null);
   const [enquiries, setEnquiries] = useState<AdminEnquiry[]>([]);
   const [saving, setSaving] = useState(false);
@@ -49,16 +129,23 @@ export function QuotesPage() {
   const [roomSearch, setRoomSearch] = useState("");
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [roomError, setRoomError] = useState("");
+  const [busyId, setBusyId] = useState("");
 
   const load = () => {
-    setLoading(true);
-    fetchQuotes(statusFilter ? { status: statusFilter } : undefined)
-      .then((r) => setQuotes(r.quotes))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+    setRefreshing(true);
+    setLoadError("");
+    // All quotations are loaded once and filtered here: the API's ACCEPTED filter applies
+    // the booking-selector rules (unused, customer-accepted) and would hide booked quotes.
+    Promise.all([fetchQuotes(), fetchBookings().catch(() => null)])
+      .then(([q, b]) => {
+        setQuotes(q.quotes);
+        setBookings(b?.bookings ?? []);
+      })
+      .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : "Unable to load quotations"))
+      .finally(() => setRefreshing(false));
   };
 
-  useEffect(() => { load(); }, [statusFilter]);
+  useEffect(() => { load(); }, []);
   useEffect(() => { fetchEnquiries({}).then((r) => setEnquiries(r.enquiries)).catch(() => {}); }, []);
 
   const addDays = (d: string, n: number) => {
@@ -84,16 +171,52 @@ export function QuotesPage() {
       discountPaise: 0,
     });
     setCalc(null);
+    setDraftError("");
+    setRoomSearch("");
   };
+
+  const applyEnquiry = (base: DraftQuote, enquiryId: string): DraftQuote => {
+    const eq = enquiries.find((en) => en.id === enquiryId);
+    return {
+      ...base,
+      enquiryId,
+      propertyId: eq?.propertyId ?? base.propertyId,
+      customerId: eq?.customerId ?? null,
+      checkIn: eq?.checkIn ?? base.checkIn,
+      checkOut: eq?.checkOut ?? base.checkOut,
+      guests: eq?.guests ?? base.guests,
+      accommodation: eq?.roomOption ?? null,
+      unitId: "",
+    };
+  };
+
+  // Quotation initiation from the Enquiries page: /admin/quotes?enquiry=<id>.
+  useEffect(() => {
+    if (typeof window === "undefined" || !enquiries.length) return;
+    const params = new URLSearchParams(window.location.search);
+    const enquiryId = params.get("enquiry");
+    if (!enquiryId || !enquiries.some((e) => e.id === enquiryId)) return;
+    const today = new Date().toISOString().slice(0, 10);
+    setDraft(applyEnquiry({
+      enquiryId: "", propertyId: "", unitId: "", customerId: null, checkIn: today,
+      checkOut: addDays(today, 5), guests: 1, quantity: 1, accommodation: null,
+      validUntil: addDays(today, 3), terms: "", discountPaise: 0,
+    }, enquiryId));
+    setCalc(null);
+    setDraftError("");
+    params.delete("enquiry");
+    const qs = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }, [enquiries]);
 
   const doCalc = async () => {
     if (!draft?.unitId || !draft.checkIn || !draft.checkOut) return;
     try {
       const r = await calculatePrice({ unitId: draft.unitId, checkIn: draft.checkIn, checkOut: draft.checkOut, quantity: draft.quantity });
       setCalc(r);
-      setError("");
+      setDraftError("");
     } catch (e: any) {
-      setError(e.message);
+      setDraftError(e.message);
     }
   };
 
@@ -162,150 +285,259 @@ export function QuotesPage() {
       setCalc(null);
       load();
     } catch (e: any) {
-      setError(e.message);
+      setDraftError(e.message);
     } finally {
       setSaving(false);
     }
   };
 
-  const transition = async (id: string, status: string) => {
+  const transition = async (q: Quote, status: string) => {
+    if (status === "CANCELLED" && !window.confirm(`Cancel quotation ${q.number}? This cannot be undone.`)) return;
+    setBusyId(q.id);
+    setError("");
     try {
-      await transitionQuote(id, status);
+      await transitionQuote(q.id, status);
+      setDetail(null);
       load();
     } catch (e: any) {
       setError(e.message);
+    } finally {
+      setBusyId("");
     }
   };
 
-  if (loading && !quotes.length) return <p className="p-4">Loading quotations…</p>;
+  const bookingFor = (q: Quote) => bookings.find((b) => b.quoteId === q.id);
+  const all = quotes ?? [];
+  const propertyOptions = useMemo(
+    () => Array.from(new Map(all.map((q) => [q.propertyId, q.propertyName ?? "Property unavailable"])).entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    [quotes],
+  );
+  const text = (q: Quote) =>
+    `${q.number} ${q.customerName ?? ""} ${q.customerEmail ?? ""} ${q.customerPhone ?? ""} ${q.propertyName ?? ""} ${q.unitName ?? ""}`.toLowerCase();
+  const filtered = all.filter((q) =>
+    (!statusFilter || q.status === statusFilter) &&
+    (!propertyFilter || q.propertyId === propertyFilter) &&
+    (!search.trim() || text(q).includes(search.trim().toLowerCase())),
+  );
+  const filtersActive = Boolean(search.trim() || statusFilter || propertyFilter);
+
+  const columns: Column<Quote>[] = [
+    { key: "number", label: "Quotation", text: (q) => q.number, render: (q) => <><strong>{q.number}</strong><small>Version {q.version}</small></> },
+    { key: "customer", label: "Customer", text: (q) => `${q.customerName ?? ""} ${q.customerPhone ?? ""}`, render: (q) => <><strong>{q.customerName ?? "Customer unavailable"}</strong><small>{q.customerPhone ?? q.customerEmail ?? "No contact on file"}</small></> },
+    { key: "property", label: "Property / room", text: (q) => `${q.propertyName ?? ""} ${q.unitName ?? ""}`, render: (q) => <><strong>{q.propertyName ?? "Property unavailable"}</strong><small>{q.unitName ?? "Room unavailable"}{q.accommodation ? ` · ${ROOM_OPTION_LABELS[q.accommodation as RoomOption] ?? q.accommodation}` : ""}</small></> },
+    { key: "stay", label: "Stay", text: (q) => `${q.checkIn} ${q.checkOut}`, render: (q) => <><strong>{fmtDate(q.checkIn)} → {fmtDate(q.checkOut)}</strong><small>{q.pricing.nights} night(s) · {q.guests} guest(s)</small></> },
+    { key: "amount", label: "Amount", text: (q) => inr(q.pricing.grandTotal), render: (q) => <><strong>{inr(q.pricing.grandTotal)}</strong><small>incl. {inr(q.pricing.depositTotal)} deposit</small></> },
+    { key: "valid", label: "Valid until", text: (q) => q.validUntil, render: (q) => fmtDate(q.validUntil) },
+    { key: "status", label: "Status", text: (q) => STATUS_LABEL[q.status] ?? q.status, render: (q) => <QuoteStatus quote={q} /> },
+  ];
+  const tableColumns: Column<Quote>[] = [
+    ...columns,
+    {
+      key: "actions",
+      label: "Actions",
+      render: (q) => (
+        <RowActions>
+          <IconAction title={`View ${q.number}`} onClick={() => setDetail(q)}><Eye /></IconAction>
+          {q.status === "DRAFT" && (
+            <IconAction title="Issue quotation to customer" disabled={busyId === q.id} onClick={() => void transition(q, "ISSUED")}><Send /></IconAction>
+          )}
+          {(q.status === "DRAFT" || q.status === "ISSUED") && (
+            <IconAction title="Cancel quotation" tone="danger" disabled={busyId === q.id} onClick={() => void transition(q, "CANCELLED")}><X /></IconAction>
+          )}
+        </RowActions>
+      ),
+    },
+  ];
+
+  const kpis: Kpi<Quote>[] = [
+    { id: "all", label: "All quotations", icon: FileText, description: "Every quotation record, all versions and statuses.", rows: all },
+    { id: "draft", label: "Drafts", icon: FilePen, description: "Prepared but not yet issued to the customer.", rows: all.filter((q) => q.status === "DRAFT") },
+    { id: "issued", label: "Awaiting customer", icon: Timer, description: "Issued quotations waiting for the customer's decision.", rows: all.filter((q) => q.status === "ISSUED") },
+    { id: "accepted", label: "Customer accepted", icon: BadgeCheck, description: "Accepted by the customer through their own account (statusReason CUSTOMER_ACCEPTED).", rows: all.filter(customerAccepted) },
+    { id: "booked", label: "Converted to booking", icon: CalendarRange, description: "Quotations referenced by a booking record.", rows: all.filter((q) => bookingFor(q)) },
+    { id: "closed", label: "Closed", icon: CircleX, description: "Rejected, cancelled, expired or superseded quotations.", rows: all.filter((q) => CLOSED.includes(q.status)) },
+  ];
+
+  const draftEnquiry = enquiries.find((e) => e.id === draft?.enquiryId);
+  const accommodationOptions = draft
+    ? Array.from(new Set([...(draft.accommodation ? [draft.accommodation] : []), ...inventory.map((unit) => unit.roomOption)]))
+    : [];
 
   return (
-    <>
-      <div className="ops-page-head">
-        <div>
-          <small className="ops-eyebrow">QUOTATIONS</small>
-          <h1>Quotations</h1>
-        </div>
-        <Button onClick={beginDraft}><Plus size={16} /> New quotation</Button>
-      </div>
+    <section className="ops-x-page" aria-labelledby="quotes-title">
+      <OpsHeader
+        title="Quotations"
+        description="Date-specific offers prepared from enquiries. Only customer-accepted, unexpired quotations can become bookings."
+        actions={<Button onClick={beginDraft}><Plus size={16} /> New quotation</Button>}
+      />
+      {error && <div className="ops-x-alert" role="alert"><span>{error}</span><Button size="sm" variant="ghost" onClick={() => setError("")}>Dismiss</Button></div>}
 
-      {error && <p className="text-destructive text-sm px-1">{error}</p>}
-
-      <div className="ops-toolbar">
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="">All statuses</option>
-          {["DRAFT", "ISSUED", "ACCEPTED", "REJECTED", "CANCELLED", "EXPIRED", "SUPERSEDED"].map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-      </div>
-
-      {quotes.length ? (
-        <div className="ops-table-wrap">
-          <table className="ops-table">
-            <thead><tr><th>Number</th><th>Customer / enquiry</th><th>Dates</th><th>Amount</th><th>Status</th><th>Valid until</th><th>Actions</th></tr></thead>
-            <tbody>
-              {quotes.map((q) => (
-                <tr key={q.id}>
-                  <td><strong>{q.number}</strong><br /><small>v{q.version}</small></td>
-                  <td><strong>{enquiries.find((enquiry) => enquiry.id === q.enquiryId)?.guestName ?? "Customer unavailable"}</strong><br /><small>{enquiries.find((enquiry) => enquiry.id === q.enquiryId)?.guestEmail ?? "Customer contact unavailable"}</small></td>
-                  <td>{q.checkIn} → {q.checkOut}</td>
-                  <td>{inr(q.pricing.grandTotal)}</td>
-                  <td><span className={`ops-badge ops-badge-${q.status.toLowerCase()}`}>{q.status}</span></td>
-                  <td>{q.validUntil}</td>
-                  <td style={{ display: "flex", gap: "0.25rem" }}>
-                    <Button variant="ghost" size="sm" onClick={() => setDetail(q)}><Eye size={14} /></Button>
-                    {q.status === "DRAFT" && (
-                      <Button title="Issue quotation to customer" aria-label="Issue quotation to customer" variant="ghost" size="sm" onClick={() => transition(q.id, "ISSUED")}><Send size={14} /></Button>
-                    )}
-                    {q.status === "ISSUED" && <span title="Customer decision required" className="text-xs text-muted-foreground">Awaiting customer</span>}
-                    {(q.status === "DRAFT" || q.status === "ISSUED") && (
-                      <Button title="Cancel quotation" aria-label="Cancel quotation" variant="ghost" size="sm" onClick={() => transition(q.id, "CANCELLED")}><X size={14} /></Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {!quotes ? (
+        <LoadState error={loadError} onRetry={load} label="quotations" />
       ) : (
-        <p className="text-muted-foreground p-4">No quotations found.</p>
+        <>
+          <KpiGrid kpis={kpis} columns={columns} rowKey={(q) => q.id} />
+          <FilterBar
+            search={search}
+            onSearch={setSearch}
+            placeholder="Quotation, customer, property or room"
+            active={filtersActive}
+            onClear={() => { setSearch(""); setStatusFilter(""); setPropertyFilter(""); }}
+            onRefresh={load}
+            refreshing={refreshing}
+            shown={filtered.length}
+            total={all.length}
+            noun="quotations"
+          >
+            <OpsSelect label="Status" allLabel="All statuses" value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS.map((s) => ({ value: s, label: STATUS_LABEL[s]! }))} />
+            <OpsSelect label="Property" allLabel="All properties" value={propertyFilter} onChange={setPropertyFilter} options={propertyOptions} />
+          </FilterBar>
+          {loadError && <div className="ops-x-alert" role="alert"><span>Refresh failed: {loadError}</span></div>}
+          <OpsTable
+            label="Quotations"
+            columns={tableColumns}
+            rows={filtered}
+            rowKey={(q) => q.id}
+            empty={all.length ? "No quotations match these filters." : "No quotations yet. Create one from an enquiry."}
+          />
+        </>
       )}
 
-      {/* Draft dialog */}
-      {draft && (
-        <div className="ops-modal-overlay" onClick={() => setDraft(null)}>
-          <div className="ops-modal" onClick={(e) => e.stopPropagation()}>
-            <h2>New quotation</h2>
-            <div className="ops-form-grid">
-              <label>
-                Enquiry
-                <select value={draft.enquiryId} onChange={(e) => {
-                  const eq = enquiries.find((en) => en.id === e.target.value);
-                  setDraft({
-                    ...draft,
-                    enquiryId: e.target.value,
-                    propertyId: eq?.propertyId ?? draft.propertyId,
-                    customerId: eq?.customerId ?? null,
-                    checkIn: eq?.checkIn ?? draft.checkIn,
-                    checkOut: eq?.checkOut ?? draft.checkOut,
-                    guests: eq?.guests ?? draft.guests,
-                    accommodation: eq?.roomOption ?? null,
-                    unitId: "",
-                  });
-                }}>
-                  <option value="">Select enquiry</option>
-                  {enquiries.filter((e) => !["LOST", "CHECKED_OUT"].includes(e.stage)).map((e) => (
-                    <option key={e.id} value={e.id}>{e.guestName} — {e.property?.name ?? e.preferredArea}</option>
-                  ))}
-                </select>
-              </label>
-              <label>Property<Input value={enquiries.find((e) => e.id === draft.enquiryId)?.property?.name ?? "Select an enquiry"} readOnly /></label>
-              <label>Accommodation<select value={draft.accommodation ?? ""} onChange={(e) => setDraft({ ...draft, accommodation: (e.target.value || null) as RoomOption | null, unitId: "" })}><option value="">Any accommodation</option>{Array.from(new Set([...(draft.accommodation ? [draft.accommodation] : []), ...inventory.map((unit) => unit.roomOption)])).map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
-              <label>Check-in<Input type="date" value={draft.checkIn} onChange={(e) => setDraft({ ...draft, checkIn: e.target.value })} /></label>
-              <label>Check-out<Input type="date" value={draft.checkOut} onChange={(e) => setDraft({ ...draft, checkOut: e.target.value })} /></label>
-              <label>Guests<Input type="number" min={1} value={draft.guests} onChange={(e) => setDraft({ ...draft, guests: +e.target.value })} /></label>
-              <label>Quantity<Input type="number" min={1} value={draft.quantity} onChange={(e) => setDraft({ ...draft, quantity: +e.target.value })} /></label>
-              <label>Valid until<Input type="date" value={draft.validUntil} onChange={(e) => setDraft({ ...draft, validUntil: e.target.value })} /></label>
-              <label>Discount (INR)<Input type="number" min={0} step="0.01" value={draft.discountPaise / 100 || ""} onChange={(e) => setDraft({ ...draft, discountPaise: Math.round(Number(e.target.value || 0) * 100) })} /></label>
-              <label className="md:col-span-2">Room search<Input value={roomSearch} onChange={(e) => setRoomSearch(e.target.value)} placeholder="Search eligible rooms" /></label>
-              <label className="md:col-span-2">Room<select value={draft.unitId} onChange={(e) => setDraft({ ...draft, unitId: e.target.value })} disabled={!draft.propertyId || loadingRooms || Boolean(roomError)}><option value="">{loadingRooms ? "Loading available rooms…" : roomError ? "Room availability unavailable" : eligibleRooms.length ? "Select eligible room" : "No rooms match the current criteria"}</option>{eligibleRooms.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.calendar[0]?.availableQuantity ?? unit.capacity}/{unit.capacity} available · ₹{(unit.monthlyRent! / 100).toFixed(2)}/month · ₹{(unit.dailyRate! / 100).toFixed(2)}/day</option>)}</select></label>
-              <label>Terms<Textarea value={draft.terms} onChange={(e) => setDraft({ ...draft, terms: e.target.value })} /></label>
+      {/* Create quotation */}
+      <OpsDialog
+        open={!!draft}
+        onClose={() => setDraft(null)}
+        wide
+        icon={FilePen}
+        title="New quotation"
+        description="Prices come from the selected room's configured rates for the chosen dates."
+        footer={<>
+          <Button variant="outline" onClick={() => setDraft(null)}>Cancel</Button>
+          <Button disabled={!calc || !draft?.enquiryId || saving} onClick={() => void saveDraft()}>{saving ? "Saving…" : "Create draft"}</Button>
+        </>}
+      >
+        {draft && (
+          <>
+            <div className="ops-x-form is-three">
+              <div className="is-wide">
+                <OpsSelect
+                  variant="field"
+                  label="Enquiry"
+                  placeholder={enquiries.length ? "Select enquiry" : "No enquiries available"}
+                  value={draft.enquiryId}
+                  onChange={(v) => setDraft(applyEnquiry(draft, v))}
+                  options={enquiries.filter((e) => !["LOST", "CHECKED_OUT"].includes(e.stage)).map((e) => ({ value: e.id, label: `${e.guestName} — ${e.property?.name ?? e.preferredArea ?? "No area given"}` }))}
+                />
+              </div>
+              <FormField label="Property"><Input value={draftEnquiry?.property?.name ?? (draft.enquiryId ? "No property on this enquiry" : "Select an enquiry")} readOnly /></FormField>
+              <OpsSelect
+                variant="field"
+                label="Accommodation"
+                value={draft.accommodation ?? "__any__"}
+                onChange={(v) => setDraft({ ...draft, accommodation: (v === "__any__" ? null : v) as RoomOption | null, unitId: "" })}
+                options={[{ value: "__any__", label: "Any accommodation" }, ...accommodationOptions.map((o) => ({ value: o, label: ROOM_OPTION_LABELS[o] ?? o }))]}
+              />
+              <FormField label="Valid until"><Input type="date" value={draft.validUntil} onChange={(e) => setDraft({ ...draft, validUntil: e.target.value })} /></FormField>
+              <FormField label="Check-in"><Input type="date" value={draft.checkIn} onChange={(e) => setDraft({ ...draft, checkIn: e.target.value })} /></FormField>
+              <FormField label="Check-out"><Input type="date" value={draft.checkOut} onChange={(e) => setDraft({ ...draft, checkOut: e.target.value })} /></FormField>
+              <FormField label="Discount (INR)"><Input type="number" min={0} step="0.01" value={draft.discountPaise / 100 || ""} onChange={(e) => setDraft({ ...draft, discountPaise: Math.round(Number(e.target.value || 0) * 100) })} /></FormField>
+              <FormField label="Guests"><Input type="number" min={1} value={draft.guests} onChange={(e) => setDraft({ ...draft, guests: +e.target.value })} /></FormField>
+              <FormField label="Places (quantity)"><Input type="number" min={1} value={draft.quantity} onChange={(e) => setDraft({ ...draft, quantity: +e.target.value })} /></FormField>
+              <FormField label="Room search"><Input value={roomSearch} onChange={(e) => setRoomSearch(e.target.value)} placeholder="Search eligible rooms" /></FormField>
+              <div className="is-wide">
+                <OpsSelect
+                  variant="field"
+                  label="Room"
+                  disabled={!draft.propertyId || loadingRooms || Boolean(roomError) || !eligibleRooms.length}
+                  placeholder={loadingRooms ? "Loading available rooms…" : roomError ? "Room availability unavailable" : !draft.propertyId ? "Select an enquiry with a property" : eligibleRooms.length ? "Select eligible room" : "No rooms match the current criteria"}
+                  value={draft.unitId}
+                  onChange={(v) => setDraft({ ...draft, unitId: v })}
+                  options={eligibleRooms.map((unit) => ({ value: unit.id, label: `${unit.name} · ${unit.calendar[0]?.availableQuantity ?? unit.capacity}/${unit.capacity} available · ${inr(unit.monthlyRent!)}/month · ${inr(unit.dailyRate!)}/day` }))}
+                />
+              </div>
+              <FormField label="Terms" wide><Textarea value={draft.terms} onChange={(e) => setDraft({ ...draft, terms: e.target.value })} /></FormField>
             </div>
-            {roomError ? <p role="alert" className="text-sm text-destructive">Unable to load room availability: {roomError}</p> : !loadingRooms && draft.propertyId && draft.checkIn && draft.checkOut && !eligibleRooms.length && <p className="text-sm text-muted-foreground">No available priced rooms match {draft.accommodation ?? "the selected"} accommodation, {draft.guests} guest(s), quantity {draft.quantity}, and the requested dates. Adjust dates, guests, quantity or accommodation.</p>}
-            <div style={{ display: "grid", gap: "0.25rem", marginTop: "1rem" }}>
-              {calc && <><span className="text-sm">Stay: {calc.nights} night(s) × {calc.quantity} · Daily rate: {inr(calc.nightlyPaise)}</span><span className="text-sm">Rent: {inr(calc.rentPaise)} · Discount: −{inr(draft.discountPaise)} · Deposit: {inr(calc.depositTotal)}</span><strong>Quotation total: {inr(calc.rentPaise - draft.discountPaise + calc.depositTotal)}</strong></>}
-            </div>
-            <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", justifyContent: "flex-end" }}>
-              <Button variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
-              <Button disabled={!calc || saving} onClick={saveDraft}>{saving ? "Saving…" : "Create draft"}</Button>
-            </div>
-          </div>
-        </div>
-      )}
+            {roomError ? (
+              <p role="alert" className="ops-x-alert">Unable to load room availability: {roomError}</p>
+            ) : !loadingRooms && draft.propertyId && draft.checkIn && draft.checkOut && !eligibleRooms.length ? (
+              <p className="ops-x-note is-warning">No available priced rooms match {draft.accommodation ? ROOM_OPTION_LABELS[draft.accommodation] : "the selected"} accommodation, {draft.guests} guest(s), quantity {draft.quantity}, and the requested dates. Adjust dates, guests, quantity or accommodation.</p>
+            ) : null}
+            {calc && (
+              <DetailSection
+                title="Price breakdown"
+                icon={IndianRupee}
+                rows={[
+                  ["Stay", `${calc.nights} night(s) × ${calc.quantity} place(s)`],
+                  ["Daily rate", inr(calc.nightlyPaise)],
+                  ["Rent", inr(calc.rentPaise)],
+                  ["Discount", `−${inr(draft.discountPaise)}`],
+                  ["Security deposit", inr(calc.depositTotal)],
+                  ["Quotation total", <strong key="t">{inr(calc.rentPaise - draft.discountPaise + calc.depositTotal)}</strong>],
+                ]}
+              />
+            )}
+            {draftError && <p role="alert" className="ops-x-alert">{draftError}</p>}
+          </>
+        )}
+      </OpsDialog>
 
-      {/* Detail dialog */}
-      {detail && (
-        <div className="ops-modal-overlay" onClick={() => setDetail(null)}>
-          <div className="ops-modal" onClick={(e) => e.stopPropagation()}>
-            <h2>{detail.number} — v{detail.version}</h2>
-            <div className="ops-detail-grid">
-              <div><span>Status</span><strong>{detail.status}</strong></div>
-              <div><span>Check-in</span><strong>{detail.checkIn}</strong></div>
-              <div><span>Check-out</span><strong>{detail.checkOut}</strong></div>
-              <div><span>Guests</span><strong>{detail.guests}</strong></div>
-              <div><span>Quantity</span><strong>{detail.quantity}</strong></div>
-              <div><span>Rent</span><strong>{inr(detail.pricing.rentPaise)}</strong></div>
-              <div><span>Discount</span><strong>{inr(detail.pricing.discountPaise)}</strong></div>
-              <div><span>Deposit</span><strong>{inr(detail.pricing.depositTotal)}</strong></div>
-              <div><span>Grand total</span><strong>{inr(detail.pricing.grandTotal)}</strong></div>
-              <div><span>Valid until</span><strong>{detail.validUntil}</strong></div>
-              {detail.terms && <div style={{ gridColumn: "1 / -1" }}><span>Terms</span><p>{detail.terms}</p></div>}
+      {/* Quotation detail */}
+      <OpsDialog
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        wide
+        icon={FileText}
+        title={detail ? `${detail.number} · version ${detail.version}` : ""}
+        description={detail ? `${detail.customerName ?? "Customer unavailable"} · ${detail.propertyName ?? "Property unavailable"}` : undefined}
+        footer={detail && <>
+          {detail.status === "DRAFT" && <Button disabled={busyId === detail.id} onClick={() => void transition(detail, "ISSUED")}><Send size={16} /> Issue to customer</Button>}
+          {(detail.status === "DRAFT" || detail.status === "ISSUED") && <Button variant="outline" className="ops-x-danger" disabled={busyId === detail.id} onClick={() => void transition(detail, "CANCELLED")}><X size={16} /> Cancel quotation</Button>}
+          <Button variant="outline" onClick={() => setDetail(null)}>Close</Button>
+        </>}
+      >
+        {detail && (
+          <>
+            <SummaryCards items={[
+              { icon: ClipboardList, label: "Status", value: <QuoteStatus quote={detail} />, text: true },
+              { icon: IndianRupee, label: "Grand total", value: inr(detail.pricing.grandTotal) },
+              { icon: CalendarDays, label: "Valid until", value: fmtDate(detail.validUntil) },
+            ]} />
+            <div className="ops-x-sections">
+              <DetailSection title="Customer" icon={User} rows={[
+                ["Name", detail.customerName ?? "Customer unavailable"],
+                ["Phone", detail.customerPhone ?? "—"],
+                ["Email", detail.customerEmail ?? "—"],
+              ]} />
+              <DetailSection title="Stay" icon={BedDouble} rows={[
+                ["Property", detail.propertyName ?? "Property unavailable"],
+                ["Room", detail.unitName ?? "Room unavailable"],
+                ["Accommodation", detail.accommodation ? (ROOM_OPTION_LABELS[detail.accommodation as RoomOption] ?? detail.accommodation) : "—"],
+                ["Dates", `${fmtDate(detail.checkIn)} → ${fmtDate(detail.checkOut)}`],
+                ["Nights", detail.pricing.nights],
+                ["Guests / places", `${detail.guests} / ${detail.quantity}`],
+              ]} />
+              <DetailSection title="Pricing" icon={IndianRupee} rows={[
+                ["Daily rate", inr(detail.pricing.nightlyPaise)],
+                ["Rent", inr(detail.pricing.rentPaise)],
+                ["Discount", `−${inr(detail.pricing.discountPaise)}`],
+                ["Net accommodation", inr(detail.pricing.netPaise)],
+                ["Security deposit", inr(detail.pricing.depositTotal)],
+                ["Grand total", <strong key="g">{inr(detail.pricing.grandTotal)}</strong>],
+              ]} />
+              <DetailSection title="Lifecycle" icon={History} rows={[
+                ["Created", fmtDate(detail.createdAt, true)],
+                ["Issued", fmtDate(detail.issuedAt, true)],
+                ["Accepted", fmtDate(detail.acceptedAt, true)],
+                detail.statusReason ? ["Status reason", detail.statusReason === "CUSTOMER_ACCEPTED" ? "Accepted by customer" : detail.statusReason] : null,
+                ["Booking", bookingFor(detail)?.number ?? "Not booked"],
+              ]} />
             </div>
-            <Button variant="ghost" onClick={() => setDetail(null)} className="mt-4">Close</Button>
-          </div>
-        </div>
-      )}
-    </>
+            {detail.terms && <DetailSection title="Terms" icon={Building2}><p className="pv-text" style={{ padding: "0 12px 12px", textAlign: "center" }}>{detail.terms}</p></DetailSection>}
+          </>
+        )}
+      </OpsDialog>
+    </section>
   );
 }

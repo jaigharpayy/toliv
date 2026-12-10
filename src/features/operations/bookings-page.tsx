@@ -1,5 +1,23 @@
-import { useEffect, useState } from "react";
-import { Check, LogIn, LogOut, X, Ban, CalendarPlus, Eye, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Ban,
+  BedDouble,
+  CalendarCheck,
+  CalendarClock,
+  CalendarPlus,
+  CalendarRange,
+  CircleX,
+  ClipboardList,
+  DoorOpen,
+  Eye,
+  History,
+  IndianRupee,
+  LogIn,
+  LogOut,
+  Moon,
+  Plus,
+  User,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,41 +30,91 @@ import {
   type Booking,
 } from "./bookings-api";
 import { fetchQuotes, type Quote } from "./quotes-api";
+import { ROOM_OPTION_LABELS, type RoomOption } from "@/features/admin/properties-api";
+import {
+  Chip,
+  DetailSection,
+  FilterBar,
+  FormField,
+  IconAction,
+  KpiGrid,
+  LoadState,
+  OpsDialog,
+  OpsHeader,
+  OpsSelect,
+  OpsTable,
+  RowActions,
+  SummaryCards,
+  fmtDate,
+  inr,
+  nightsBetween,
+  type Column,
+  type Kpi,
+  type Tone,
+} from "./ops-kit";
 
-const inr = (paise: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
+const STATUSES = ["CONFIRMED", "CHECKED_IN", "EXTENDED", "CHECKED_OUT", "CANCELLED"] as const;
+const STATUS_META: Record<string, { label: string; tone: Tone }> = {
+  CONFIRMED: { label: "Confirmed", tone: "info" },
+  CHECKED_IN: { label: "Checked in", tone: "success" },
+  EXTENDED: { label: "Extended", tone: "warning" },
+  CHECKED_OUT: { label: "Checked out", tone: "muted" },
+  CANCELLED: { label: "Cancelled", tone: "danger" },
+};
+const roomLabel = (option?: string | null) =>
+  option ? (ROOM_OPTION_LABELS[option as RoomOption] ?? option) : null;
+
+function BookingStatus({ status, checkedInAt }: { status: string; checkedInAt?: string | null }) {
+  const meta = STATUS_META[status] ?? { label: status, tone: "neutral" as Tone };
+  return (
+    <span className="ops-x-chips">
+      <Chip tone={meta.tone}>{meta.label}</Chip>
+      {status === "EXTENDED" && checkedInAt && <Chip tone="success" title={`Checked in `}>Guest checked in</Chip>}
+    </span>
+  );
+}
 
 export function BookingsPage() {
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [propertyFilter, setPropertyFilter] = useState("");
   const [detail, setDetail] = useState<Booking | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [extendTarget, setExtendTarget] = useState<Booking | null>(null);
   const [extendDate, setExtendDate] = useState("");
+  const [dialogError, setDialogError] = useState("");
   const [confirmTarget, setConfirmTarget] = useState(false);
   const [acceptedQuotes, setAcceptedQuotes] = useState<Quote[]>([]);
   const [selectedQuoteId, setSelectedQuoteId] = useState("");
   const [quoteSearch, setQuoteSearch] = useState("");
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState("");
+  const [busy, setBusy] = useState("");
 
   const load = () => {
-    setLoading(true);
-    fetchBookings(statusFilter ? { status: statusFilter } : undefined)
+    setRefreshing(true);
+    setLoadError("");
+    fetchBookings()
       .then((r) => setBookings(r.bookings))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : "Unable to load bookings"))
+      .finally(() => setRefreshing(false));
   };
 
-  useEffect(() => { load(); }, [statusFilter]);
+  useEffect(() => { load(); }, []);
 
   const openConfirm = async () => {
     setConfirmTarget(true);
+    setSelectedQuoteId("");
+    setQuoteSearch("");
+    setDialogError("");
     setQuoteLoading(true); setQuoteError("");
     try {
+      // The API's ACCEPTED filter returns only customer-accepted, unexpired, unused quotations.
       const r = await fetchQuotes({ status: "ACCEPTED" });
       setAcceptedQuotes(r.quotes);
     } catch (e) { setQuoteError(e instanceof Error ? e.message : "Unable to load accepted quotations"); }
@@ -55,185 +123,294 @@ export function BookingsPage() {
 
   const doConfirm = async () => {
     if (!selectedQuoteId) return;
+    setBusy("confirm");
     try {
       await confirmBooking(selectedQuoteId);
       setConfirmTarget(false);
       setSelectedQuoteId("");
       load();
     } catch (e: any) {
-      setError(e.message);
+      setDialogError(e.message);
+    } finally {
+      setBusy("");
     }
   };
   const selectedQuote = acceptedQuotes.find((q) => q.id === selectedQuoteId);
   const visibleQuotes = acceptedQuotes.filter((q) => `${q.number} ${q.customerName ?? ""} ${q.propertyName ?? ""} ${q.unitName ?? ""}`.toLowerCase().includes(quoteSearch.toLowerCase()));
 
-  const doCheckIn = async (id: string) => {
-    try { await checkInBooking(id); load(); } catch (e: any) { setError(e.message); }
-  };
-
-  const doCheckOut = async (id: string) => {
-    try { await checkOutBooking(id); load(); } catch (e: any) { setError(e.message); }
+  const runAction = async (b: Booking, kind: "in" | "out") => {
+    const verb = kind === "in" ? "Check in" : "Check out";
+    if (!window.confirm(`${verb} ${b.guestName} for booking ${b.number}?`)) return;
+    setBusy(b.id);
+    setError("");
+    try {
+      if (kind === "in") await checkInBooking(b.id);
+      else await checkOutBooking(b.id);
+      setDetail(null);
+      load();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy("");
+    }
   };
 
   const doCancel = async () => {
     if (!cancelTarget) return;
+    setBusy("cancel");
     try {
       await cancelBooking(cancelTarget.id, cancelReason, cancelTarget.updatedAt);
       setCancelTarget(null);
       setCancelReason("");
       load();
     } catch (e: any) {
-      setError(e.message);
+      setDialogError(e.message);
+    } finally {
+      setBusy("");
     }
   };
 
   const doExtend = async () => {
     if (!extendTarget || !extendDate) return;
+    setBusy("extend");
     try {
       await extendBooking(extendTarget.id, extendDate, extendTarget.updatedAt);
       setExtendTarget(null);
       setExtendDate("");
       load();
     } catch (e: any) {
-      setError(e.message);
+      setDialogError(e.message);
+    } finally {
+      setBusy("");
     }
   };
 
-  if (loading && !bookings.length) return <p className="p-4">Loading bookings…</p>;
+  const all = bookings ?? [];
+  const propertyOptions = useMemo(
+    () => Array.from(new Map(all.map((b) => [b.propertyId, b.propertyName ?? "Property unavailable"])).entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    [bookings],
+  );
+  const text = (b: Booking) => `${b.number} ${b.guestName} ${b.guestPhone} ${b.propertyName ?? ""} ${b.unitName ?? ""}`.toLowerCase();
+  const filtered = all.filter((b) =>
+    (!statusFilter || b.status === statusFilter) &&
+    (!propertyFilter || b.propertyId === propertyFilter) &&
+    (!search.trim() || text(b).includes(search.trim().toLowerCase())),
+  );
+  const filtersActive = Boolean(search.trim() || statusFilter || propertyFilter);
+  const canCheckIn = (b: Booking) => b.status === "CONFIRMED" || b.status === "EXTENDED";
+  const isLive = (b: Booking) => b.status === "CONFIRMED" || b.status === "CHECKED_IN" || b.status === "EXTENDED";
+
+  const columns: Column<Booking>[] = [
+    { key: "number", label: "Booking", text: (b) => b.number, render: (b) => <><strong>{b.number}</strong><small>Booked {fmtDate(b.createdAt)}</small></> },
+    { key: "guest", label: "Guest", text: (b) => `${b.guestName} ${b.guestPhone}`, render: (b) => <><strong>{b.guestName}</strong><small>{b.guestPhone}</small></> },
+    { key: "property", label: "Property / room", text: (b) => `${b.propertyName ?? ""} ${b.unitName ?? ""}`, render: (b) => <><strong>{b.propertyName ?? "Property unavailable"}</strong><small>{b.unitName ?? "Room unavailable"}{roomLabel(b.accommodation) ? ` · ${roomLabel(b.accommodation)}` : ""}</small></> },
+    { key: "stay", label: "Stay", text: (b) => `${b.checkIn} ${b.checkOut}`, render: (b) => <><strong>{fmtDate(b.checkIn)} → {fmtDate(b.checkOut)}</strong><small>{nightsBetween(b.checkIn, b.checkOut)} night(s) · {b.guests} guest(s) · {b.quantity} place(s)</small></> },
+    { key: "amount", label: "Amount", text: (b) => inr(b.pricing.grandTotal), render: (b) => <><strong>{inr(b.pricing.grandTotal)}</strong><small>incl. {inr(b.pricing.depositTotal)} deposit</small></> },
+    { key: "status", label: "Status", text: (b) => STATUS_META[b.status]?.label ?? b.status, render: (b) => <BookingStatus status={b.status} checkedInAt={b.checkedInAt} /> },
+  ];
+  const tableColumns: Column<Booking>[] = [
+    ...columns,
+    {
+      key: "actions",
+      label: "Actions",
+      render: (b) => (
+        <RowActions>
+          <IconAction title={`View ${b.number}`} onClick={() => setDetail(b)}><Eye /></IconAction>
+          {canCheckIn(b) && <IconAction title="Check in" disabled={busy === b.id} onClick={() => void runAction(b, "in")}><LogIn /></IconAction>}
+          {b.status === "CHECKED_IN" && <IconAction title="Check out" disabled={busy === b.id} onClick={() => void runAction(b, "out")}><LogOut /></IconAction>}
+          {isLive(b) && <IconAction title="Extend stay" onClick={() => { setExtendTarget(b); setExtendDate(""); setDialogError(""); }}><CalendarPlus /></IconAction>}
+          {canCheckIn(b) && <IconAction title="Cancel booking" tone="danger" onClick={() => { setCancelTarget(b); setCancelReason(""); setDialogError(""); }}><Ban /></IconAction>}
+        </RowActions>
+      ),
+    },
+  ];
+
+  const kpis: Kpi<Booking>[] = [
+    { id: "all", label: "All bookings", icon: CalendarRange, description: "Every booking record.", rows: all },
+    { id: "confirmed", label: "Confirmed", icon: CalendarCheck, description: "Confirmed bookings not yet checked in.", rows: all.filter((b) => b.status === "CONFIRMED") },
+    { id: "in", label: "Checked in", icon: DoorOpen, description: "Guests currently checked in.", rows: all.filter((b) => b.status === "CHECKED_IN") },
+    { id: "extended", label: "Extended", icon: CalendarClock, description: "Bookings in EXTENDED status (check-out moved later). A guest extended after check-in also appears here; see Checked in date in the booking.", rows: all.filter((b) => b.status === "EXTENDED") },
+    { id: "out", label: "Checked out", icon: LogOut, description: "Completed stays.", rows: all.filter((b) => b.status === "CHECKED_OUT") },
+    { id: "cancelled", label: "Cancelled", icon: CircleX, description: "Cancelled bookings (capacity released).", rows: all.filter((b) => b.status === "CANCELLED") },
+  ];
 
   return (
-    <>
-      <div className="ops-page-head">
-        <div>
-          <small className="ops-eyebrow">BOOKINGS</small>
-          <h1>Bookings</h1>
-        </div>
-        <Button onClick={openConfirm}><Plus size={16} /> Confirm booking</Button>
-      </div>
+    <section className="ops-x-page" aria-labelledby="bookings-title">
+      <OpsHeader
+        title="Bookings"
+        description="Reservations confirmed from customer-accepted quotations. Active bookings hold room capacity."
+        actions={<Button onClick={() => void openConfirm()}><Plus size={16} /> Confirm booking</Button>}
+      />
+      {error && <div className="ops-x-alert" role="alert"><span>{error}</span><Button size="sm" variant="ghost" onClick={() => setError("")}>Dismiss</Button></div>}
 
-      {error && <p className="text-destructive text-sm px-1">{error}</p>}
-
-      <div className="ops-toolbar">
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="">All statuses</option>
-          {["CONFIRMED", "CHECKED_IN", "CHECKED_OUT", "CANCELLED", "EXTENDED"].map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-      </div>
-
-      {bookings.length ? (
-        <div className="ops-table-wrap">
-          <table className="ops-table">
-            <thead><tr><th>Number</th><th>Guest</th><th>Dates</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
-            <tbody>
-              {bookings.map((b) => (
-                <tr key={b.id}>
-                  <td><strong>{b.number}</strong></td>
-                  <td>{b.guestName}<br /><small>{b.propertyName ?? "Property unavailable"} · {b.unitName ?? "Room unavailable"}</small></td>
-                  <td>{b.checkIn} → {b.checkOut}</td>
-                  <td>{inr(b.pricing.grandTotal)}</td>
-                  <td><span className={`ops-badge ops-badge-${b.status.toLowerCase()}`}>{b.status}</span></td>
-                  <td style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap" }}>
-                    <Button variant="ghost" size="sm" onClick={() => setDetail(b)}><Eye size={14} /></Button>
-                    {(b.status === "CONFIRMED" || b.status === "EXTENDED") && (
-                      <Button variant="ghost" size="sm" onClick={() => doCheckIn(b.id)} title="Check in"><LogIn size={14} /></Button>
-                    )}
-                    {b.status === "CHECKED_IN" && (
-                      <Button variant="ghost" size="sm" onClick={() => doCheckOut(b.id)} title="Check out"><LogOut size={14} /></Button>
-                    )}
-                    {(b.status === "CONFIRMED" || b.status === "CHECKED_IN" || b.status === "EXTENDED") && (
-                      <>
-                        <Button variant="ghost" size="sm" onClick={() => { setExtendTarget(b); setExtendDate(""); }} title="Extend"><CalendarPlus size={14} /></Button>
-                        <Button variant="ghost" size="sm" onClick={() => { setCancelTarget(b); setCancelReason(""); }} title="Cancel"><Ban size={14} /></Button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {!bookings ? (
+        <LoadState error={loadError} onRetry={load} label="bookings" />
       ) : (
-        <p className="text-muted-foreground p-4">No bookings found.</p>
+        <>
+          <KpiGrid kpis={kpis} columns={columns} rowKey={(b) => b.id} />
+          <FilterBar
+            search={search}
+            onSearch={setSearch}
+            placeholder="Booking, guest, phone, property or room"
+            active={filtersActive}
+            onClear={() => { setSearch(""); setStatusFilter(""); setPropertyFilter(""); }}
+            onRefresh={load}
+            refreshing={refreshing}
+            shown={filtered.length}
+            total={all.length}
+            noun="bookings"
+          >
+            <OpsSelect label="Status" allLabel="All statuses" value={statusFilter} onChange={setStatusFilter} options={STATUSES.map((s) => ({ value: s, label: STATUS_META[s]!.label }))} />
+            <OpsSelect label="Property" allLabel="All properties" value={propertyFilter} onChange={setPropertyFilter} options={propertyOptions} />
+          </FilterBar>
+          {loadError && <div className="ops-x-alert" role="alert"><span>Refresh failed: {loadError}</span></div>}
+          <OpsTable
+            label="Bookings"
+            columns={tableColumns}
+            rows={filtered}
+            rowKey={(b) => b.id}
+            empty={all.length ? "No bookings match these filters." : "No bookings yet. Confirm one from a customer-accepted quotation."}
+          />
+        </>
       )}
 
       {/* Confirm booking from accepted quote */}
-      {confirmTarget && (
-        <div className="ops-modal-overlay" onClick={() => setConfirmTarget(false)}>
-          <div className="ops-modal" onClick={(e) => e.stopPropagation()}>
-            <h2>Confirm booking from accepted quotation</h2>
-            <Input placeholder="Search quotation, customer, property or room" value={quoteSearch} onChange={(e) => setQuoteSearch(e.target.value)} />
-            <select value={selectedQuoteId} onChange={(e) => setSelectedQuoteId(e.target.value)} style={{ width: "100%", marginTop: "0.5rem" }}>
-              <option value="">{quoteLoading ? "Loading…" : visibleQuotes.length ? "Select accepted quotation" : "No eligible accepted quotations"}</option>
-              {visibleQuotes.map((q) => (
-                <option key={q.id} value={q.id}>{q.number} · {q.customerName ?? "Customer unavailable"} · {q.propertyName ?? "Property unavailable"} · {q.unitName ?? "Room unavailable"} · {inr(q.pricing.grandTotal)}</option>
-              ))}
-            </select>
-            {quoteLoading && <p role="status" className="text-sm">Loading eligible quotations…</p>}
-            {quoteError && <p role="alert" className="text-sm text-destructive">Unable to load eligible quotations: {quoteError}</p>}
-            {!quoteLoading && !quoteError && !visibleQuotes.length && <p className="text-sm text-muted-foreground">No quotation is explicitly customer-accepted, unexpired and unused. Legacy staff-accepted quotations remain blocked.</p>}
-            {selectedQuote && <div className="grid grid-cols-[minmax(10rem,auto)_1fr] gap-x-4 gap-y-2 rounded border p-3 mt-3 text-sm"><div>Customer</div><strong>{selectedQuote.customerName}<small className="block font-normal text-muted-foreground">{selectedQuote.customerEmail ?? selectedQuote.customerPhone ?? ""}</small></strong><div>Property</div><strong>{selectedQuote.propertyName}</strong><div>Room / accommodation</div><strong>{selectedQuote.unitName} · {selectedQuote.accommodation ?? "Unknown"}</strong><div>Stay</div><strong>{selectedQuote.checkIn} → {selectedQuote.checkOut} · {selectedQuote.pricing.nights} nights</strong><div>Guests / reserved capacity</div><strong>{selectedQuote.guests} / {selectedQuote.quantity}</strong><div>Rent</div><strong>{inr(selectedQuote.pricing.rentPaise)}</strong><div>Discount</div><strong>−{inr(selectedQuote.pricing.discountPaise)}</strong><div>Deposit</div><strong>{inr(selectedQuote.pricing.depositTotal)}</strong><div className="rounded bg-primary/10 px-2 py-1 font-semibold">Total</div><strong className="rounded bg-primary/10 px-2 py-1 text-lg">{inr(selectedQuote.pricing.grandTotal)}</strong><div>Customer acceptance</div><strong>Verified</strong></div>}
-            <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", justifyContent: "flex-end" }}>
-              <Button variant="ghost" onClick={() => setConfirmTarget(false)}>Cancel</Button>
-              <Button disabled={!selectedQuoteId} onClick={doConfirm}>Confirm booking</Button>
-            </div>
-          </div>
+      <OpsDialog
+        open={confirmTarget}
+        onClose={() => setConfirmTarget(false)}
+        wide
+        icon={CalendarCheck}
+        title="Confirm booking"
+        description="Only quotations the customer accepted themselves, that are unexpired and not yet booked, are eligible."
+        footer={<>
+          <Button variant="outline" onClick={() => setConfirmTarget(false)}>Cancel</Button>
+          <Button disabled={!selectedQuoteId || busy === "confirm"} onClick={() => void doConfirm()}>{busy === "confirm" ? "Confirming…" : "Confirm booking"}</Button>
+        </>}
+      >
+        <div className="ops-x-form">
+          <FormField label="Search quotations"><Input placeholder="Quotation, customer, property or room" value={quoteSearch} onChange={(e) => setQuoteSearch(e.target.value)} /></FormField>
+          <OpsSelect
+            variant="field"
+            label="Accepted quotation"
+            disabled={quoteLoading || !visibleQuotes.length}
+            placeholder={quoteLoading ? "Loading…" : visibleQuotes.length ? "Select accepted quotation" : "No eligible accepted quotations"}
+            value={selectedQuoteId}
+            onChange={setSelectedQuoteId}
+            options={visibleQuotes.map((q) => ({ value: q.id, label: `${q.number} · ${q.customerName ?? "Customer unavailable"} · ${q.propertyName ?? "Property unavailable"} · ${inr(q.pricing.grandTotal)}` }))}
+          />
         </div>
-      )}
+        {quoteError && <p role="alert" className="ops-x-alert">Unable to load eligible quotations: {quoteError}</p>}
+        {!quoteLoading && !quoteError && !visibleQuotes.length && <p className="ops-x-note">No quotation is explicitly customer-accepted, unexpired and unused. Legacy staff-accepted quotations remain blocked.</p>}
+        {selectedQuote && (
+          <div className="ops-x-sections">
+            <DetailSection title="Customer & stay" icon={User} rows={[
+              ["Customer", selectedQuote.customerName ?? "Customer unavailable"],
+              ["Contact", selectedQuote.customerPhone ?? selectedQuote.customerEmail ?? "—"],
+              ["Property", selectedQuote.propertyName ?? "Property unavailable"],
+              ["Room", `${selectedQuote.unitName ?? "Room unavailable"} · ${roomLabel(selectedQuote.accommodation) ?? "Unknown"}`],
+              ["Stay", `${fmtDate(selectedQuote.checkIn)} → ${fmtDate(selectedQuote.checkOut)} · ${selectedQuote.pricing.nights} night(s)`],
+              ["Guests / reserved places", `${selectedQuote.guests} / ${selectedQuote.quantity}`],
+              ["Customer acceptance", "Verified"],
+            ]} />
+            <DetailSection title="Pricing" icon={IndianRupee} rows={[
+              ["Rent", inr(selectedQuote.pricing.rentPaise)],
+              ["Discount", `−${inr(selectedQuote.pricing.discountPaise)}`],
+              ["Security deposit", inr(selectedQuote.pricing.depositTotal)],
+              ["Total", <strong key="t">{inr(selectedQuote.pricing.grandTotal)}</strong>],
+            ]} />
+          </div>
+        )}
+        {dialogError && confirmTarget && <p role="alert" className="ops-x-alert">{dialogError}</p>}
+      </OpsDialog>
 
-      {/* Cancel dialog */}
-      {cancelTarget && (
-        <div className="ops-modal-overlay" onClick={() => setCancelTarget(null)}>
-          <div className="ops-modal" onClick={(e) => e.stopPropagation()}>
-            <h2>Cancel booking {cancelTarget.number}</h2>
-            <label>Reason<Input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} /></label>
-            <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", justifyContent: "flex-end" }}>
-              <Button variant="ghost" onClick={() => setCancelTarget(null)}>Back</Button>
-              <Button variant="destructive" disabled={!cancelReason} onClick={doCancel}>Cancel booking</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Cancel */}
+      <OpsDialog
+        open={!!cancelTarget}
+        onClose={() => setCancelTarget(null)}
+        icon={Ban}
+        title={`Cancel booking ${cancelTarget?.number ?? ""}`}
+        description={cancelTarget ? `${cancelTarget.guestName} · ${fmtDate(cancelTarget.checkIn)} → ${fmtDate(cancelTarget.checkOut)}. Cancelling releases the reserved capacity.` : undefined}
+        footer={<>
+          <Button variant="outline" onClick={() => setCancelTarget(null)}>Back</Button>
+          <Button variant="destructive" disabled={!cancelReason || busy === "cancel"} onClick={() => void doCancel()}>{busy === "cancel" ? "Cancelling…" : "Cancel booking"}</Button>
+        </>}
+      >
+        <FormField label="Reason (required)"><Input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="Why is this booking cancelled?" /></FormField>
+        {dialogError && cancelTarget && <p role="alert" className="ops-x-alert">{dialogError}</p>}
+      </OpsDialog>
 
-      {/* Extend dialog */}
-      {extendTarget && (
-        <div className="ops-modal-overlay" onClick={() => setExtendTarget(null)}>
-          <div className="ops-modal" onClick={(e) => e.stopPropagation()}>
-            <h2>Extend booking {extendTarget.number}</h2>
-            <p className="text-sm text-muted-foreground">Current check-out: {extendTarget.checkOut}</p>
-            <label>New check-out<Input type="date" value={extendDate} onChange={(e) => setExtendDate(e.target.value)} min={extendTarget.checkOut} /></label>
-            <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", justifyContent: "flex-end" }}>
-              <Button variant="ghost" onClick={() => setExtendTarget(null)}>Back</Button>
-              <Button disabled={!extendDate || extendDate <= extendTarget.checkOut} onClick={doExtend}>Extend</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Extend */}
+      <OpsDialog
+        open={!!extendTarget}
+        onClose={() => setExtendTarget(null)}
+        icon={CalendarPlus}
+        title={`Extend booking ${extendTarget?.number ?? ""}`}
+        description={extendTarget ? `Current check-out: ${fmtDate(extendTarget.checkOut)}. The room must be available for the added nights.` : undefined}
+        footer={extendTarget && <>
+          <Button variant="outline" onClick={() => setExtendTarget(null)}>Back</Button>
+          <Button disabled={!extendDate || extendDate <= extendTarget.checkOut || busy === "extend"} onClick={() => void doExtend()}>{busy === "extend" ? "Extending…" : "Extend"}</Button>
+        </>}
+      >
+        {extendTarget && <FormField label="New check-out"><Input type="date" value={extendDate} onChange={(e) => setExtendDate(e.target.value)} min={extendTarget.checkOut} /></FormField>}
+        {dialogError && extendTarget && <p role="alert" className="ops-x-alert">{dialogError}</p>}
+      </OpsDialog>
 
-      {/* Detail dialog */}
-      {detail && (
-        <div className="ops-modal-overlay" onClick={() => setDetail(null)}>
-          <div className="ops-modal" onClick={(e) => e.stopPropagation()}>
-            <h2>{detail.number}</h2>
-            <div className="ops-detail-grid">
-              <div><span>Status</span><strong>{detail.status}</strong></div>
-              <div><span>Guest</span><strong>{detail.guestName}</strong></div>
-              <div><span>Phone</span><strong>{detail.guestPhone}</strong></div>
-              <div><span>Check-in</span><strong>{detail.checkIn}</strong></div>
-              <div><span>Check-out</span><strong>{detail.checkOut}</strong></div>
-              {detail.originalCheckOut && <div><span>Original check-out</span><strong>{detail.originalCheckOut}</strong></div>}
-              <div><span>Guests</span><strong>{detail.guests}</strong></div>
-              <div><span>Quantity</span><strong>{detail.quantity}</strong></div>
-              <div><span>Rent</span><strong>{inr(detail.pricing.rentPaise)}</strong></div>
-              <div><span>Deposit</span><strong>{inr(detail.pricing.depositTotal)}</strong></div>
-              <div><span>Grand total</span><strong>{inr(detail.pricing.grandTotal)}</strong></div>
-              {detail.statusReason && <div style={{ gridColumn: "1 / -1" }}><span>Reason</span><p>{detail.statusReason}</p></div>}
+      {/* Detail */}
+      <OpsDialog
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        wide
+        icon={CalendarRange}
+        title={detail?.number ?? ""}
+        description={detail ? `${detail.guestName} · ${detail.propertyName ?? "Property unavailable"}` : undefined}
+        footer={detail && <>
+          {canCheckIn(detail) && <Button disabled={busy === detail.id} onClick={() => void runAction(detail, "in")}><LogIn size={16} /> Check in</Button>}
+          {detail.status === "CHECKED_IN" && <Button disabled={busy === detail.id} onClick={() => void runAction(detail, "out")}><LogOut size={16} /> Check out</Button>}
+          <Button variant="outline" onClick={() => setDetail(null)}>Close</Button>
+        </>}
+      >
+        {detail && (
+          <>
+            <SummaryCards items={[
+              { icon: ClipboardList, label: "Status", value: <BookingStatus status={detail.status} checkedInAt={detail.checkedInAt} />, text: true },
+              { icon: IndianRupee, label: "Total", value: inr(detail.pricing.grandTotal) },
+              { icon: Moon, label: "Nights", value: nightsBetween(detail.checkIn, detail.checkOut) },
+            ]} />
+            <div className="ops-x-sections">
+              <DetailSection title="Guest" icon={User} rows={[
+                ["Name", detail.guestName],
+                ["Phone", detail.guestPhone],
+                ["Guests", detail.guests],
+                ["Places reserved", detail.quantity],
+              ]} />
+              <DetailSection title="Stay" icon={BedDouble} rows={[
+                ["Property", detail.propertyName ?? "Property unavailable"],
+                ["Room", detail.unitName ?? "Room unavailable"],
+                ["Accommodation", roomLabel(detail.accommodation) ?? "—"],
+                ["Check-in", fmtDate(detail.checkIn)],
+                ["Check-out", fmtDate(detail.checkOut)],
+                detail.originalCheckOut ? ["Original check-out", fmtDate(detail.originalCheckOut)] : null,
+              ]} />
+              <DetailSection title="Pricing" icon={IndianRupee} rows={[
+                ["Daily rate", inr(detail.pricing.nightlyPaise)],
+                ["Rent", inr(detail.pricing.rentPaise)],
+                ["Discount", `−${inr(detail.pricing.discountPaise)}`],
+                ["Security deposit", inr(detail.pricing.depositTotal)],
+                ["Total", <strong key="t">{inr(detail.pricing.grandTotal)}</strong>],
+              ]} />
+              <DetailSection title="Lifecycle" icon={History} rows={[
+                ["Booked", fmtDate(detail.createdAt, true)],
+                ["Checked in", fmtDate(detail.checkedInAt, true)],
+                ["Checked out", fmtDate(detail.checkedOutAt, true)],
+                detail.cancelledAt ? ["Cancelled", fmtDate(detail.cancelledAt, true)] : null,
+                detail.statusReason ? ["Reason", detail.statusReason] : null,
+              ]} />
             </div>
-            <Button variant="ghost" onClick={() => setDetail(null)} className="mt-4">Close</Button>
-          </div>
-        </div>
-      )}
-    </>
+          </>
+        )}
+      </OpsDialog>
+    </section>
   );
 }

@@ -16,7 +16,7 @@ export interface PricingSnapshot {
   grandTotal: number;
 }
 
-export type QuoteStatus = "DRAFT" | "ISSUED" | "ACCEPTED" | "CANCELLED" | "EXPIRED" | "SUPERSEDED";
+export type QuoteStatus = "DRAFT" | "ISSUED" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "SUPERSEDED";
 
 export interface Quote {
   id: string;

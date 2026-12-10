@@ -258,13 +258,13 @@ describe("inventory screens", () => {
     render(
       withQuery(<InventoryManager scope="owner" canEditUnits={false} canEditInventory={false} />),
     );
-    const partial = await screen.findByTitle("2027-01-01: Partly blocked, 1 of 2 free");
+    const partial = await screen.findByTitle(/^2027-01-01: Partly blocked, 1 of 2 free/);
     expect(partial).toHaveTextContent("1/2");
     expect(partial.className).toContain("amber");
-    expect(screen.getByTitle("2027-01-02: Fully available, 2 of 2 free").className).toContain(
+    expect(screen.getByTitle(/^2027-01-02: Fully available, 2 of 2 free/).className).toContain(
       "emerald",
     );
-    expect(screen.getByTitle("2027-01-03: Full / blocked, 0 of 2 free").className).toContain(
+    expect(screen.getByTitle(/^2027-01-03: Full \/ blocked, 0 of 2 free/).className).toContain(
       "rose",
     );
     expect(screen.getByTitle(/2027-01-04: Not for sale/)).toHaveTextContent("–");
@@ -291,6 +291,8 @@ describe("inventory screens", () => {
     });
     render(withQuery(<InventoryManager scope="admin" canEditUnits canEditInventory />));
     await screen.findByTitle(/2027-01-01/);
+    fireEvent.click(screen.getByRole("button", { name: /Block dates for Dorm 1/ }));
+    await screen.findByRole("dialog");
     fireEvent.change(screen.getByLabelText("From", { selector: "form input" }), {
       target: { value: "2027-01-01" },
     });
@@ -308,6 +310,12 @@ describe("inventory screens", () => {
 });
 
 describe("enquiry management", () => {
+  // Radix Select relies on pointer-capture/scroll APIs that jsdom lacks.
+  Object.assign(Element.prototype, {
+    hasPointerCapture: () => false,
+    releasePointerCapture: () => {},
+    scrollIntoView: () => {},
+  });
   const enquiry = {
     id: "e1",
     guestName: "Asha Rao",
@@ -344,21 +352,31 @@ describe("enquiry management", () => {
         : json({ enquiries: [enquiry] }),
     );
     render(withQuery(<EnquiriesManager canWrite currentUserId="s1" />));
-    fireEvent.click(await screen.findByRole("button", { name: "Manage" }));
-    const stage = screen.getAllByLabelText("Stage").at(-1) as HTMLSelectElement;
-    expect(Array.from(stage.options).map((o) => o.value)).toEqual([
-      "NEW",
-      "QUALIFIED",
-      "FOLLOW_UP",
-      "LOST",
+    fireEvent.click(await screen.findByRole("button", { name: "Manage enquiry from Asha Rao" }));
+    const dialog = await screen.findByRole("dialog");
+    const stage = within(dialog).getByRole("combobox", { name: "Stage" });
+    stage.focus();
+    fireEvent.keyDown(stage, { key: "Enter" });
+    const listbox = await screen.findByRole("listbox");
+    expect(within(listbox).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "New",
+      "Qualified",
+      "Follow-up",
+      "Closed",
     ]);
-    await waitFor(() => expect(screen.getByRole("option", { name: "Ops" })).toBeInTheDocument());
+    fireEvent.keyDown(listbox, { key: "Escape" });
+    const assigned = within(dialog).getByRole("combobox", { name: "Assigned to" });
+    await waitFor(() => {
+      assigned.focus();
+      fireEvent.keyDown(assigned, { key: "Enter" });
+      expect(screen.getByRole("option", { name: "Ops" })).toBeInTheDocument();
+    });
   });
 
   it("is read-only without enquiries.write", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ enquiries: [enquiry] }));
     render(withQuery(<EnquiriesManager canWrite={false} currentUserId="s1" />));
-    fireEvent.click(await screen.findByRole("button", { name: "Details" }));
+    fireEvent.click(await screen.findByRole("button", { name: "View enquiry from Asha Rao" }));
     expect(screen.getByText(/read-only access/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
   });
