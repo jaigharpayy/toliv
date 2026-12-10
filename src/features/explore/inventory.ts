@@ -1,11 +1,12 @@
 import { addDays, differenceInCalendarDays, format, isValid, parseISO, startOfDay } from 'date-fns';
-import { propertyCatalogue } from './catalogue';
+import { catalogueProperties } from './catalogue';
 import { budgetError, dailyBudgetText, readBudget } from './budget';
 
 export const stayConfig = { minimumNights: 5, maximumNights: 28, presets: [5, 7, 14, 21, 28] } as const;
 // Relocation defaults to fourteen nights; the general five-night minimum still applies.
 export const relocationProgrammeNights = 14;
-export const photos = [propertyCatalogue[0]?.images[0]?.url];
+// Decorative hero asset (self-hosted); property cards only ever use their own record's photos.
+export const photos = ['/images/properties/catalogue-bellavent-coed-0.jpg'];
 export const retrievedAt = '2026-12-04';
 export const officialContactNumber = '+918307396042';
 export const officialContactUrl = 'https://wa.me/918307396042?text=';
@@ -43,7 +44,7 @@ export const destinations = [
  { name: 'Manyata Tech Park', locality: 'Manyata', kind: 'Office hub' },
 ].filter((item, index, all) => all.findIndex(other => other.name === item.name) === index);
 export interface Stay {
- id: string; name: string; locality: string; kind: 'property' | 'locality'; sourceUrl: string; retrievedAt: string;
+ id: string; propertyId?: string; name: string; locality: string; kind: 'property' | 'locality'; sourceUrl: string; retrievedAt: string;
  publishedStayMonths: readonly [number, number] | null; monthlyBand: readonly [number, number] | null;
  roomOptions: readonly string[];
  monthlyTier?: string; publishedFacts?: readonly string[];
@@ -63,7 +64,9 @@ const localityRows: Stay[] = localityGuide.map((item) => ({
  roomOptions: [],
  images: [],
 }));
-export const inventory: Stay[] = [...propertyCatalogue, ...localityRows];
+export const localityStays: readonly Stay[] = localityRows;
+/** Published properties from the backend plus locality guidance rows. */
+export function allStays(properties: readonly Stay[] = catalogueProperties()): Stay[] { return [...properties, ...localityRows]; }
 export interface SearchValues { q: string; from: string; to: string; guests: number; type: string; amenities: string; gender: string; max: number; sort: string; collection: string; purpose: string; programme: string; room: string; budget: string;
  /** Structured daily budget preference; `budget` stays the legacy numeric total. */
  band: string; basis: string; daily: string; accommodation: string; segment: string; }
@@ -96,13 +99,13 @@ export function dateError(from: string, to: string, minimum: number = stayConfig
 // No public source confirms date-level availability or an exact TOLIV quote.
 export function availabilityFor(_stay: Stay) { return 'on-request' as const; }
 export function quoteFor(_stay: Stay, _count: number) { return { total: null, deposit: null, status: 'on-request' as const }; }
-export function filterStays(search: SearchValues) {
+export function filterStays(search: SearchValues, properties: readonly Stay[] = catalogueProperties()) {
  if ((search.from || search.to) && dateError(search.from, search.to, minimumNightsFor(search))) return [];
  const destination = destinations.find(item => item.name.toLowerCase() === search.q.toLowerCase());
  const query = (destination?.locality ?? search.q).toLowerCase();
  // Guest count, amenities and gender are request preferences, not unverified property facts.
  // Locality discovery rows guide a search but are not bookable stays, so results stay property-only.
- const result = inventory.filter(stay => stay.kind === 'property' && (!query || `${stay.locality} ${stay.name}`.toLowerCase().includes(query)) &&
+ const result = properties.filter(stay => stay.kind === 'property' && (!query || `${stay.locality} ${stay.name}`.toLowerCase().includes(query)) &&
   (search.type === 'All stays' || !propertyTypes.includes(search.type as typeof propertyTypes[number]) || stay.roomOptions.includes(search.type)));
  return search.sort === 'name' ? result.sort((a, b) => a.name.localeCompare(b.name)) : result;
 }

@@ -68,6 +68,9 @@ authRouter.patch("/me", requireAuth, async (req, res) => {
     data: {
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(input.preferredArea !== undefined ? { preferredArea: input.preferredArea } : {}),
+      ...(input.monthlyBudget !== undefined ? { monthlyBudget: input.monthlyBudget } : {}),
+      ...(input.dailyBudgetBand !== undefined ? { dailyBudgetBand: input.dailyBudgetBand } : {}),
     },
     select: publicUserSelect,
   });

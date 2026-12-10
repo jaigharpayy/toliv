@@ -35,24 +35,18 @@ function Feedback({ error, success }: { error: string; success: string }) {
 export function ProfilePanel({
   user,
   onUpdated,
-  allowPasswordChange = true,
+  passwordMode = "change",
 }: {
   user: SessionUser;
   onUpdated: (user: SessionUser) => void;
-  /** Staff and owner passwords are reset only by an administrator; the API enforces this too. */
-  allowPasswordChange?: boolean;
+  /** "change": show password change form. "managed": show admin-managed notice. "hidden": no password card. */
+  passwordMode?: "change" | "managed" | "hidden";
 }) {
   const [name, setName] = useState(user.name ?? "");
   const [phone, setPhone] = useState(user.phone ?? "");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
-
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState("");
-  const [passwordSuccess, setPasswordSuccess] = useState("");
 
   const saveProfile = async (event: FormEvent) => {
     event.preventDefault();
@@ -71,32 +65,6 @@ export function ProfilePanel({
       setProfileError(err instanceof Error ? err.message : "Unable to save your profile.");
     } finally {
       setSavingProfile(false);
-    }
-  };
-
-  const savePassword = async (event: FormEvent) => {
-    event.preventDefault();
-    setPasswordError("");
-    setPasswordSuccess("");
-    const problem = newPasswordError(newPassword);
-    if (!currentPassword) {
-      setPasswordError("Enter your current password.");
-      return;
-    }
-    if (problem) {
-      setPasswordError(problem);
-      return;
-    }
-    setSavingPassword(true);
-    try {
-      await changePassword(currentPassword, newPassword);
-      setCurrentPassword("");
-      setNewPassword("");
-      setPasswordSuccess("Password changed. Other devices have been signed out.");
-    } catch (err) {
-      setPasswordError(err instanceof Error ? err.message : "Unable to change your password.");
-    } finally {
-      setSavingPassword(false);
     }
   };
 
@@ -145,47 +113,9 @@ export function ProfilePanel({
         </CardContent>
       </Card>
 
-      {allowPasswordChange ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">
-              <h2>Password</h2>
-            </CardTitle>
-            <CardDescription>Changing your password signs out your other devices.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form className="space-y-4" onSubmit={(e) => void savePassword(e)} noValidate>
-              <Feedback error={passwordError} success={passwordSuccess} />
-              <div className="space-y-2">
-                <Label htmlFor="profile-current-password">Current password</Label>
-                <PasswordInput
-                  id="profile-current-password"
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  disabled={savingPassword}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="profile-new-password">New password</Label>
-                <PasswordInput
-                  id="profile-new-password"
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  disabled={savingPassword}
-                />
-                <p className="text-xs text-muted-foreground">
-                  At least 10 characters, with a letter and a number.
-                </p>
-              </div>
-              <Button type="submit" variant="outline" disabled={savingPassword}>
-                {savingPassword ? "Changing…" : "Change password"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      ) : (
+      {passwordMode === "change" ? (
+        <PasswordChangeCard />
+      ) : passwordMode === "managed" ? (
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">
@@ -196,7 +126,88 @@ export function ProfilePanel({
             </CardDescription>
           </CardHeader>
         </Card>
-      )}
+      ) : null}
     </div>
   );
+}
+
+function PasswordChangeCard() {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+
+  const savePassword = async (event: FormEvent) => {
+    event.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
+    const problem = newPasswordError(newPassword);
+    if (!currentPassword) {
+      setPasswordError("Enter your current password.");
+      return;
+    }
+    if (problem) {
+      setPasswordError(problem);
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setPasswordSuccess("Password changed. Other devices have been signed out.");
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : "Unable to change your password.");
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">
+          <h2>Change Password</h2>
+        </CardTitle>
+        <CardDescription>Changing your password signs out your other devices.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="space-y-4" onSubmit={(e) => void savePassword(e)} noValidate>
+          <Feedback error={passwordError} success={passwordSuccess} />
+          <div className="space-y-2">
+            <Label htmlFor="profile-current-password">Current password</Label>
+            <PasswordInput
+              id="profile-current-password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              disabled={savingPassword}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="profile-new-password">New password</Label>
+            <PasswordInput
+              id="profile-new-password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              disabled={savingPassword}
+            />
+            <p className="text-xs text-muted-foreground">
+              At least 10 characters, with a letter and a number.
+            </p>
+          </div>
+          <Button type="submit" variant="outline" disabled={savingPassword}>
+            {savingPassword ? "Changing…" : "Change password"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Standalone password change panel for use in tabbed account views. */
+export function PasswordPanel({ user: _user }: { user: SessionUser }) {
+  return <PasswordChangeCard />;
 }

@@ -21,6 +21,9 @@ export interface SessionUser {
   permissions: string[];
   companyName: string | null;
   companyDomain: string | null;
+  preferredArea: string | null;
+  monthlyBudget: string | null;
+  dailyBudgetBand: string | null;
   invitationPending: boolean;
   invitationExpiresAt: string | null;
   lastLoginAt: string | null;
@@ -100,7 +103,13 @@ export async function registerCustomer(input: {
   );
 }
 
-export async function updateProfile(input: { name?: string; phone?: string | null }) {
+export async function updateProfile(input: {
+  name?: string;
+  phone?: string | null;
+  preferredArea?: string | null;
+  monthlyBudget?: string | null;
+  dailyBudgetBand?: string | null;
+}) {
   return expectUser(
     await apiJson<{ user?: unknown }>("/api/auth/me", {
       method: "PATCH",

@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { Building2, LayoutDashboard, ShieldCheck, UserRound } from "lucide-react";
+import {
+  Building2,
+  CalendarDays,
+  Inbox,
+  LayoutDashboard,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PropertiesPage } from "@/features/admin/properties-page";
@@ -11,6 +18,8 @@ import { useSessionUser } from "@/features/auth/session";
 const staffNav: PortalNavItem[] = [
   { to: "/staff", label: "Overview", icon: LayoutDashboard, exact: true },
   { to: "/staff/properties", label: "Properties", icon: Building2, permission: "properties.read" },
+  { to: "/staff/inventory", label: "Inventory", icon: CalendarDays, permission: "inventory.read" },
+  { to: "/staff/enquiries", label: "Enquiries", icon: Inbox, permission: "enquiries.read" },
   { to: "/staff/profile", label: "Profile", icon: UserRound },
 ];
 
@@ -67,14 +76,33 @@ export function StaffOverviewPage() {
             <CardDescription>Areas you can open with your current permissions.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {user.permissions.includes("properties.read") ? (
+            {user.permissions.includes("properties.read") && (
               <Button asChild>
                 <Link to="/staff/properties">
                   <Building2 className="h-4 w-4" />
                   Properties
                 </Link>
               </Button>
-            ) : (
+            )}
+            {user.permissions.includes("inventory.read") && (
+              <Button asChild variant="outline">
+                <Link to="/staff/inventory">
+                  <CalendarDays className="h-4 w-4" />
+                  Inventory
+                </Link>
+              </Button>
+            )}
+            {user.permissions.includes("enquiries.read") && (
+              <Button asChild variant="outline">
+                <Link to="/staff/enquiries">
+                  <Inbox className="h-4 w-4" />
+                  Enquiries
+                </Link>
+              </Button>
+            )}
+            {!["properties.read", "inventory.read", "enquiries.read"].some((p) =>
+              user.permissions.includes(p),
+            ) && (
               <p className="text-sm text-muted-foreground">No workspace is available to you yet.</p>
             )}
           </CardContent>
@@ -103,6 +131,7 @@ export function StaffPropertiesPage() {
       <PropertiesPage
         canWrite={user.permissions.includes("properties.write")}
         canManageAmenities={user.permissions.includes("amenities.write")}
+        canAssignOwner={user.permissions.includes("properties.write")}
       />
     </div>
   );
@@ -113,7 +142,7 @@ export function StaffProfilePage() {
   return (
     <>
       <PortalHeading title="Your profile" description="Update your contact details." />
-      <ProfilePanel user={user} onUpdated={setUser} allowPasswordChange={false} />
+      <ProfilePanel user={user} onUpdated={setUser} passwordMode="managed" />
     </>
   );
 }

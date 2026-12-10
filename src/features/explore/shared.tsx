@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowRight,
   Heart,
@@ -19,6 +19,8 @@ import {
   Route,
   Building,
   UserRound,
+  LogOut,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-logo";
@@ -29,13 +31,41 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { fetchSession, signOut, type SessionUser } from "@/features/auth/api";
+import { ROLE_TO_PORTAL, PORTALS } from "@/features/auth/portals";
 import { RequestAction } from "./request-action";
 import { useDemo } from "./demo-state";
 import { money, contactLink, type Stay, type SearchValues, searchDefaults } from "./inventory";
 
+function useExploreSession() {
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [checked, setChecked] = useState(false);
+  const navigate = useNavigate();
+  useEffect(() => {
+    void fetchSession().then((s) => {
+      setUser(s.status === "authenticated" ? s.user : null);
+      setChecked(true);
+    });
+  }, []);
+  const logout = useCallback(async () => {
+    await signOut();
+    setUser(null);
+    void navigate({ to: "/login", replace: true });
+  }, [navigate]);
+  return { user, checked, logout };
+}
+
 export function ExploreShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { state, storageError } = useDemo();
+  const { user: sessionUser, checked: sessionChecked, logout } = useExploreSession();
   const [menu, setMenu] = useState(false);
   const [support, setSupport] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -116,17 +146,53 @@ export function ExploreShell({ children }: { children: ReactNode }) {
                 <Heart />
               </Link>
             </Button>
-            <Button variant="outline" className="desktop-only" asChild>
-              <Link to="/explore/trips">
-                <BriefcaseBusiness /> My trips
-              </Link>
-            </Button>
-            <Button variant="ghost" className="desktop-only" asChild>
-              {/* Signed-in users are sent on from /login to their own account or dashboard. */}
-              <Link to="/login" aria-label="Sign in or open your account">
-                <UserRound /> Sign in
-              </Link>
-            </Button>
+            {sessionChecked && sessionUser ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="desktop-only">
+                    <UserRound /> My account <ChevronDown className="h-3 w-3" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem asChild>
+                    <Link to="/account" search={{ view: "profile" }}>
+                      My Profile
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/account" search={{ view: "password" }}>
+                      Change Password
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/account" search={{ view: "preferences" }}>
+                      Stay Preferences
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/account" search={{ view: "requests" }}>
+                      My Stay Requests
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/explore/trips">My Trips</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/explore/saved">Saved Properties</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => void logout()}>
+                    <LogOut className="h-4 w-4" /> Sign out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : sessionChecked ? (
+              <Button variant="ghost" className="desktop-only" asChild>
+                <Link to="/login" aria-label="Sign in or open your account">
+                  <UserRound /> Sign in
+                </Link>
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="icon"
@@ -204,16 +270,53 @@ export function ExploreShell({ children }: { children: ReactNode }) {
                 <Building aria-hidden="true" />
                 <span>List your space</span>
               </Link>
-              <Link
-                to="/login"
-                className="mobile-menu-link"
-                data-active={path === "/login" || path === "/account"}
-                aria-current={path === "/login" ? "page" : undefined}
-                onClick={() => setMenu(false)}
-              >
-                <UserRound aria-hidden="true" />
-                <span>Sign in / Account</span>
-              </Link>
+              {sessionUser ? (
+                <>
+                  <Link
+                    to="/account"
+                    search={{ view: "profile" }}
+                    className="mobile-menu-link"
+                    data-active={path === "/account"}
+                    aria-current={path === "/account" ? "page" : undefined}
+                    onClick={() => setMenu(false)}
+                  >
+                    <UserRound aria-hidden="true" />
+                    <span>My account</span>
+                  </Link>
+                  <Link
+                    to="/explore/trips"
+                    className="mobile-menu-link"
+                    data-active={path.includes("/trips")}
+                    aria-current={path.includes("/trips") ? "page" : undefined}
+                    onClick={() => setMenu(false)}
+                  >
+                    <BriefcaseBusiness aria-hidden="true" />
+                    <span>My trips</span>
+                  </Link>
+                  <button
+                    type="button"
+                    className="mobile-menu-link"
+                    onClick={() => {
+                      setMenu(false);
+                      void logout();
+                    }}
+                  >
+                    <LogOut aria-hidden="true" />
+                    <span>Sign out</span>
+                  </button>
+                </>
+              ) : (
+                <Link
+                  to="/login"
+                  className="mobile-menu-link"
+                  data-active={path === "/login"}
+                  aria-current={path === "/login" ? "page" : undefined}
+                  onClick={() => setMenu(false)}
+                >
+                  <UserRound aria-hidden="true" />
+                  <span>Sign in</span>
+                </Link>
+              )}
             </nav>
           )}
         </div>
@@ -271,20 +374,20 @@ export function ExploreShell({ children }: { children: ReactNode }) {
           <Heart />
           <span>Saved</span>
         </Link>
-        <Link to="/explore/trips" data-active={path.includes("/trips")}>
-          <BriefcaseBusiness />
-          <span>Trips</span>
+        {sessionUser ? (
+          <Link to="/explore/trips" data-active={path.includes("/trips")}>
+            <BriefcaseBusiness />
+            <span>Trips</span>
+          </Link>
+        ) : null}
+        <Link
+          to={sessionUser ? "/account" : "/login"}
+          search={sessionUser ? { view: "profile" as const } : {}}
+          data-active={path === "/account" || path === "/login"}
+        >
+          <UserRound />
+          <span>{sessionUser ? "Account" : "Sign in"}</span>
         </Link>
-        <Button variant="ghost" asChild>
-          <a
-            href={contactLink(undefined, undefined, "Support enquiry")}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <MessageCircle />
-            <span>Messages</span>
-          </a>
-        </Button>
       </nav>
       <SupportDialog open={support} onOpenChange={setSupport} />
     </>

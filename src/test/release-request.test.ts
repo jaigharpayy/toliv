@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { addNights, buildWhatsAppUrl, canonicalListingUrl, cleanPropertyLink, contactLink, dateError, inventory, nights, requestError, searchDefaults, stayConfig } from '@/features/explore/inventory';
+import { addNights, buildWhatsAppUrl, canonicalListingUrl, cleanPropertyLink, contactLink, dateError, allStays, nights, requestError, searchDefaults, stayConfig } from '@/features/explore/inventory';
 
 const TODAY = '2026-12-05';
 const FROM = '2027-01-05';
-function stay() { const value=inventory.find(s=>s.id==='bellavent-coed'); if(!value) throw new Error('Missing sourced property'); return value; }
+function stay() { const value=allStays().find(s=>s.id==='bellavent-coed'); if(!value) throw new Error('Missing sourced property'); return value; }
 describe('final release duration rules', () => {
  it.each([4,29])('rejects %i nights', count=>expect(dateError(FROM,addNights(FROM,count),5,TODAY)).not.toBe(''));
  it.each(Array.from({length:24},(_,i)=>i+5))('accepts integer %i nights', count=>expect(dateError(FROM,addNights(FROM,count),5,TODAY)).toBe(''));
@@ -34,7 +34,7 @@ describe('explicit WhatsApp handoff',()=>{
   expect(text).not.toContain('Phone:');expect(text).not.toContain('Name:');expect(text).toContain(canonicalListingUrl('bellavent-coed'));
  });
  it('rejects non-HTTPS property links',()=>expect(cleanPropertyLink('javascript:alert(1)')).toBe(''));
- it.each(inventory.filter(s=>s.kind==='property').map(s=>[s.id,s] as const))('ties %s price and photographs to its own source',(_id,s)=>{
+ it.each(allStays().filter(s=>s.kind==='property').map(s=>[s.id,s] as const))('ties %s price and photographs to its own source',(_id,s)=>{
   expect(s.monthlyBand).toEqual([12000,17000]);expect(s.monthlyTier).toBe('BASIC PLUS');
   expect(s.images.every(photo=>photo.matchedHeading.toLowerCase().replace(/\s+/g,' ').includes(s.name.toLowerCase()))).toBe(true);
  });

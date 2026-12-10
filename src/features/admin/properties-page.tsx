@@ -1,5 +1,9 @@
+import { photoSrc } from "@/features/admin/properties-api";
+import { listUsers } from "./users-api";
+import { PropertyForm } from "./property-form";
+import { buildPayload, emptyDraft, toDraft, type PropertyDraft } from "./property-draft";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -8,7 +12,6 @@ import {
   Plus,
   RefreshCw,
   SlidersHorizontal,
-  Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,247 +23,23 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { ActionIcon, CreateButton, Empty, Field, Money, PageHeading, Status, Table } from "./ui";
+import { ActionIcon, CreateButton, Empty, Money, PageHeading, Status, Table } from "./ui";
 import {
   archiveAdminProperty,
   createAdminAmenity,
   createAdminProperty,
-  GENDER_POLICIES,
   GENDER_POLICY_LABELS,
   listAdminAmenities,
   listAdminProperties,
   PROPERTY_STATUSES,
-  ROOM_OPTIONS,
   ROOM_OPTION_LABELS,
   updateAdminAmenity,
   updateAdminProperty,
   type AdminAmenity,
   type AdminProperty,
   type AdminPropertyFilters,
-  type GenderPolicy,
-  type PropertyPhoto,
   type PropertyStatus,
-  type PropertyUpsertInput,
-  type RoomOption,
 } from "./properties-api";
-
-interface PropertyDraft {
-  id?: string;
-  slug: string;
-  name: string;
-  locality: string;
-  zone: string;
-  address: string;
-  landmark: string;
-  description: string;
-  genderPolicy: GenderPolicy;
-  roomOptions: RoomOption[];
-  highlights: string[];
-  houseRules: string[];
-  checkInOutPolicy: string[];
-  depositTerms: string[];
-  cancellationTerms: string[];
-  monthlyTier: string;
-  monthlyMin: string;
-  monthlyMax: string;
-  photos: PropertyPhoto[];
-  amenityIds: string[];
-  status: PropertyStatus;
-  statusReason: string;
-}
-
-function emptyDraft(): PropertyDraft {
-  return {
-    slug: "",
-    name: "",
-    locality: "",
-    zone: "East",
-    address: "",
-    landmark: "",
-    description: "",
-    genderPolicy: "COED",
-    roomOptions: ["PRIVATE"],
-    highlights: [],
-    houseRules: [],
-    checkInOutPolicy: [],
-    depositTerms: [],
-    cancellationTerms: [],
-    monthlyTier: "",
-    monthlyMin: "",
-    monthlyMax: "",
-    photos: [],
-    amenityIds: [],
-    status: "DRAFT",
-    statusReason: "",
-  };
-}
-
-function toDraft(p: AdminProperty): PropertyDraft {
-  return {
-    id: p.id,
-    slug: p.slug,
-    name: p.name,
-    locality: p.locality,
-    zone: p.zone,
-    address: p.address ?? "",
-    landmark: p.landmark ?? "",
-    description: p.description ?? "",
-    genderPolicy: p.genderPolicy,
-    roomOptions: [...p.roomOptions],
-    highlights: [...p.highlights],
-    houseRules: [...p.houseRules],
-    checkInOutPolicy: [...p.checkInOutPolicy],
-    depositTerms: [...p.depositTerms],
-    cancellationTerms: [...p.cancellationTerms],
-    monthlyTier: p.monthlyTier ?? "",
-    monthlyMin: p.monthlyMin === null ? "" : String(p.monthlyMin),
-    monthlyMax: p.monthlyMax === null ? "" : String(p.monthlyMax),
-    photos: p.photos.map((photo) => ({ ...photo })),
-    amenityIds: p.amenities.map((a) => a.id),
-    status: p.status,
-    statusReason: p.statusReason ?? "",
-  };
-}
-
-function parseOptionalInt(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : NaN;
-}
-
-function buildPayload(draft: PropertyDraft): PropertyUpsertInput {
-  const name = draft.name.trim();
-  const locality = draft.locality.trim();
-  const zone = draft.zone.trim();
-  if (name.length < 2 || locality.length < 2 || zone.length < 2) {
-    throw new Error("Name, locality, and zone must each be at least 2 characters.");
-  }
-  if (draft.roomOptions.length === 0) {
-    throw new Error("Select at least one room option.");
-  }
-
-  const monthlyMin = parseOptionalInt(draft.monthlyMin);
-  const monthlyMax = parseOptionalInt(draft.monthlyMax);
-  if (Number.isNaN(monthlyMin) || Number.isNaN(monthlyMax)) {
-    throw new Error("Monthly min and max must be non-negative whole numbers.");
-  }
-  if (monthlyMin !== null && monthlyMax !== null && monthlyMin > monthlyMax) {
-    throw new Error("Monthly minimum cannot exceed monthly maximum.");
-  }
-
-  if (
-    (draft.status === "REJECTED" || draft.status === "DISABLED") &&
-    !draft.statusReason.trim()
-  ) {
-    throw new Error(`Provide a reason when setting status to ${draft.status}.`);
-  }
-
-  if (draft.photos.some((photo) => !photo.alt.trim())) {
-    throw new Error("Every uploaded photo requires alt text.");
-  }
-
-  const slug = draft.slug.trim().toLowerCase();
-  return {
-    ...(slug ? { slug } : {}),
-    name,
-    locality,
-    zone,
-    address: draft.address.trim() || null,
-    landmark: draft.landmark.trim() || null,
-    description: draft.description.trim() || null,
-    genderPolicy: draft.genderPolicy,
-    roomOptions: draft.roomOptions,
-    highlights: draft.highlights,
-    houseRules: draft.houseRules,
-    checkInOutPolicy: draft.checkInOutPolicy,
-    depositTerms: draft.depositTerms,
-    cancellationTerms: draft.cancellationTerms,
-    monthlyTier: draft.monthlyTier.trim() || null,
-    monthlyMin,
-    monthlyMax,
-    photos: draft.photos.map((photo, index) => ({
-      id: photo.id,
-      data: photo.data,
-      alt: photo.alt.trim(),
-      order: index,
-    })),
-    amenityIds: draft.amenityIds,
-    status: draft.status,
-    statusReason: draft.statusReason.trim() || null,
-  };
-}
-
-function StringListEditor({
-  label,
-  placeholder,
-  values,
-  onChange,
-}: {
-  label: string;
-  placeholder: string;
-  values: string[];
-  onChange: (next: string[]) => void;
-}) {
-  const [entry, setEntry] = useState("");
-
-  const addItem = () => {
-    const trimmed = entry.trim();
-    if (trimmed.length < 2) return;
-    onChange([...values, trimmed]);
-    setEntry("");
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      addItem();
-    }
-  };
-
-  return (
-    <div className="ops-field">
-      <span>
-        {label} ({values.length})
-      </span>
-      <div className="flex gap-2">
-        <Input
-          aria-label={label}
-          placeholder={placeholder}
-          value={entry}
-          onChange={(e) => setEntry(e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-        <Button type="button" variant="outline" size="sm" onClick={addItem}>
-          Add
-        </Button>
-      </div>
-      {values.length > 0 && (
-        <ul className="space-y-1.5 pt-1">
-          {values.map((item, idx) => (
-            <li
-              key={`${idx}-${item}`}
-              className="flex items-center justify-between gap-2 rounded border bg-muted/40 px-2.5 py-1.5 text-xs"
-            >
-              <span className="break-words">{item}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 shrink-0"
-                aria-label={`Remove ${item}`}
-                onClick={() => onChange(values.filter((_, i) => i !== idx))}
-              >
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 function AmenitiesManagerDialog({
   open,
@@ -348,7 +127,10 @@ function AmenitiesManagerDialog({
           </div>
           <div className="divide-y rounded border">
             {amenities.map((amenity) => (
-              <div key={amenity.id} className="flex items-center justify-between gap-2 p-2.5 text-xs">
+              <div
+                key={amenity.id}
+                className="flex items-center justify-between gap-2 p-2.5 text-xs"
+              >
                 {editingId === amenity.id ? (
                   <div className="flex flex-1 items-center gap-2">
                     <Input
@@ -434,7 +216,8 @@ function LivePropertyPreview({
         <DialogHeader>
           <DialogTitle>Property record preview</DialogTitle>
           <DialogDescription>
-            Live MongoDB record ({p?.status ?? ""}) — public pages still show static catalogue until wired.
+            Live MongoDB record ({p?.status ?? ""}) — public pages still show static catalogue until
+            wired.
           </DialogDescription>
         </DialogHeader>
         {p && (
@@ -450,7 +233,7 @@ function LivePropertyPreview({
             {p.photos.length > 0 ? (
               <div className="ops-photo-grid">
                 {p.photos.map((photo) => (
-                  <img key={photo.id} src={photo.data} alt={photo.alt} />
+                  <img key={photo.id} src={photoSrc(photo)} alt={photo.alt} />
                 ))}
               </div>
             ) : (
@@ -508,7 +291,8 @@ function LivePropertyPreview({
 export function PropertiesPage({
   canWrite = true,
   canManageAmenities = true,
-}: { canWrite?: boolean; canManageAmenities?: boolean } = {}) {
+  canAssignOwner = true,
+}: { canWrite?: boolean; canManageAmenities?: boolean; canAssignOwner?: boolean } = {}) {
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState<AdminPropertyFilters>({
     q: "",
@@ -523,7 +307,6 @@ export function PropertiesPage({
   const [archiveTarget, setArchiveTarget] = useState<AdminProperty | null>(null);
   const [previewTarget, setPreviewTarget] = useState<AdminProperty | null>(null);
   const [amenitiesModalOpen, setAmenitiesModalOpen] = useState(false);
-  const [inlineAmenityName, setInlineAmenityName] = useState("");
 
   const propertiesQuery = useQuery({
     queryKey: ["admin", "properties", filters],
@@ -538,7 +321,7 @@ export function PropertiesPage({
 
   const savePropertyMutation = useMutation({
     mutationFn: async (currentDraft: PropertyDraft) => {
-      const payload = buildPayload(currentDraft);
+      const payload = buildPayload(currentDraft, canAssignOwner);
       return currentDraft.id
         ? updateAdminProperty(currentDraft.id, payload)
         : createAdminProperty(payload);
@@ -584,85 +367,17 @@ export function PropertiesPage({
   const amenities = amenitiesQuery.data ?? [];
   const activeAmenities = amenities.filter((a) => a.isActive);
 
-  const toggleRoomOption = (option: RoomOption) => {
-    if (!draft) return;
-    const exists = draft.roomOptions.includes(option);
-    const next = exists
-      ? draft.roomOptions.filter((x) => x !== option)
-      : [...draft.roomOptions, option];
-    setDraft({ ...draft, roomOptions: next });
-  };
-
-  const toggleAmenityId = (amenityId: string) => {
-    if (!draft) return;
-    const exists = draft.amenityIds.includes(amenityId);
-    const next = exists
-      ? draft.amenityIds.filter((x) => x !== amenityId)
-      : [...draft.amenityIds, amenityId];
-    setDraft({ ...draft, amenityIds: next });
-  };
-
-  const addInlineAmenity = async () => {
-    const trimmed = inlineAmenityName.trim();
-    if (trimmed.length < 2) {
-      setFormError("Custom amenity name must be at least 2 characters.");
-      return;
-    }
-    setFormError("");
-    try {
-      const created = await createAmenityMutation.mutateAsync(trimmed);
-      setInlineAmenityName("");
-      setDraft((current) =>
-        current && !current.amenityIds.includes(created.id)
-          ? { ...current, amenityIds: [...current.amenityIds, created.id] }
-          : current,
-      );
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to create custom amenity.");
-    }
-  };
-
-  const handlePhotoUpload = async (files: FileList | null) => {
-    if (!files || !draft) return;
-    const rejected: string[] = [];
-    const accepted: PropertyPhoto[] = [];
-
-    for (const file of Array.from(files)) {
-      if (draft.photos.length + accepted.length >= 10) {
-        rejected.push(`${file.name} (max 10 photos)`);
-        continue;
-      }
-      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-        rejected.push(`${file.name} (only PNG/JPEG/WebP)`);
-        continue;
-      }
-      if (file.size > 2_000_000) {
-        rejected.push(`${file.name} (exceeds 2 MB)`);
-        continue;
-      }
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
-        reader.readAsDataURL(file);
-      });
-      accepted.push({
-        id: crypto.randomUUID(),
-        data,
-        alt: file.name.replace(/\.[^.]+$/, ""),
-        order: draft.photos.length + accepted.length,
-      });
-    }
-
-    if (accepted.length > 0) {
-      setDraft((current) =>
-        current ? { ...current, photos: [...current.photos, ...accepted] } : null,
-      );
-    }
-    if (rejected.length > 0) {
-      setFormError(`Skipped: ${rejected.join(", ")}`);
-    }
-  };
+  const propertyAmenities = amenities;
+  const knownLocalities = Array.from(new Set(properties.map((p) => p.locality))).sort();
+  const knownZones = Array.from(new Set(properties.map((p) => p.zone))).sort();
+  const ownersQuery = useQuery({
+    queryKey: ["admin", "users", "owners"],
+    queryFn: () => listUsers({ role: "PROPERTY_OWNER" }),
+    enabled: canAssignOwner && Boolean(draft),
+  });
+  const owners = (ownersQuery.data ?? [])
+    .filter((u) => u.isActive)
+    .map((u) => ({ id: u.id, name: u.name, email: u.email }));
 
   return (
     <>
@@ -673,11 +388,7 @@ export function PropertiesPage({
         action={
           <div className="flex flex-wrap gap-2">
             {canManageAmenities && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAmenitiesModalOpen(true)}
-              >
+              <Button type="button" variant="outline" onClick={() => setAmenitiesModalOpen(true)}>
                 <SlidersHorizontal />
                 Manage amenities
               </Button>
@@ -793,7 +504,17 @@ export function PropertiesPage({
           Loading properties from MongoDB…
         </p>
       ) : properties.length > 0 ? (
-        <Table headers={["Property", "Locality / Zone", "Rooms & Policy", "Monthly Band", "Amenities", "Status", "Actions"]}>
+        <Table
+          headers={[
+            "Property",
+            "Locality / Zone",
+            "Rooms & Policy",
+            "Monthly Band",
+            "Amenities",
+            "Status",
+            "Actions",
+          ]}
+        >
           {properties.map((p) => (
             <tr key={p.id}>
               <td>
@@ -816,7 +537,12 @@ export function PropertiesPage({
               </td>
               <td>
                 {p.amenities.length} linked
-                <small>{p.amenities.slice(0, 3).map((a) => a.name).join(", ")}</small>
+                <small>
+                  {p.amenities
+                    .slice(0, 3)
+                    .map((a) => a.name)
+                    .join(", ")}
+                </small>
               </td>
               <td>
                 <Status>{p.archived ? "Archived" : p.status}</Status>
@@ -872,290 +598,32 @@ export function PropertiesPage({
         <DialogContent className="ops-dialog ops-dialog-wide">
           <DialogHeader>
             <DialogTitle>{draft?.id ? "Edit property" : "Create property"}</DialogTitle>
-            <DialogDescription>
-              Saves directly to MongoDB via Express API.
-            </DialogDescription>
+            <DialogDescription>Saves directly to MongoDB via Express API.</DialogDescription>
           </DialogHeader>
           {draft && (
-            <>
-              <div className="ops-editor-body space-y-5">
-                {formError && (
-                  <p className="ops-feedback error" role="alert">
-                    {formError}
-                  </p>
-                )}
-
-                <div className="ops-form-grid">
-                  <Field label="Property name *">
-                    <Input
-                      aria-label="Property name"
-                      value={draft.name}
-                      onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Slug (optional, auto-generated if empty)">
-                    <Input
-                      aria-label="Slug"
-                      placeholder="bellavent-coed"
-                      value={draft.slug}
-                      onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Locality *">
-                    <Input
-                      aria-label="Locality"
-                      value={draft.locality}
-                      onChange={(e) => setDraft({ ...draft, locality: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Zone *">
-                    <Input
-                      aria-label="Zone"
-                      value={draft.zone}
-                      onChange={(e) => setDraft({ ...draft, zone: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Address">
-                    <Input
-                      aria-label="Address"
-                      value={draft.address}
-                      onChange={(e) => setDraft({ ...draft, address: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Landmark">
-                    <Input
-                      aria-label="Landmark"
-                      value={draft.landmark}
-                      onChange={(e) => setDraft({ ...draft, landmark: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Gender policy">
-                    <select
-                      aria-label="Gender policy"
-                      value={draft.genderPolicy}
-                      onChange={(e) =>
-                        setDraft({ ...draft, genderPolicy: e.target.value as GenderPolicy })
-                      }
-                    >
-                      {GENDER_POLICIES.map((gp) => (
-                        <option key={gp} value={gp}>
-                          {GENDER_POLICY_LABELS[gp]}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Status">
-                    <select
-                      aria-label="Status"
-                      value={draft.status}
-                      onChange={(e) =>
-                        setDraft({ ...draft, status: e.target.value as PropertyStatus })
-                      }
-                    >
-                      {PROPERTY_STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Monthly PG tier">
-                    <Input
-                      aria-label="Monthly PG tier"
-                      placeholder="e.g. BASIC PLUS"
-                      value={draft.monthlyTier}
-                      onChange={(e) => setDraft({ ...draft, monthlyTier: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Status reason (required for REJECTED / DISABLED)">
-                    <Input
-                      aria-label="Status reason"
-                      placeholder="Reason if rejected or disabled"
-                      value={draft.statusReason}
-                      onChange={(e) => setDraft({ ...draft, statusReason: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Monthly minimum (INR)">
-                    <Input
-                      aria-label="Monthly minimum"
-                      type="number"
-                      min="0"
-                      value={draft.monthlyMin}
-                      onChange={(e) => setDraft({ ...draft, monthlyMin: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Monthly maximum (INR)">
-                    <Input
-                      aria-label="Monthly maximum"
-                      type="number"
-                      min="0"
-                      value={draft.monthlyMax}
-                      onChange={(e) => setDraft({ ...draft, monthlyMax: e.target.value })}
-                    />
-                  </Field>
-                </div>
-
-                <Field label="Description">
-                  <Textarea
-                    aria-label="Description"
-                    value={draft.description}
-                    onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                  />
-                </Field>
-
-                <div className="ops-field">
-                  <span>Room options *</span>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {ROOM_OPTIONS.map((option) => (
-                      <label key={option} className="ops-check">
-                        <input
-                          type="checkbox"
-                          checked={draft.roomOptions.includes(option)}
-                          onChange={() => toggleRoomOption(option)}
-                        />
-                        {ROOM_OPTION_LABELS[option]}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="ops-field">
-                  <span>Amenities ({draft.amenityIds.length} selected)</span>
-                  {amenitiesQuery.isLoading ? (
-                    <small>Loading amenities…</small>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {activeAmenities.map((amenity) => (
-                        <label key={amenity.id} className="ops-check">
-                          <input
-                            type="checkbox"
-                            checked={draft.amenityIds.includes(amenity.id)}
-                            onChange={() => toggleAmenityId(amenity.id)}
-                          />
-                          {amenity.name}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                  <div className="flex gap-2 pt-2">
-                    <Input
-                      aria-label="Add custom amenity"
-                      placeholder="Add custom amenity (e.g. Balcony)"
-                      value={inlineAmenityName}
-                      onChange={(e) => setInlineAmenityName(e.target.value)}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={createAmenityMutation.isPending}
-                      onClick={() => void addInlineAmenity()}
-                    >
-                      <Plus /> Add amenity
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="ops-form-grid">
-                  <StringListEditor
-                    label="Highlights"
-                    placeholder="e.g. Meals Too"
-                    values={draft.highlights}
-                    onChange={(highlights) => setDraft({ ...draft, highlights })}
-                  />
-                  <StringListEditor
-                    label="House rules"
-                    placeholder="e.g. Quiet hours after 11 PM"
-                    values={draft.houseRules}
-                    onChange={(houseRules) => setDraft({ ...draft, houseRules })}
-                  />
-                  <StringListEditor
-                    label="Check-in / out policy"
-                    placeholder="e.g. Check-in 12:00 PM"
-                    values={draft.checkInOutPolicy}
-                    onChange={(checkInOutPolicy) => setDraft({ ...draft, checkInOutPolicy })}
-                  />
-                  <StringListEditor
-                    label="Deposit terms"
-                    placeholder="e.g. 1 month refundable deposit"
-                    values={draft.depositTerms}
-                    onChange={(depositTerms) => setDraft({ ...draft, depositTerms })}
-                  />
-                  <StringListEditor
-                    label="Cancellation terms"
-                    placeholder="e.g. 7 days notice before check-in"
-                    values={draft.cancellationTerms}
-                    onChange={(cancellationTerms) => setDraft({ ...draft, cancellationTerms })}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Field label="Photos (PNG / JPEG / WebP base64, max 2 MB each, up to 10)">
-                    <Input
-                      aria-label="Upload property photos"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      multiple
-                      onChange={(e) => void handlePhotoUpload(e.target.files)}
-                    />
-                  </Field>
-                  {draft.photos.length > 0 && (
-                    <div className="ops-photo-grid">
-                      {draft.photos.map((photo) => (
-                        <div key={photo.id}>
-                          <img src={photo.data} alt={photo.alt || "Property photo"} />
-                          <Input
-                            aria-label="Photo alt text"
-                            placeholder="Photo alt text *"
-                            value={photo.alt}
-                            onChange={(e) =>
-                              setDraft({
-                                ...draft,
-                                photos: draft.photos.map((x) =>
-                                  x.id === photo.id ? { ...x, alt: e.target.value } : x,
-                                ),
-                              })
-                            }
-                          />
-                          <ActionIcon
-                            title="Remove photo"
-                            onClick={() =>
-                              setDraft({
-                                ...draft,
-                                photos: draft.photos.filter((x) => x.id !== photo.id),
-                              })
-                            }
-                          >
-                            <Trash2 />
-                          </ActionIcon>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="ops-editor-footer">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setDraft(null)}
-                  disabled={savePropertyMutation.isPending}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  disabled={savePropertyMutation.isPending}
-                  onClick={() => {
-                    setFormError("");
-                    savePropertyMutation.mutate(draft);
-                  }}
-                >
-                  {savePropertyMutation.isPending ? "Saving…" : "Save property"}
-                </Button>
-              </div>
-            </>
+            <PropertyForm
+              key={draft.id ?? "new"}
+              draft={draft}
+              setDraft={(update) => setDraft((current) => (current ? update(current) : current))}
+              amenities={propertyAmenities}
+              amenitiesLoading={amenitiesQuery.isLoading}
+              owners={owners}
+              ownersState={
+                ownersQuery.isError ? "error" : ownersQuery.isSuccess ? "ready" : "loading"
+              }
+              canAssignOwner={canAssignOwner}
+              knownLocalities={knownLocalities}
+              knownZones={knownZones}
+              onCreateAmenity={async (name) => (await createAmenityMutation.mutateAsync(name)).id}
+              creatingAmenity={createAmenityMutation.isPending}
+              saving={savePropertyMutation.isPending}
+              error={formError}
+              onSave={() => {
+                setFormError("");
+                savePropertyMutation.mutate(draft);
+              }}
+              onCancel={() => setDraft(null)}
+            />
           )}
         </DialogContent>
       </Dialog>
@@ -1181,7 +649,10 @@ export function PropertiesPage({
         }}
       />
 
-      <Dialog open={Boolean(archiveTarget)} onOpenChange={(next) => !next && setArchiveTarget(null)}>
+      <Dialog
+        open={Boolean(archiveTarget)}
+        onOpenChange={(next) => !next && setArchiveTarget(null)}
+      >
         <DialogContent className="ops-dialog">
           <DialogHeader>
             <DialogTitle>

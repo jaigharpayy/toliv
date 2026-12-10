@@ -3,6 +3,9 @@ import { Router } from "express";
 import { prisma } from "../db/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
+import { inventoryQuerySchema } from "../schemas/unit.schema.js";
+import { loadInventory } from "../services/inventory.js";
+import { todayIso } from "../utils/dates.js";
 import { objectIdSchema } from "../utils/slug.js";
 import { formatProperty, propertyInclude } from "./properties.routes.js";
 
@@ -28,4 +31,23 @@ ownerRouter.get("/properties/:id", async (req, res) => {
   // Another owner's property is indistinguishable from a missing one.
   if (!row) throw new HttpError(404, "NOT_FOUND", "Property not found");
   res.status(200).json({ property: formatProperty(row, false) });
+});
+
+/** Read-only room/bed configuration and calendar for the owner's own properties. */
+ownerRouter.get("/inventory", async (req, res) => {
+  const query = inventoryQuerySchema.parse(req.query);
+  const inventory = await loadInventory(
+    {
+      property: { ownerId: req.authUser!.id, archived: false },
+      ...(query.propertyId ? { propertyId: query.propertyId } : {}),
+      ...(query.unitId ? { id: query.unitId } : {}),
+    },
+    query.from ?? todayIso(),
+    query.days,
+  );
+  // Block reasons are internal operations notes; owners see quantities and states only.
+  res.status(200).json({
+    ...inventory,
+    units: inventory.units.map(({ blocks: _blocks, ...unit }) => unit),
+  });
 });

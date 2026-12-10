@@ -140,6 +140,7 @@ function RootComponent() {
       s.location.pathname === "/admin" ||
       s.location.pathname.startsWith("/admin/") ||
       s.location.pathname === "/stay-request" ||
+      s.location.pathname === "/login" ||
       // Role portals render their own protected layouts outside the customer shell.
       /^\/(staff|owner|corporate)(\/|$)/.test(s.location.pathname),
   });

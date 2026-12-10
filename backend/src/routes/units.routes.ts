@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
+import { hasPermission } from "../auth/permissions.js";
 import { requireOperations } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import {
@@ -8,7 +9,9 @@ import {
   unitQuerySchema,
   updateUnitSchema,
 } from "../schemas/unit.schema.js";
-import { todayIso } from "../utils/dates.js";
+import { UnitBlockState } from "@prisma/client";
+import { withUnitLock } from "../services/inventory.js";
+import { listDates, nightsBetween, todayIso } from "../utils/dates.js";
 import { objectIdSchema } from "../utils/slug.js";
 
 const unitInclude = {
@@ -112,40 +115,82 @@ adminUnitsRouter.patch("/:id", async (req, res) => {
     );
   }
 
-  if (input.capacity !== undefined && input.capacity < existing.capacity) {
-    const conflictingBlock = await prisma.unitBlock.findFirst({
-      where: {
-        unitId: id,
-        archived: false,
-        to: { gt: todayIso() },
-        blockedQuantity: { gt: input.capacity },
-      },
-      select: { id: true, blockedQuantity: true },
-    });
+  const unit = await withUnitLock(
+    id,
+    async (tx) => {
+      if (input.capacity !== undefined && input.capacity < existing.capacity) {
+        const blocks = await tx.unitBlock.findMany({
+          where: {
+            unitId: id,
+            archived: false,
+            state: UnitBlockState.BLOCKED,
+            to: { gt: todayIso() },
+          },
+          select: { from: true, to: true, blockedQuantity: true },
+        });
+        // Peak simultaneous blocked quantity on any future night.
+        const peak = Math.max(
+          0,
+          ...blocks.flatMap((block) =>
+            listDates(block.from, nightsBetween(block.from, block.to)).map((date) =>
+              blocks
+                .filter((b) => b.from <= date && b.to > date)
+                .reduce((sum, b) => sum + b.blockedQuantity, 0),
+            ),
+          ),
+        );
+        if (peak > input.capacity) {
+          throw new HttpError(
+            400,
+            "CAPACITY_CONFLICT",
+            `Cannot lower capacity below active block quantity (${peak})`,
+          );
+        }
+      }
 
-    if (conflictingBlock) {
-      throw new HttpError(
-        400,
-        "CAPACITY_CONFLICT",
-        `Cannot lower capacity below active block quantity (${conflictingBlock.blockedQuantity})`,
-      );
-    }
-  }
-
-  const unit = await prisma.unit.update({
-    where: { id },
-    data: {
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.roomOption !== undefined ? { roomOption: input.roomOption } : {}),
-      ...(input.kind !== undefined ? { kind: input.kind } : {}),
-      ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
-      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-      updatedById: req.authUser!.id,
+      return tx.unit.update({
+        where: { id },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.roomOption !== undefined ? { roomOption: input.roomOption } : {}),
+          ...(input.kind !== undefined ? { kind: input.kind } : {}),
+          ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          updatedById: req.authUser!.id,
+        },
+        include: unitInclude,
+      });
     },
-    include: unitInclude,
-  });
+    input.expectedRevision,
+  );
 
   res.status(200).json({ unit });
+});
+
+adminUnitsRouter.delete("/:id", async (req, res) => {
+  if (!hasPermission(req.authUser!, "units.write")) {
+    throw new HttpError(403, "FORBIDDEN", "You do not have permission to delete rooms");
+  }
+  const id = objectIdSchema.parse(req.params["id"]);
+  const existing = await prisma.unit.findUnique({ where: { id }, select: { id: true } });
+  if (!existing) {
+    throw new HttpError(404, "NOT_FOUND", "Unit not found");
+  }
+
+  await withUnitLock(id, async (tx) => {
+    const dependentBlocks = await tx.unitBlock.count({ where: { unitId: id } });
+    if (dependentBlocks > 0) {
+      throw new HttpError(
+        409,
+        "HAS_DEPENDENTS",
+        `Cannot delete: ${dependentBlocks} block record(s) reference this room. Remove all blocks first.`,
+      );
+    }
+    // Phase 3: check bookings here before allowing deletion.
+    await tx.unit.delete({ where: { id } });
+  });
+
+  res.status(200).json({ deleted: true });
 });
 
 adminUnitsRouter.patch("/:id/archive", async (req, res) => {

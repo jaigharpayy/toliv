@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Explore architecture
-- Keep sourced catalogue records in `catalogue.ts` and shared request/date/search rules in `inventory.ts`; exact quotes and date availability remain unknown so all journeys stay truthful.
+- Catalogue records live in MongoDB `properties` and reach the site through `GET /api/properties` (`catalogue.ts` store + `useCatalogue`); never hardcode property records in client code. `backend/prisma/seed-data/catalogue.json` is seed/test data only. Shared request/date/search rules stay in `inventory.ts`; exact quotes and date availability remain unknown so all journeys stay truthful.
 - Keep Explore routes as thin typed adapters; the `/explore` parent renders Outlet and shared presentation lives in feature modules to avoid duplicate shells.
 - Persist only saved IDs, comparison IDs and non-sensitive unsent plans in a versioned browser provider; never mark contact handoffs as sent because external delivery cannot be verified.
 - Store photograph assets as self-hosted pointers with matched listing heading and retrieval date; keep `sourceUrl` fields empty and never render outbound source links. Galleries must never borrow images from other properties.

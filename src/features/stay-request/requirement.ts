@@ -1,7 +1,8 @@
 import { format, isValid, parse, parseISO } from 'date-fns';
 import { addNights, dateError, iso, localityGuide, money, officialContactUrl, stayConfig } from '@/features/explore/inventory';
 import { amenityLists, depositError, depositText, type AmenitySelection } from '@/features/explore/amenities';
-import { budgetError, dailyBudgetText, estimatedTotal, type BudgetPreference } from '@/features/explore/budget';
+import { budgetError, dailyBudgetText, dailyRange, estimatedTotal, type BudgetPreference } from '@/features/explore/budget';
+import type { PublicEnquiryPayload } from '@/features/enquiries/api';
 
 export const segments = ['Student', 'Working professional', 'Family', 'Other'] as const;
 export const stayCategories = ['Girls / women-only', 'Boys / men-only', 'Co-living', 'Open to any'] as const;
@@ -143,4 +144,52 @@ export function buildRequirementUrl(r: Requirement, purposeLabel: string, utm: P
 export type FunnelMarker = 'form_start' | 'form_valid' | 'whatsapp_click';
 export function markFunnel(marker: FunnelMarker) {
   try { const key = 'xplore-stay-request-markers-v1'; const list = JSON.parse(sessionStorage.getItem(key) ?? '[]') as unknown[]; sessionStorage.setItem(key, JSON.stringify([...list, { marker, at: new Date().toISOString() }].slice(-50))); } catch { /* storage unavailable */ }
+}
+
+const ROOM_OPTION_BY_ACCOMMODATION: Record<string, PublicEnquiryPayload['roomOption']> = {
+  'Private room': 'PRIVATE', 'Shared room': 'SHARED', PG: 'PG', Studio: 'STUDIO', '1 BHK': 'ONE_BHK', '2 BHK': 'TWO_BHK',
+  '3 BHK / entire apartment': 'THREE_BHK', 'Serviced apartment': 'SERVICED_APARTMENT',
+};
+const GENDER_BY_CATEGORY: Record<string, PublicEnquiryPayload['genderPreference']> = {
+  'Girls / women-only': 'WOMEN_ONLY', 'Boys / men-only': 'MEN_ONLY', 'Co-living': 'COED',
+};
+const SEGMENT_BY_LABEL: Record<string, PublicEnquiryPayload['segment']> = {
+  Student: 'STUDENT', 'Working professional': 'WORKING_PROFESSIONAL', Family: 'FAMILY', Other: 'OTHER',
+};
+
+/**
+ * Maps a completed requirement to the stored enquiry. Structured fields are filled only where the
+ * customer's choice maps exactly; the full written request is kept in notes so nothing is lost.
+ * Budget values remain customer preferences, never quotes.
+ */
+export function requirementEnquiryPayload(
+  r: Requirement,
+  contact: { name: string; phone: string },
+  purposeLabel: string,
+  submissionKey: string,
+  message: string,
+): PublicEnquiryPayload {
+  const checkIn = !r.flexibleDates && r.from ? r.from : null;
+  const range = dailyRange(r.budget);
+  const total = Number(r.budget.total);
+  const area = (r.landmark || r.area).trim();
+  return {
+    submissionKey,
+    guestName: contact.name.trim(),
+    guestPhone: contact.phone.trim(),
+    preferredArea: area.length >= 2 ? area.slice(0, 80) : null,
+    roomOption: ROOM_OPTION_BY_ACCOMMODATION[r.accommodation] ?? null,
+    checkIn,
+    checkOut: checkIn ? addNights(checkIn, r.nights) : null,
+    guests: Math.min(12, Math.max(1, r.guests)),
+    dailyBudget: range && range.min >= 100 ? range.min : null,
+    budgetTotal: Number.isFinite(total) && total > 0 ? Math.round(total) : null,
+    budgetBasis: r.budget.band === 'flexible' || r.budgetFlexible ? 'FLEXIBLE' : r.budget.basis === 'group' ? 'GROUP' : range ? 'PER_UNIT' : null,
+    genderPreference: GENDER_BY_CATEGORY[r.category] ?? null,
+    segment: SEGMENT_BY_LABEL[r.segment] ?? null,
+    purpose: purposeLabel ? purposeLabel.slice(0, 200) : null,
+    notes: message.slice(0, 1000),
+    channel: 'STAY_REQUEST',
+    consent: true,
+  };
 }

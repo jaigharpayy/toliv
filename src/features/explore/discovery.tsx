@@ -4,16 +4,19 @@ import { ArrowRight, Building2, Check, Home, MapPin, ShieldCheck, Users } from '
 import { Button } from '@/components/ui/button';
 import { SearchBar, FilterDrawer } from './search-controls';
 import { StayCard, EmptyState } from './shared';
-import { inventory, searchDefaults, filterStays, dateError, nights, minimumNightsFor, photos, localities, monthlyPgBands, money, type SearchValues } from './inventory';
+import { searchDefaults, filterStays, dateError, nights, minimumNightsFor, photos, localities, monthlyPgBands, money, type SearchValues } from './inventory';
 import { dailyBudgetText } from './budget';
 import { PersonaStrip, WhyXplore } from './journeys';
 import { personaSearch, personas } from './personas';
+import { useCatalogue } from './catalogue';
+import { CatalogueStatus } from './catalogue-status';
 
 export function DiscoveryPage() {
   const navigate = useNavigate();
   const relocationPersona = personas.find(persona => persona.slug === 'relocating-employee');
   const relocationSearch = relocationPersona ? personaSearch(relocationPersona) : searchDefaults;
   const heroPhoto = photos[0];
+  const catalogue = useCatalogue();
   const [heroImgFailed, setHeroImgFailed] = useState(!heroPhoto);
   const heroImgRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -48,7 +51,9 @@ export function DiscoveryPage() {
       </section>
       <section className="page-width inventory-section">
         <div className="section-heading"><div><span className="eyebrow">A FEW GOOD PLACES TO START</span><h2>Stay a while. Feel at home.</h2><p>TOLIV’s public catalogue · extended-stay availability on request.</p></div><Button variant="link" asChild><Link to="/explore/search" search={searchDefaults}>Explore the catalogue <ArrowRight /></Link></Button></div>
-        <div className="stay-grid">{inventory.slice(0, 4).map((stay) => <StayCard stay={stay} key={stay.id} />)}</div>
+        <CatalogueStatus status={catalogue.status} error={catalogue.error} retry={catalogue.retry} />
+        {catalogue.status === 'ready' && !catalogue.properties.length && <p className="demo-inline">No stays are published yet. Tell us what you need and we’ll find options.</p>}
+        <div className="stay-grid">{catalogue.properties.slice(0, 4).map((stay) => <StayCard stay={stay} key={stay.id} />)}</div>
         <p className="demo-inline">Rates and availability confirmed for your dates. Published monthly PG guidance is separate from your exact TOLIV quote.</p>
       </section>
       <section className="first-fourteen page-width">
@@ -70,7 +75,8 @@ export function DiscoveryPage() {
 
 export function SearchPage({ search }: { search: SearchValues }) {
   const navigate = useNavigate();
-  const stays = filterStays(search);
+  const catalogue = useCatalogue();
+  const stays = filterStays(search, catalogue.properties);
   const error = search.from || search.to ? dateError(search.from, search.to, minimumNightsFor(search)) : '';
   const apply = (value: SearchValues) => void navigate({ to: '/explore/search', search: value });
   const activePurpose = personas.find((persona) => persona.slug === search.purpose)?.shortName;
@@ -94,7 +100,8 @@ export function SearchPage({ search }: { search: SearchValues }) {
         <div className="section-heading"><div><span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span><h1>{search.q || search.collection || activePurpose || 'Stays in Bengaluru'}</h1><p>{stays.length} catalogue options · availability on request{search.programme === 'first-14-days' ? ' · First 14 Days programme' : ''}</p></div><div className="flex gap-2 items-center"><label className="sr-only" htmlFor="sort">Sort stays</label><select id="sort" value={search.sort} onChange={(event) => apply({ ...search, sort: event.target.value })}><option value="match">Best match</option><option value="name">Name: A–Z</option></select><FilterDrawer value={search} onApply={apply} /></div></div>
         <div className="active-filters">{activeChips.map((filter) => <span key={filter}>{filter}</span>)}{activeChips.length > 0 && <Button variant="link" size="sm" onClick={() => apply({ ...searchDefaults, from: search.from, to: search.to })}>Clear filters</Button>}<Button variant="link" size="sm" onClick={async (event) => { const button=event.currentTarget; try { await navigator.clipboard.writeText(window.location.href); button.textContent = 'Link copied'; } catch { button.textContent = 'Use address bar'; } }}>Share search</Button></div>
         {error && <p className="validation-error" role="alert">{error}</p>}
-        {stays.length ? <div className="stay-grid">{stays.map((stay) => <StayCard key={stay.id} stay={stay} search={search} />)}</div> : <EmptyState title={error ? 'Let’s fix those dates' : 'No stays fit just yet'} text={error || 'Try another locality, or fewer room preferences.'}><div className="flex gap-2 flex-wrap justify-center"><Button onClick={() => apply(searchDefaults)}>Reset search</Button><Button variant="outline" asChild><Link to="/stay-request" search={{ ...(localities.includes(search.q) ? { area: search.q } : {}), ...(search.purpose ? { purpose: search.purpose } : {}) }}>Tell us your requirements <ArrowRight /></Link></Button></div></EmptyState>}
+        <CatalogueStatus status={catalogue.status} error={catalogue.error} retry={catalogue.retry} />
+        {catalogue.status !== 'ready' ? null : stays.length ? <div className="stay-grid">{stays.map((stay) => <StayCard key={stay.id} stay={stay} search={search} />)}</div> : <EmptyState title={error ? 'Let’s fix those dates' : 'No stays fit just yet'} text={error || 'Try another locality, or fewer room preferences.'}><div className="flex gap-2 flex-wrap justify-center"><Button onClick={() => apply(searchDefaults)}>Reset search</Button><Button variant="outline" asChild><Link to="/stay-request" search={{ ...(localities.includes(search.q) ? { area: search.q } : {}), ...(search.purpose ? { purpose: search.purpose } : {}) }}>Tell us your requirements <ArrowRight /></Link></Button></div></EmptyState>}
         <p className="demo-inline">Dates are proposed requests, not live availability. Guest count and amenities are requirements to confirm. Rates and availability confirmed for your dates.</p>
       </section>
     </>

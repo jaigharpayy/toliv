@@ -1,15 +1,123 @@
-// Names and photograph groupings transcribed from the official public location pages.
-export const propertyCatalogue = [
-{id: "bellavent-coed", name: "Bellavent Coed", locality: "Bellandur", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-bellavent-coed-0.jpg', sourceUrl: "", matchedHeading: "BELLAVENT COED GLEN\n                                    GREEN/BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-bellavent-coed-1.jpg', sourceUrl: "", matchedHeading: "BELLAVENT COED GLEN\n                                    GREEN/BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-bellavent-coed-2.jpg', sourceUrl: "", matchedHeading: "BELLAVENT COED GLEN\n                                    GREEN/BELLANDUR", verifiedAt: '2026-12-04' }]},
-{id: "bell-coed", name: "Bell Coed", locality: "Bellandur", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-bell-coed-0.jpg', sourceUrl: "", matchedHeading: "BELL COED BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-bell-coed-1.jpg', sourceUrl: "", matchedHeading: "BELL COED BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-bell-coed-2.jpg', sourceUrl: "", matchedHeading: "BELL COED BELLANDUR", verifiedAt: '2026-12-04' }]},
-{id: "sjr-affo-coed", name: "Sjr Affo Coed", locality: "Bellandur", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-sjr-affo-coed-0.jpg', sourceUrl: "", matchedHeading: "SJR AFFO COED SARJAPUR/BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-sjr-affo-coed-1.jpg', sourceUrl: "", matchedHeading: "SJR AFFO COED SARJAPUR/BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-sjr-affo-coed-2.jpg', sourceUrl: "", matchedHeading: "SJR AFFO COED SARJAPUR/BELLANDUR", verifiedAt: '2026-12-04' }]},
-{id: "zillion-coed", name: "Zillion Coed", locality: "Bellandur", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-zillion-coed-0.jpg', sourceUrl: "", matchedHeading: "ZILLION COED BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-zillion-coed-1.jpg', sourceUrl: "", matchedHeading: "ZILLION COED BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-zillion-coed-2.jpg', sourceUrl: "", matchedHeading: "ZILLION COED BELLANDUR", verifiedAt: '2026-12-04' }]},
-{id: "treo-coed", name: "Treo Coed", locality: "Bellandur", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-treo-coed-0.jpg', sourceUrl: "", matchedHeading: "TREO COED BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-treo-coed-1.jpg', sourceUrl: "", matchedHeading: "TREO COED BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-treo-coed-2.jpg', sourceUrl: "", matchedHeading: "TREO COED BELLANDUR", verifiedAt: '2026-12-04' }]},
-{id: "stanny-coed", name: "Stanny Coed", locality: "Bellandur", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-stanny-coed-0.jpg', sourceUrl: "", matchedHeading: "STANNY COED BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-stanny-coed-1.jpg', sourceUrl: "", matchedHeading: "STANNY COED BELLANDUR", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-stanny-coed-2.jpg', sourceUrl: "", matchedHeading: "STANNY COED BELLANDUR", verifiedAt: '2026-12-04' }]},
-{id: "snow-luxe", name: "Snow Luxe", locality: "Whitefield", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-snow-luxe-0.jpg', sourceUrl: "", matchedHeading: "SNOW LUXE WHITEFIELD", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-snow-luxe-1.jpg', sourceUrl: "", matchedHeading: "SNOW LUXE WHITEFIELD", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-snow-luxe-2.jpg', sourceUrl: "", matchedHeading: "SNOW LUXE WHITEFIELD", verifiedAt: '2026-12-04' }]},
-{id: "whit-coed", name: "Whit Coed", locality: "Whitefield", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-whit-coed-0.jpg', sourceUrl: "", matchedHeading: "WHIT COED WHITEFIELD", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-whit-coed-1.jpg', sourceUrl: "", matchedHeading: "WHIT COED WHITEFIELD", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-whit-coed-2.jpg', sourceUrl: "", matchedHeading: "WHIT COED WHITEFIELD", verifiedAt: '2026-12-04' }]},
-{id: "korve-coed", name: "Korve Coed", locality: "Koramangala", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-korve-coed-0.jpg', sourceUrl: "", matchedHeading: "KORVE COED KORAMANGALA", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-korve-coed-1.jpg', sourceUrl: "", matchedHeading: "KORVE COED KORAMANGALA", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-korve-coed-2.jpg', sourceUrl: "", matchedHeading: "KORVE COED KORAMANGALA", verifiedAt: '2026-12-04' }]},
-{id: "cool-coed-balcony", name: "Cool Coed Balcony", locality: "Koramangala", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-cool-coed-balcony-0.jpg', sourceUrl: "", matchedHeading: "COOL COED BALCONY KORAMANGALA", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-cool-coed-balcony-1.jpg', sourceUrl: "", matchedHeading: "COOL COED BALCONY KORAMANGALA", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-cool-coed-balcony-2.jpg', sourceUrl: "", matchedHeading: "COOL COED BALCONY KORAMANGALA", verifiedAt: '2026-12-04' }]},
-{id: "jack-coed", name: "Jack Coed", locality: "Koramangala", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-jack-coed-0.jpg', sourceUrl: "", matchedHeading: "JACK COED KORAMANGALA", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-jack-coed-1.jpg', sourceUrl: "", matchedHeading: "JACK COED KORAMANGALA", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-jack-coed-2.jpg', sourceUrl: "", matchedHeading: "JACK COED KORAMANGALA", verifiedAt: '2026-12-04' }]},
-{id: "zexx-coed", name: "Zexx Coed", locality: "Koramangala", kind: 'property', sourceUrl: "", retrievedAt: '2026-12-05', publishedStayMonths: [1, 12], monthlyBand: [12000, 17000], monthlyTier: 'BASIC PLUS', publishedFacts: ['Private/Shared Stay', 'Meals Too', 'Always Clean'], roomOptions: ['Private', 'Shared'], images: [{ url: '/images/properties/catalogue-zexx-coed-0.jpg', sourceUrl: "", matchedHeading: "ZEXX COED KORAMANGALA", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-zexx-coed-1.jpg', sourceUrl: "", matchedHeading: "ZEXX COED KORAMANGALA", verifiedAt: '2026-12-04' }, { url: '/images/properties/catalogue-zexx-coed-2.jpg', sourceUrl: "", matchedHeading: "ZEXX COED KORAMANGALA", verifiedAt: '2026-12-04' }]}
-] as const;
+// The public property catalogue is read from the backend (`GET /api/properties`), the same
+// MongoDB records the Admin, Staff and Owner portals edit. Nothing here is hardcoded: until
+// the request resolves the catalogue is empty and pages render their loading state.
+import { useEffect, useSyncExternalStore } from "react";
+import { apiJson } from "@/features/admin/auth-api";
+import { ROOM_OPTION_LABELS, type RoomOption } from "@/features/admin/properties-api";
+import type { Stay } from "./inventory";
+
+/** Shape returned by the public property API (admin-only fields are never included). */
+export interface PublicProperty {
+  id: string;
+  slug: string;
+  name: string;
+  locality: string;
+  zone: string;
+  description: string | null;
+  roomOptions: RoomOption[];
+  highlights: string[];
+  monthlyTier: string | null;
+  monthlyMin: number | null;
+  monthlyMax: number | null;
+  photos: { id: string; data: string; url?: string | null; alt: string; order: number }[];
+  updatedAt: string;
+}
+
+export type CatalogueStatus = "idle" | "loading" | "ready" | "error";
+export interface CatalogueState {
+  status: CatalogueStatus;
+  properties: Stay[];
+  error: string;
+}
+
+/** Maps an authoritative property record to the customer site's Stay view model. */
+export function propertyToStay(property: PublicProperty): Stay {
+  const band =
+    property.monthlyMin !== null && property.monthlyMax !== null
+      ? ([property.monthlyMin, property.monthlyMax] as const)
+      : null;
+  return {
+    id: property.slug,
+    propertyId: property.id,
+    name: property.name,
+    locality: property.locality,
+    kind: "property",
+    sourceUrl: "",
+    retrievedAt: property.updatedAt.slice(0, 10),
+    // Stay duration is not a stored property fact, so it is never asserted.
+    publishedStayMonths: null,
+    monthlyBand: band,
+    roomOptions: property.roomOptions.map((option) => ROOM_OPTION_LABELS[option] ?? option),
+    ...(property.monthlyTier ? { monthlyTier: property.monthlyTier } : {}),
+    ...(property.highlights.length ? { publishedFacts: property.highlights } : {}),
+    // Photos belong to this property only; self-hosted pointers or inline data, never outbound links.
+    images: [...property.photos]
+      .sort((a, b) => a.order - b.order)
+      .map((photo) => ({
+        url: photo.url || photo.data,
+        sourceUrl: "",
+        matchedHeading: photo.alt,
+        verifiedAt: property.updatedAt.slice(0, 10),
+      }))
+      .filter((image) => image.url),
+  };
+}
+
+let state: CatalogueState = { status: "idle", properties: [], error: "" };
+const listeners = new Set<() => void>();
+let inflight: Promise<void> | null = null;
+
+function setState(next: CatalogueState) {
+  state = next;
+  listeners.forEach((listener) => listener());
+}
+
+export function getCatalogueState() {
+  return state;
+}
+
+/** Published properties currently loaded from the backend. */
+export function catalogueProperties(): Stay[] {
+  return state.properties;
+}
+
+export function loadCatalogue(force = false): Promise<void> {
+  if (inflight) return inflight;
+  if (state.status === "ready" && !force) return Promise.resolve();
+  setState({ ...state, status: "loading", error: "" });
+  inflight = apiJson<{ properties: PublicProperty[] }>("/api/properties")
+    .then(({ properties }) =>
+      setState({ status: "ready", properties: properties.map(propertyToStay), error: "" }),
+    )
+    .catch((error: unknown) =>
+      setState({
+        status: "error",
+        properties: state.properties,
+        error: error instanceof Error ? error.message : "Unable to load stays.",
+      }),
+    )
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
+}
+
+/** Test/SSR hook: replace the loaded catalogue without a network request. */
+export function primeCatalogue(properties: Stay[]) {
+  inflight = null;
+  setState({ status: "ready", properties, error: "" });
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** React binding: triggers the first load and re-renders when the catalogue changes. */
+export function useCatalogue() {
+  const snapshot = useSyncExternalStore(subscribe, getCatalogueState, getCatalogueState);
+  useEffect(() => {
+    if (snapshot.status === "idle") void loadCatalogue();
+  }, [snapshot.status]);
+  return { ...snapshot, retry: () => loadCatalogue(true) };
+}

@@ -79,6 +79,13 @@ enum EnquiryStage {
   LOST
 }
 
+// CONFIRMED_OPEN records that availability was confirmed for the range; BLOCKED removes
+// capacity. A date with no CONFIRMED_OPEN coverage is reported as unknown.
+enum UnitBlockState {
+  BLOCKED
+  CONFIRMED_OPEN
+}
+
 enum ConsentStatus {
   UNKNOWN
   RECORDED
@@ -94,9 +101,11 @@ type UserInvitation {
   acceptedAt  DateTime?
 }
 
+// A photo is either inline base64 (data) or a self-hosted path pointer (url, e.g. /images/...).
 type PropertyPhoto {
   id    String
-  data  String
+  data  String  @default("")
+  url   String?
   alt   String
   order Int
 }
@@ -116,6 +125,9 @@ model User {
   // Verified employer association for CORPORATE_EMPLOYEE accounts.
   companyName       String?
   companyDomain     String?
+  preferredArea     String?
+  monthlyBudget     String?
+  dailyBudgetBand   String?
   invitation        UserInvitation?
   lastLoginAt       DateTime?
   createdById       String?         @db.ObjectId
@@ -193,6 +205,9 @@ model Unit {
   capacity    Int
   isActive    Boolean     @default(true)
   archived    Boolean     @default(false)
+  // Incremented inside every inventory write transaction so concurrent writes on the
+  // same unit conflict instead of both passing the capacity check.
+  revision    Int         @default(0)
   blocks      UnitBlock[]
   createdById String      @db.ObjectId
   updatedById String?     @db.ObjectId
@@ -210,6 +225,7 @@ model UnitBlock {
   from            String
   to              String
   blockedQuantity Int
+  state           UnitBlockState @default(BLOCKED)
   reason          String
   archived        Boolean  @default(false)
   createdById     String   @db.ObjectId
@@ -248,8 +264,14 @@ model Enquiry {
   statusReason     String?
   assignedToId     String?        @db.ObjectId
   assignedTo       User?          @relation("AssignedEnquiries", fields: [assignedToId], references: [id])
+  // Customer account that submitted the request (null for staff-entered or guest submissions).
+  customerId       String?        @db.ObjectId
+  // Client-generated idempotency key; repeated submissions with the same key return the original.
+  submissionKey    String?
+  followUpAt       String?
+  followUpNote     String?
   archived         Boolean        @default(false)
-  createdById      String         @db.ObjectId
+  createdById      String?        @db.ObjectId
   updatedById      String?        @db.ObjectId
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -257,5 +279,7 @@ model Enquiry {
   @@index([stage, archived])
   @@index([propertyId, archived])
   @@index([assignedToId, archived])
+  @@index([customerId, createdAt])
+  @@index([submissionKey])
   @@map("enquiries")
 }

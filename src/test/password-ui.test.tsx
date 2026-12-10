@@ -15,6 +15,9 @@ const user = (role: SessionUser["role"]): SessionUser => ({
   permissions: [],
   companyName: null,
   companyDomain: null,
+  preferredArea: null,
+  monthlyBudget: null,
+  dailyBudgetBand: null,
   invitationPending: false,
   invitationExpiresAt: null,
   lastLoginAt: null,
@@ -49,7 +52,7 @@ describe("password fields", () => {
       <ProfilePanel
         user={user("COMPANY_STAFF")}
         onUpdated={() => {}}
-        allowPasswordChange={false}
+        passwordMode="managed"
       />,
     );
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();

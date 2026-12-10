@@ -2,8 +2,9 @@ import bcrypt from "bcryptjs";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma } = vi.hoisted(() => ({
-  mockPrisma: {
+const { mockPrisma } = vi.hoisted(() => {
+  const mockPrisma = {
+    $transaction: vi.fn(),
     $runCommandRaw: vi.fn(),
     user: {
       findUnique: vi.fn(),
@@ -26,13 +27,20 @@ const { mockPrisma } = vi.hoisted(() => ({
     property: { findUnique: vi.fn() },
     amenity: { findMany: vi.fn() },
     enquiry: {
+      updateMany: vi.fn(async () => ({ count: 1 })),
+      findFirst: vi.fn(),
       findMany: vi.fn(),
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
     },
-  },
-}));
+  };
+  // Interactive transactions run against the same mocked client.
+  mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
+    fn(mockPrisma),
+  );
+  return { mockPrisma };
+});
 
 vi.mock("../src/db/prisma.js", () => ({
   prisma: mockPrisma,

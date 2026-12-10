@@ -3,7 +3,7 @@ import { bandForAmount, budgetBands, budgetError, dailyBudgetText, dailyRange, e
 import { accommodationTypes, areaGroups, blankRequirement, buildRequirementUrl, essentials, formatCheckoutText, formatDisplayDate, parseDisplayDate, requirementErrors, safeUtm, stayCategories, stepErrors, type Requirement } from '@/features/stay-request/requirement';
 import { requestPurposes } from '@/features/stay-request/landing';
 import { personas } from '@/features/explore/personas';
-import { buildWhatsAppUrl, contactLink, inventory, searchDefaults, validateSearch } from '@/features/explore/inventory';
+import { buildWhatsAppUrl, contactLink, allStays, searchDefaults, validateSearch } from '@/features/explore/inventory';
 import { parseDailyBudget } from '@/features/admin/model';
 
 const TODAY = '2026-12-05';
@@ -90,7 +90,7 @@ describe('purposes, areas, essentials and segments', () => {
   it('keeps gender/stay category separate from accommodation type', () => { expect(stayCategories.some(c => (accommodationTypes as readonly string[]).includes(c) && c !== 'Open to any')).toBe(false); expect(accommodationTypes).toContain('3 BHK / entire apartment'); });
 });
 describe('unified budget on existing customer requests', () => {
-  const stay = inventory.find(s => s.kind === 'property')!;
+  const stay = allStays().find(s => s.kind === 'property')!;
   it('legacy total budget keeps its exact meaning', () => expect(decode(contactLink(stay, { ...searchDefaults, budget: '30000' }))).toContain('Budget: ₹30,000 total INR'));
   it('legacy calls without new fields produce no new lines', () => expect(decode(buildWhatsAppUrl({ property: 'X' }))).not.toMatch(/Daily budget|Segment|Room preference|Stay category/));
   it('legacy URLs validate with empty new fields', () => expect(validateSearch({ budget: '5000' })).toMatchObject({ budget: '5000', band: '', basis: '', daily: '', accommodation: '', segment: '' }));

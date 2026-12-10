@@ -80,99 +80,227 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
     expect(screen.getByText("1 linked")).toBeInTheDocument();
   });
 
-  it("creates a property with array policies, custom amenity, and validates REJECTED reason", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+  const owner = (id: string, email: string, isActive = true) => ({
+    id,
+    email,
+    role: "PROPERTY_OWNER",
+    portal: "owner",
+    isActive,
+    name: email.split("@")[0],
+    phone: null,
+    permissions: [],
+    companyName: null,
+    companyDomain: null,
+    preferredArea: null,
+    monthlyBudget: null,
+    dailyBudgetBand: null,
+    invitationPending: false,
+    invitationExpiresAt: null,
+    lastLoginAt: null,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    propertyIds: [],
+  });
+
+  function mockApi(
+    extra?: (url: string, method: string, body: Record<string, unknown>) => Response | undefined,
+  ) {
+    const amenities = [...sampleAmenities];
+    return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? "GET";
-      if (url.startsWith("/api/admin/properties") && method === "GET") {
-        return new Response(JSON.stringify({ properties: [] }), { status: 200 });
-      }
-      if (url === "/api/admin/amenities" && method === "GET") {
-        return new Response(JSON.stringify({ amenities: sampleAmenities }), { status: 200 });
-      }
-      if (url === "/api/admin/amenities" && method === "POST") {
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      const custom = extra?.(url, method, body);
+      if (custom) return custom;
+      if (url.startsWith("/api/admin/users")) {
         return new Response(
           JSON.stringify({
-            amenity: {
-              id: "675400000000000000000012",
-              name: "Balcony",
-              isActive: true,
-              createdAt: "2026-12-07T00:00:00.000Z",
-              updatedAt: "2026-12-07T00:00:00.000Z",
-            },
+            users: [
+              owner("o1", "asha@owner.test"),
+              owner("o2", "ravi@owner.test"),
+              owner("o3", "gone@owner.test", false),
+            ],
           }),
-          { status: 201 },
+          { status: 200 },
         );
       }
-      if (url === "/api/admin/properties" && method === "POST") {
+      if (url.startsWith("/api/admin/properties") && method === "GET") {
+        return new Response(
+          JSON.stringify({ properties: [{ ...sampleProperty, ownerId: "o1" }] }),
+          { status: 200 },
+        );
+      }
+      if (url === "/api/admin/amenities" && method === "GET") {
+        return new Response(JSON.stringify({ amenities }), { status: 200 });
+      }
+      if (url === "/api/admin/amenities" && method === "POST") {
+        const created = { ...sampleAmenities[0]!, id: "675400000000000000000012", name: "Balcony" };
+        amenities.push(created);
+        return new Response(JSON.stringify({ amenity: created }), { status: 201 });
+      }
+      if (url.startsWith("/api/admin/properties") && (method === "POST" || method === "PATCH")) {
         return new Response(
           JSON.stringify({
-            property: {
-              ...sampleProperty,
-              id: "675400000000000000000022",
-              name: "New House",
-              slug: "new-house",
-              status: "DRAFT",
-            },
+            property: { ...sampleProperty, ...body, id: "675400000000000000000022", amenities: [] },
           }),
           { status: 201 },
         );
       }
       return new Response("Not found", { status: 404 });
     });
-
-    renderPropertiesPage();
-
-    const createBtn = await screen.findByRole("button", { name: "Create property" });
-    fireEvent.click(createBtn);
-
-    const dialog = await screen.findByRole("dialog");
-    const modal = within(dialog);
-
-    fireEvent.change(modal.getByLabelText("Property name"), { target: { value: "New House" } });
-    fireEvent.change(modal.getByLabelText("Locality"), { target: { value: "Koramangala" } });
-    fireEvent.change(modal.getByLabelText("Zone"), { target: { value: "Central" } });
-
-    // Add a house rule item
-    fireEvent.change(modal.getByLabelText("House rules"), {
-      target: { value: "No smoking indoors" },
-    });
-    const addButtons = modal.getAllByRole("button", { name: "Add" });
-    fireEvent.click(addButtons[1]!);
-    expect(modal.getByText("No smoking indoors")).toBeInTheDocument();
-
-    // Add custom amenity inline
-    fireEvent.change(modal.getByLabelText("Add custom amenity"), {
-      target: { value: "Balcony" },
-    });
-    fireEvent.click(modal.getByRole("button", { name: "Add amenity" }));
-
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        "/api/admin/amenities",
-        expect.objectContaining({ method: "POST" }),
-      );
-    });
-
-    // Reject without reason should fail client validation before POST
-    fireEvent.change(modal.getByLabelText("Status"), { target: { value: "REJECTED" } });
-    fireEvent.click(modal.getByRole("button", { name: "Save property" }));
-    expect(await modal.findByRole("alert")).toHaveTextContent(
-      "Provide a reason when setting status to REJECTED.",
+  }
+  const openTab = (modal: ReturnType<typeof within>, name: string) =>
+    fireEvent.mouseDown(modal.getByRole("tab", { name: new RegExp(`^${name}`) }));
+  const savedBody = (fetchMock: ReturnType<typeof mockApi>, method: string) => {
+    const call = fetchMock.mock.calls.find(
+      ([u, i]) => String(u).startsWith("/api/admin/properties") && i?.method === method,
     );
+    return call ? (JSON.parse(String(call[1]!.body)) as Record<string, unknown>) : undefined;
+  };
 
-    // Switch back to DRAFT and save
-    fireEvent.change(modal.getByLabelText("Status"), { target: { value: "DRAFT" } });
-    fireEvent.click(modal.getByRole("button", { name: "Save property" }));
+  it("creates a property across tabs, keeping values, with auto slug, owner and custom amenity", async () => {
+    const fetchMock = mockApi();
+    renderPropertiesPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Create property" }));
+    const modal = within(await screen.findByRole("dialog"));
+    expect(modal.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Basic Details",
+      "Rooms & Amenities",
+      "Pricing",
+      "Policies",
+      "Photos",
+    ]);
 
-    await waitFor(() => {
-      const postCall = fetchMock.mock.calls.find(
-        ([u, i]) => u === "/api/admin/properties" && i?.method === "POST",
-      );
-      expect(postCall).toBeDefined();
-      const body = JSON.parse(String(postCall?.[1]?.body ?? "{}"));
-      expect(body.houseRules).toEqual(["No smoking indoors"]);
-      expect(body.amenityIds).toContain("675400000000000000000012");
+    fireEvent.change(modal.getByLabelText("Property name *"), {
+      target: { value: "New House Koramangala" },
     });
+    expect(modal.getByLabelText("Slug")).toHaveValue("new-house-koramangala");
+    fireEvent.change(modal.getByLabelText("Locality *"), { target: { value: "Koramangala" } });
+    fireEvent.change(modal.getByLabelText("Zone *"), { target: { value: "South" } });
+    // Only active owner accounts are offered; the search narrows the list.
+    const ownerSelect = (await modal.findByLabelText("Property owner")) as HTMLSelectElement;
+    await waitFor(() => expect(ownerSelect).not.toBeDisabled());
+    expect(Array.from(ownerSelect.options).map((o) => o.value)).toEqual(["", "o1", "o2"]);
+    fireEvent.change(modal.getByLabelText("Search owners"), { target: { value: "ravi" } });
+    expect(Array.from(ownerSelect.options).map((o) => o.value)).toEqual(["", "o2"]);
+    fireEvent.change(ownerSelect, { target: { value: "o2" } });
+
+    openTab(modal, "Rooms & Amenities");
+    fireEvent.click(modal.getByLabelText("Shared"));
+    fireEvent.change(modal.getByLabelText("New amenity name"), { target: { value: "Balcony" } });
+    fireEvent.click(modal.getAllByRole("button", { name: "Add" })[0]!);
+    await waitFor(() => expect(modal.getByLabelText("Balcony")).toBeChecked());
+
+    openTab(modal, "Policies");
+    fireEvent.change(modal.getByLabelText("Check-in time"), { target: { value: "13:00" } });
+    fireEvent.click(modal.getAllByRole("button", { name: "Add" })[0]!);
+    expect(modal.getByText("Check-in from 13:00")).toBeInTheDocument();
+
+    // Values survive tab switches.
+    openTab(modal, "Basic Details");
+    expect(modal.getByLabelText("Property name *")).toHaveValue("New House Koramangala");
+
+    fireEvent.click(modal.getByRole("button", { name: "Create property" }));
+    await waitFor(() => expect(savedBody(fetchMock, "POST")).toBeDefined());
+    expect(savedBody(fetchMock, "POST")).toMatchObject({
+      slug: "new-house-koramangala",
+      ownerId: "o2",
+      roomOptions: ["SHARED"],
+      checkInOutPolicy: ["Check-in from 13:00"],
+      amenityIds: ["675400000000000000000012"],
+    });
+  });
+
+  it("validates all tabs before saving and jumps to the first problem", async () => {
+    const fetchMock = mockApi();
+    renderPropertiesPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Create property" }));
+    const modal = within(await screen.findByRole("dialog"));
+    expect(modal.queryByLabelText(/Status reason/)).not.toBeInTheDocument();
+    fireEvent.change(modal.getByLabelText("Property name *"), { target: { value: "X House" } });
+    fireEvent.change(modal.getByLabelText("Locality *"), { target: { value: "HSR" } });
+    fireEvent.change(modal.getByLabelText("Zone *"), { target: { value: "South" } });
+    openTab(modal, "Pricing");
+    fireEvent.change(modal.getByLabelText("Monthly minimum"), { target: { value: "20000" } });
+    fireEvent.change(modal.getByLabelText("Monthly maximum"), { target: { value: "10000" } });
+    openTab(modal, "Basic Details");
+    fireEvent.change(modal.getByLabelText("Status"), { target: { value: "REJECTED" } });
+    expect(modal.getByLabelText("Status reason *")).toBeInTheDocument();
+
+    fireEvent.click(modal.getByRole("button", { name: "Create property" }));
+    expect(
+      await modal.findByText("Give a reason for setting the status to REJECTED."),
+    ).toBeInTheDocument();
+    expect(modal.getByText("Fix 3 issues before saving.")).toBeInTheDocument();
+    expect(modal.getByRole("tab", { name: /Rooms & Amenities/ })).toHaveTextContent("1");
+    expect(savedBody(fetchMock, "POST")).toBeUndefined();
+  });
+
+  it("edits from any tab, preserving slug and imported photo pointers, and can remove the owner", async () => {
+    const fetchMock = mockApi();
+    renderPropertiesPage();
+    await screen.findByText("Bellavent Coed");
+    fireEvent.click(screen.getByTitle(/Edit/));
+    const modal = within(await screen.findByRole("dialog"));
+    fireEvent.change(modal.getByLabelText("Property name *"), {
+      target: { value: "Bellavent Coed Renamed" },
+    });
+    expect(modal.getByLabelText("Slug")).toHaveValue("bellavent-coed");
+    const ownerSelect = (await modal.findByLabelText("Property owner")) as HTMLSelectElement;
+    await waitFor(() => expect(ownerSelect.value).toBe("o1"));
+    fireEvent.click(modal.getByRole("button", { name: "Remove" }));
+    openTab(modal, "Photos");
+    fireEvent.click(modal.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(savedBody(fetchMock, "PATCH")).toBeDefined());
+    expect(savedBody(fetchMock, "PATCH")).toMatchObject({
+      slug: "bellavent-coed",
+      name: "Bellavent Coed Renamed",
+      ownerId: null,
+    });
+  });
+
+  it("hides owner assignment from staff and never sends ownerId", async () => {
+    const fetchMock = mockApi();
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <PropertiesPage canAssignOwner={false} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Bellavent Coed");
+    fireEvent.click(screen.getByTitle(/Edit/));
+    const modal = within(await screen.findByRole("dialog"));
+    expect(modal.queryByLabelText("Property owner")).not.toBeInTheDocument();
+    fireEvent.click(modal.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(savedBody(fetchMock, "PATCH")).toBeDefined());
+    expect(savedBody(fetchMock, "PATCH")).not.toHaveProperty("ownerId");
+    expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith("/api/admin/users"))).toBe(
+      false,
+    );
+  });
+});
+
+describe("property draft limits", () => {
+  it("counts inline upload bytes and rejects more than 8 MB in total", async () => {
+    const { emptyDraft, inlinePhotoBytes, validateDraft } =
+      await import("@/features/admin/property-draft");
+    const big = {
+      id: "p",
+      data: `data:image/jpeg;base64,${"A".repeat(4 * 1024 * 1024)}`,
+      alt: "x",
+      order: 0,
+    };
+    const pointer = { id: "q", data: "", url: "/images/properties/a.jpg", alt: "y", order: 1 };
+    expect(inlinePhotoBytes([big, pointer])).toBe(3 * 1024 * 1024);
+    const draft = {
+      ...emptyDraft(),
+      name: "AB",
+      locality: "AB",
+      zone: "AB",
+      roomOptions: ["PG" as const],
+      photos: [big, { ...big, id: "r" }, { ...big, id: "s" }],
+    };
+    expect(validateDraft(draft).map((e) => e.field)).toEqual(["size"]);
   });
 });

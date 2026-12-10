@@ -4,6 +4,9 @@ import { z } from "zod";
 import { objectIdSchema, slugRegex } from "../utils/slug.js";
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+// Inline photos live inside the property document (16 MB MongoDB limit, 16 MB API body
+// limit); base64 adds a third, so 8 MB of images stays well inside both.
+export const MAX_TOTAL_PHOTO_BYTES = 8 * 1024 * 1024;
 const DATA_URL_REGEX = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/;
 
 function base64ByteLength(base64Payload: string): number {
@@ -27,23 +30,37 @@ export const propertyStatusSchema = z.nativeEnum(PropertyStatus);
 export const genderPolicySchema = z.nativeEnum(GenderPolicy);
 export const roomOptionSchema = z.nativeEnum(RoomOption);
 
-export const propertyPhotoInputSchema = z.object({
-  id: z.string().trim().min(1).max(64).optional(),
-  data: z
-    .string()
-    .regex(DATA_URL_REGEX, "Photos must be PNG, JPEG, or WebP base64 data URLs")
-    .refine((value) => {
-      const match = DATA_URL_REGEX.exec(value);
-      const b64 = match?.[2] ?? "";
-      return base64ByteLength(b64) <= MAX_PHOTO_BYTES;
-    }, "Each photo must be 2 MB or smaller"),
-  alt: z
-    .string({ required_error: "Photo alt text is required" })
-    .trim()
-    .min(1, "Photo alt text is required")
-    .max(200, "Photo alt text must be at most 200 characters"),
-  order: z.number().int().min(0).max(100).optional(),
-});
+// Self-hosted path only (e.g. /images/properties/x.jpg); outbound URLs are rejected.
+const PHOTO_PATH_REGEX = /^\/images\/[A-Za-z0-9/_.-]+\.(jpe?g|png|webp)$/;
+
+export const propertyPhotoInputSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64).optional(),
+    url: z
+      .string()
+      .trim()
+      .regex(PHOTO_PATH_REGEX, "Photo URL must be a self-hosted /images/... path")
+      .refine((value) => !value.includes(".."), "Photo URL must not contain ..")
+      .optional(),
+    data: z
+      .string()
+      .regex(DATA_URL_REGEX, "Photos must be PNG, JPEG, or WebP base64 data URLs")
+      .refine((value) => {
+        const match = DATA_URL_REGEX.exec(value);
+        const b64 = match?.[2] ?? "";
+        return base64ByteLength(b64) <= MAX_PHOTO_BYTES;
+      }, "Each photo must be 2 MB or smaller")
+      .optional(),
+    alt: z
+      .string({ required_error: "Photo alt text is required" })
+      .trim()
+      .min(1, "Photo alt text is required")
+      .max(200, "Photo alt text must be at most 200 characters"),
+    order: z.number().int().min(0).max(100).optional(),
+  })
+  .refine((photo) => Boolean(photo.data) !== Boolean(photo.url), {
+    message: "Provide exactly one of photo data or a self-hosted photo URL",
+  });
 
 const basePropertyFields = {
   slug: z
@@ -88,13 +105,25 @@ const basePropertyFields = {
   monthlyTier: z.string().trim().min(1).max(40).nullable().optional(),
   monthlyMin: z.number().int().min(0).nullable().optional(),
   monthlyMax: z.number().int().min(0).nullable().optional(),
-  photos: z.array(propertyPhotoInputSchema).max(10, "At most 10 photos allowed").default([]),
+  photos: z
+    .array(propertyPhotoInputSchema)
+    .max(10, "At most 10 photos allowed")
+    .refine(
+      (photos) =>
+        photos.reduce(
+          (sum, p) => sum + (p.data ? base64ByteLength(p.data.split(",")[1] ?? "") : 0),
+          0,
+        ) <= MAX_TOTAL_PHOTO_BYTES,
+      "Uploaded photos may total at most 8 MB per property",
+    )
+    .default([]),
   amenityIds: z
     .array(objectIdSchema)
     .max(30, "At most 30 amenities allowed")
     .transform((ids) => Array.from(new Set(ids)))
     .default([]),
   status: propertyStatusSchema.default(PropertyStatus.DRAFT),
+  ownerId: objectIdSchema.nullable().optional(),
   statusReason: z.string().trim().min(1).max(500).nullable().optional(),
 };
 
@@ -167,10 +196,11 @@ export const adminPropertyQuerySchema = publicPropertyQuerySchema.extend({
 
 export function normalizePhotos(
   photos: Array<z.infer<typeof propertyPhotoInputSchema>>,
-): Array<{ id: string; data: string; alt: string; order: number }> {
+): Array<{ id: string; data: string; url: string | null; alt: string; order: number }> {
   return photos.map((photo, index) => ({
     id: photo.id ?? crypto.randomUUID(),
-    data: photo.data,
+    data: photo.data ?? "",
+    url: photo.url ?? null,
     alt: photo.alt,
     order: photo.order ?? index,
   }));
