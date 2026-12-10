@@ -249,7 +249,13 @@ export function UsersPage() {
 
   const users = useQuery({
     queryKey: ["admin", "users", roleFilter, q],
-    queryFn: async () => normalizeUserList(await listUsers({ role: roleFilter, q, status: status || undefined, invitation: invitation || undefined, page })),
+    queryFn: async () => normalizeUserList(await listUsers({
+      ...(roleFilter ? { role: roleFilter } : {}),
+      ...(q ? { q } : {}),
+      ...(status ? { status } : {}),
+      ...(invitation ? { invitation } : {}),
+      page,
+    })),
   });
   const definitions = useQuery({
     queryKey: ["admin", "users", "permissions"],
