@@ -21,6 +21,7 @@ import {
   invitationLink,
   listPermissionDefinitions,
   listUsers,
+  normalizeUserList,
   reissueInvitation,
   revokeUserSessions,
   updateUser,
@@ -235,6 +236,9 @@ export function UsersPage() {
   const queryClient = useQueryClient();
   const [roleFilter, setRoleFilter] = useState<Role | "">("");
   const [q, setQ] = useState("");
+  const [status, setStatus] = useState<"" | "active" | "inactive">("");
+  const [invitation, setInvitation] = useState<"" | "pending" | "accepted" | "none">("");
+  const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
@@ -245,7 +249,7 @@ export function UsersPage() {
 
   const users = useQuery({
     queryKey: ["admin", "users", roleFilter, q],
-    queryFn: () => listUsers({ role: roleFilter, q }),
+    queryFn: async () => normalizeUserList(await listUsers({ role: roleFilter, q, status: status || undefined, invitation: invitation || undefined, page })),
   });
   const definitions = useQuery({
     queryKey: ["admin", "users", "permissions"],
@@ -272,7 +276,7 @@ export function UsersPage() {
         name: d.name.trim(),
         phone,
         ...(d.role === "CORPORATE_EMPLOYEE" &&
-        users.data?.find((u) => u.id === d.id)?.invitationPending
+          users.data?.users.find((u) => u.id === d.id)?.invitationPending
           ? {}
           : { isActive: d.isActive }),
         ...(d.password ? { password: d.password } : {}),
@@ -416,6 +420,9 @@ export function UsersPage() {
             </option>
           ))}
         </select>
+        <select aria-label="Filter by account status" value={status} onChange={(e) => { setStatus(e.target.value as typeof status); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+        <select aria-label="Filter by invitation" value={invitation} onChange={(e) => { setInvitation(e.target.value as typeof invitation); setPage(1); }}><option value="">All invitations</option><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="none">No invitation</option></select>
+        <Button variant="ghost" onClick={() => { setRoleFilter(""); setQ(""); setStatus(""); setInvitation(""); setPage(1); }}>Clear filters</Button>
       </div>
 
       {notice && (
@@ -438,11 +445,11 @@ export function UsersPage() {
             Retry
           </Button>
         </div>
-      ) : users.data.length === 0 ? (
+      ) : users.data.users.length === 0 ? (
         <Empty title="No matching users" />
       ) : (
-        <Table headers={["Account", "Role", "Status", "Access", "Last sign-in", "Actions"]}>
-          {users.data.map((u) => (
+        <><div className="grid gap-3 sm:grid-cols-4 mb-4">{[["Managed accounts", users.data.total], ["Active", users.data.users.filter((u) => u.isActive).length], ["Inactive", users.data.users.filter((u) => !u.isActive).length], ["Pending invitations", users.data.users.filter((u) => u.invitationPending).length]].map(([label, value]) => <button type="button" className="rounded-lg border p-3 text-center" key={String(label)} onClick={() => label === "Active" ? setStatus("active") : label === "Inactive" ? setStatus("inactive") : label === "Pending invitations" ? setInvitation("pending") : undefined}><span className="block text-xs text-muted-foreground">{label}</span><strong className="text-xl">{value}</strong></button>)}</div><Table headers={["Account", "Role", "Status", "Access", "Last sign-in", "Actions"]}>
+          {users.data.users.map((u) => (
             <tr key={u.id}>
               <td>
                 <strong>{u.name || "—"}</strong>
@@ -488,7 +495,7 @@ export function UsersPage() {
               </td>
             </tr>
           ))}
-        </Table>
+        </Table><div className="flex items-center justify-between py-3 text-sm"><span>{users.data.total} managed accounts · Page {users.data.page} of {users.data.pages}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button><Button variant="outline" size="sm" disabled={page >= users.data.pages} onClick={() => setPage(page + 1)}>Next</Button></div></div></>
       )}
 
       <Dialog open={Boolean(draft)} onOpenChange={(open) => !open && setDraft(null)}>
@@ -549,7 +556,7 @@ export function UsersPage() {
                 {draft.id &&
                   !(
                     draft.role === "CORPORATE_EMPLOYEE" &&
-                    users.data?.find((u) => u.id === draft.id)?.invitationPending
+                    users.data?.users.find((u) => u.id === draft.id)?.invitationPending
                   ) && (
                     <label className="flex items-center gap-2 text-sm">
                       <input

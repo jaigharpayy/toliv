@@ -2,11 +2,17 @@ import { describe, expect, it } from "vitest";
 import { groupLocalities, groupPermissions, groupZones } from "@/features/admin/settings-page";
 import { distinctValues } from "@/features/admin/value-combobox";
 import type { AdminProperty } from "@/features/admin/properties-api";
+import { normalizeUserList } from "@/features/admin/users-api";
 
 const p = (id: string, zone: string, locality: string) =>
   ({ id, name: `P${id}`, zone, locality, status: "PUBLISHED", archived: false }) as AdminProperty;
 
 describe("settings zone model", () => {
+  it("adapts paginated user responses for the settings account pickers", () => {
+    const users = [{ id: "staff-1", email: "staff@example.test" }] as never[];
+    expect(normalizeUserList({ users: users as never, total: 1, page: 1, pages: 1 }).users).toHaveLength(1);
+    expect(normalizeUserList(users as never).users).toHaveLength(1);
+  });
   it("groups zones and localities ignoring case and spacing", () => {
     const rows = [
       p("1", "East", "HSR"),

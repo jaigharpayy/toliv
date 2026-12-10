@@ -82,6 +82,10 @@ export interface ReportFilters {
   from?: string;
   to?: string;
   propertyId?: string;
+  zone?: string;
+  locality?: string;
+  status?: string;
+  dateBasis?: "invoice" | "transaction";
 }
 
 function reportQuery(base: string, filters?: ReportFilters) {
@@ -89,6 +93,10 @@ function reportQuery(base: string, filters?: ReportFilters) {
   if (filters?.from) query.set("from", filters.from);
   if (filters?.to) query.set("to", filters.to);
   if (filters?.propertyId) query.set("propertyId", filters.propertyId);
+  if (filters?.zone) query.set("zone", filters.zone);
+  if (filters?.locality) query.set("locality", filters.locality);
+  if (filters?.status) query.set("status", filters.status);
+  if (filters?.dateBasis) query.set("dateBasis", filters.dateBasis);
   return `${base}?${query}`;
 }
 
@@ -102,9 +110,19 @@ export function fetchRevenueReport(filters?: ReportFilters) {
     totalInvoiced: number;
     totalCollected: number;
     totalRefunded: number;
-    outstanding: number;
+    outstanding: number | null;
+    accommodationBilled: number;
+    depositsBilled: number;
+    chargeRefunds: number;
+    depositRefunds: number;
+    netCollected: number;
+    dateBasis: "invoice" | "transaction";
   }>(reportQuery("/api/admin/reports/revenue", filters));
 }
+
+export function fetchQuoteReport(filters?: ReportFilters) { return apiJson<{ quotes: any[] }>(reportQuery("/api/admin/reports/quotes", filters)); }
+export function fetchOccupancyReport(filters?: ReportFilters) { return apiJson<{ units: any[]; capacity: number; held: number; available: number; from: string; to: string }>(reportQuery("/api/admin/reports/occupancy", filters)); }
+export function fetchCustomerReport(filters?: ReportFilters) { return apiJson<{ customers: any[] }>(reportQuery("/api/admin/reports/customers", filters)); }
 
 export function fetchEnquiryReport(filters?: ReportFilters) {
   return apiJson<{

@@ -728,8 +728,8 @@ function RolesSection() {
   });
   const byName = (a: ManagedUser, b: ManagedUser) =>
     (a.name ?? a.email).localeCompare(b.name ?? b.email);
-  const staff = useMemo(() => [...(staffQ.data ?? [])].sort(byName), [staffQ.data]);
-  const owners = useMemo(() => [...(ownerQ.data ?? [])].sort(byName), [ownerQ.data]);
+  const staff = useMemo(() => [...(staffQ.data?.users ?? [])].sort(byName), [staffQ.data]);
+  const owners = useMemo(() => [...(ownerQ.data?.users ?? [])].sort(byName), [ownerQ.data]);
   const [staffId, setStaffId] = useState<string | null>(null);
   const [ownerId, setOwnerId] = useState<string | null>(null);
   const staffUser = staff.find((u) => u.id === staffId) ?? null;
