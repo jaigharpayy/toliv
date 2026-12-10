@@ -60,6 +60,9 @@ export const updateProfileSchema = z
   .object({
     name: nameSchema.optional(),
     phone: phoneSchema.nullable().optional(),
+    preferredArea: z.string().max(100).nullable().optional(),
+    monthlyBudget: z.string().max(20).nullable().optional(),
+    dailyBudgetBand: z.string().max(40).nullable().optional(),
   })
   .refine((d) => Object.keys(d).length > 0, { message: "Provide at least one field to update" });
 

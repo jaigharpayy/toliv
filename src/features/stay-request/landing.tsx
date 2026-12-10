@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { BrandLogo } from '@/components/brand-logo';
+import { contactErrors, newSubmissionKey, submitEnquiry } from '@/features/enquiries/api';
 import {
   accommodationTypes,
   areaGroups,
@@ -29,6 +30,7 @@ import {
   stayCategories,
   stepErrors,
   type Requirement,
+  requirementEnquiryPayload,
 } from './requirement';
 
 export const requestPurposes: { slug: string; label: string }[] = [
@@ -149,6 +151,10 @@ export function StayRequestPage({
   const [arrivalText, setArrivalText] = useState('');
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'copied' | 'fallback'>('idle');
+  const [contact, setContact] = useState({ name: '', phone: '', consent: false });
+  const [contactAttempted, setContactAttempted] = useState(false);
+  const [save, setSave] = useState<{ status: 'idle' | 'saving' | 'saved' | 'error'; reference: string; error: string }>({ status: 'idle', reference: '', error: '' });
+  const submissionKey = useRef('');
 
   const started = useRef(false);
   const prevStepRef = useRef<Step>(1);
@@ -302,8 +308,38 @@ export function StayRequestPage({
     setCalendarOpen(false);
   };
 
+  // Any change after saving makes it a new request with a new idempotency key.
+  useEffect(() => {
+    submissionKey.current = '';
+    setSave(prev => (prev.status === 'saved' || prev.status === 'error' ? { status: 'idle', reference: '', error: '' } : prev));
+  }, [messageText]);
+
+  const contactProblems = contactErrors(contact);
+
+  const handleSaveRequest = async () => {
+    if (!ensureValid()) return;
+    setContactAttempted(true);
+    if (Object.keys(contactProblems).length || save.status === 'saving') return;
+    if (!submissionKey.current) submissionKey.current = newSubmissionKey();
+    setSave({ status: 'saving', reference: '', error: '' });
+    try {
+      const { enquiry } = await submitEnquiry(requirementEnquiryPayload(r, contact, purposeLabel, submissionKey.current, messageText));
+      markFunnel('form_valid');
+      setSave({ status: 'saved', reference: enquiry.id.slice(-6).toUpperCase(), error: '' });
+    } catch (error) {
+      setSave({ status: 'error', reference: '', error: error instanceof Error ? error.message : 'Something went wrong.' });
+    }
+  };
+
   const handleWhatsAppSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    // WhatsApp is a follow-up channel only: the request must be stored first.
+    if (!ensureValid() || save.status !== 'saved') return;
+    markFunnel('whatsapp_click');
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  function ensureValid() {
     if (!valid) {
       const s1Errs = stepErrors(1, r, today, arrivalText);
       const s2Errs = stepErrors(2, r, today, arrivalText);
@@ -321,12 +357,10 @@ export function StayRequestPage({
         navigateStep(3);
         focusFirstInvalid(s3Errs);
       }
-      return;
+      return false;
     }
-    markFunnel('form_valid');
-    markFunnel('whatsapp_click');
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
+    return true;
+  }
 
   const copyRequest = async () => {
     if (!valid) return;
@@ -1022,6 +1056,29 @@ export function StayRequestPage({
                   <button type="button" className="sr-btn-link" onClick={copyRequest}>
                     {copied === 'copied' ? 'Copied' : 'Copy my request'}
                   </button>
+                  {save.status !== 'saved' ? (
+                    <div className="sr-contact">
+                      <label className="field-label" htmlFor="sr-contact-name">Your name</label>
+                      <Input id="sr-contact-name" autoComplete="name" value={contact.name} aria-invalid={contactAttempted && Boolean(contactProblems['name'])} aria-describedby={contactAttempted && contactProblems['name'] ? 'sr-contact-name-error' : undefined} onChange={e => setContact({ ...contact, name: e.target.value })} />
+                      {contactAttempted && contactProblems['name'] && <p id="sr-contact-name-error" className="validation-error">{contactProblems['name']}</p>}
+                      <label className="field-label" htmlFor="sr-contact-phone">Phone (WhatsApp)</label>
+                      <Input id="sr-contact-phone" type="tel" autoComplete="tel" inputMode="tel" value={contact.phone} aria-invalid={contactAttempted && Boolean(contactProblems['phone'])} aria-describedby={contactAttempted && contactProblems['phone'] ? 'sr-contact-phone-error' : undefined} onChange={e => setContact({ ...contact, phone: e.target.value })} />
+                      {contactAttempted && contactProblems['phone'] && <p id="sr-contact-phone-error" className="validation-error">{contactProblems['phone']}</p>}
+                      <label className="sr-consent">
+                        <input type="checkbox" checked={contact.consent} onChange={e => setContact({ ...contact, consent: e.target.checked })} />
+                        <span>TOLIV may store this request and contact me about it.</span>
+                      </label>
+                      {contactAttempted && contactProblems['consent'] && <p className="validation-error">{contactProblems['consent']}</p>}
+                      {save.status === 'error' && <p role="alert" className="validation-error">Your request wasn’t saved: {save.error} Please try again.</p>}
+                      <button type="button" className="sr-btn-primary sr-send" onClick={() => void handleSaveRequest()} disabled={save.status === 'saving'}>
+                        {save.status === 'saving' ? 'Submitting…' : 'Submit request'}
+                      </button>
+                    </div>
+                  ) : (
+                  <Fragment>
+                  <p role="status" className="sr-saved">
+                    <Check aria-hidden /> Request received · reference <strong>{save.reference}</strong>. Our team will follow up.
+                  </p>
                   <form
                     id="sr-wa-form"
                     className="sr-wa-form"
@@ -1032,12 +1089,14 @@ export function StayRequestPage({
                   >
                     <input type="hidden" name="text" value={messageText} />
                     <button type="submit" className="sr-btn-primary sr-send">
-                      Send request on WhatsApp
+                      Continue on WhatsApp
                     </button>
                   </form>
                   <p className="fine-print sr-send-note" aria-live="polite">
-                    Opens WhatsApp with your request written out. Nothing is sent until you press send there.
+                    Optional: opens WhatsApp with your request written out. Nothing is sent until you press send there.
                   </p>
+                  </Fragment>
+                  )}
                 </Fragment>
               )}
             </div>

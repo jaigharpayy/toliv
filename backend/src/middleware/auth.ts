@@ -70,6 +70,15 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
+/** Attaches the session user when a valid session exists; anonymous requests continue. */
+export function optionalAuth(req: Request, res: Response, next: NextFunction) {
+  if (!readSessionToken(req)) return next();
+  requireAuth(req, res, (err?: unknown) => {
+    if (err) delete req.authUser;
+    next();
+  }).catch(next);
+}
+
 export function requireRole(...allowedRoles: Role[]) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.authUser) {

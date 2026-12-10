@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { filterStays, inventory, minimumNightsFor, nights, searchDefaults } from '@/features/explore/inventory';
-import { getPersona, personaSearch, personas } from '@/features/explore/personas';
+import { filterStays, allStays, minimumNightsFor, nights, searchDefaults } from '@/features/explore/inventory';
+import { getPersona, personaSearch, personaStays, personas } from '@/features/explore/personas';
+import { catalogueProperties } from '@/features/explore/catalogue';
 import { defaultRelocationSearch, initialReviewStatus } from '@/features/explore/relocation';
 describe('preserved persona journeys', () => {
  it('keeps twelve distinct journeys', () => { expect(personas).toHaveLength(12); expect(new Set(personas.map(p=>p.slug)).size).toBe(12); });
- it('recommends only existing public properties or locality discovery', () => { for(const p of personas) { expect(p.inventoryIds.length).toBeGreaterThan(0); expect(p.inventoryIds.every(id=>inventory.some(s=>s.id===id))).toBe(true); } });
+ it('recommends only existing public properties or locality discovery', () => { for(const p of personas) { const stays=personaStays(p,catalogueProperties()); expect(stays.length).toBeGreaterThan(0); expect(stays.every(st=>allStays().some(s=>s.id===st.id))).toBe(true); } expect(personaStays(personas[0]!,[]).every(s=>s.kind==='locality')).toBe(true); });
  it('preserves internship duration, purpose and requested essentials with genuine catalogue results', () => { const p=getPersona('internship'); if(!p) throw new Error('Missing internship'); const s=personaSearch(p,'2027-02-01'); expect(s.purpose).toBe('internship'); expect(s.q).toBe('Bellandur'); expect(s.amenities).toBe('WiFi,Workspace'); expect(s.to).toBe('2027-03-01'); expect(filterStays(s).map(s=>s.id)).toContain('bellavent-coed'); });
 });
 describe('proposed relocation programme', () => {

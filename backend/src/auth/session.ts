@@ -41,6 +41,9 @@ export const publicUserSelect = {
   permissions: true,
   companyName: true,
   companyDomain: true,
+  preferredArea: true,
+  monthlyBudget: true,
+  dailyBudgetBand: true,
   invitation: { select: { expiresAt: true, acceptedAt: true } },
   lastLoginAt: true,
   createdAt: true,
@@ -58,6 +61,9 @@ type PublicUserRow = Pick<
   | "permissions"
   | "companyName"
   | "companyDomain"
+  | "preferredArea"
+  | "monthlyBudget"
+  | "dailyBudgetBand"
   | "lastLoginAt"
   | "createdAt"
   | "updatedAt"
@@ -76,6 +82,9 @@ export function formatUser(row: PublicUserRow) {
     permissions: effectivePermissions({ role: row.role, permissions: row.permissions ?? [] }),
     companyName: row.companyName ?? null,
     companyDomain: row.companyDomain ?? null,
+    preferredArea: row.preferredArea ?? null,
+    monthlyBudget: row.monthlyBudget ?? null,
+    dailyBudgetBand: row.dailyBudgetBand ?? null,
     invitationPending: pending,
     invitationExpiresAt: pending ? row.invitation!.expiresAt : null,
     lastLoginAt: row.lastLoginAt ?? null,

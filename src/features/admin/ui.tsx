@@ -62,6 +62,15 @@ export const adminLinks = [
   { path: "/admin/users", label: "Users", icon: UserCog },
   { path: "/admin/profile", label: "Profile", icon: UserRound },
 ] as const;
+
+/** Pages backed by the server API. Every other admin page still uses local training data. */
+const LIVE_ADMIN_PATHS = new Set<string>([
+  "/admin/properties",
+  "/admin/inventory",
+  "/admin/enquiries",
+  "/admin/users",
+  "/admin/profile",
+]);
 export function AdminLayout() {
   const navigate = useNavigate();
   const [session, setSession] = useState<
@@ -134,6 +143,7 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
   const [drawer, setDrawer] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const training = !LIVE_ADMIN_PATHS.has(path.replace(/\/+$/, ""));
   const nav = (mini = false) => (
     <nav aria-label="Operations navigation">
       {adminLinks.map((item) => (
@@ -144,7 +154,13 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
           title={item.label}
           className={path === item.path ? "ops-nav-item active" : "ops-nav-item"}
         >
-          <Link to={item.path} onClick={() => setDrawer(false)}>
+          <Link
+            to={item.path}
+            // Exact matching: "/admin" must not stay highlighted on every sub-page.
+            activeOptions={{ exact: true }}
+            aria-current={path === item.path ? "page" : undefined}
+            onClick={() => setDrawer(false)}
+          >
             <item.icon />
             {!mini && <span>{item.label}</span>}
           </Link>
@@ -162,7 +178,7 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
           {!collapsed && <small>OPERATIONS</small>}
         </div>
         {nav(collapsed)}
-        {!collapsed && (
+        {!collapsed && training && (
           <div className="ops-sidebar-note">
             <FlaskConical />
             <span>
@@ -204,25 +220,29 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
             <span className="hidden text-xs font-normal text-muted-foreground md:inline">
               {user.email}
             </span>
-            <Button
-              variant="outline"
-              size="icon"
-              title="Undo last change"
-              aria-label="Undo last change"
-              disabled={!canUndo}
-              onClick={undo}
-            >
-              <Undo2 />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              title="Reset workspace"
-              aria-label="Reset workspace"
-              onClick={() => setConfirm(true)}
-            >
-              <RotateCcw />
-            </Button>
+            {training && (
+              <>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  title="Undo last change"
+                  aria-label="Undo last change"
+                  disabled={!canUndo}
+                  onClick={undo}
+                >
+                  <Undo2 />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title="Reset workspace"
+                  aria-label="Reset workspace"
+                  onClick={() => setConfirm(true)}
+                >
+                  <RotateCcw />
+                </Button>
+              </>
+            )}
             <Button
               variant="ghost"
               size="sm"
@@ -240,11 +260,13 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
             </Button>
           </div>
         </header>
-        <div className="ops-training">
-          <FlaskConical size={15} />
-          <strong>Training workspace — local only</strong>
-          <span>No real PII · no server writes · no external sends</span>
-        </div>
+        {training && (
+          <div className="ops-training">
+            <FlaskConical size={15} />
+            <strong>Training workspace — local only</strong>
+            <span>No real PII · no server writes · no external sends</span>
+          </div>
+        )}
         <main className="ops-main">
           {(error || notice) && (
             <div
@@ -265,7 +287,7 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
           {!ready ? <p role="status">Loading local training workspace…</p> : <Outlet />}
         </main>
         <footer className="ops-footer">
-          <span>{w.audit.length} local audit events</span>
+          {training && <span>{w.audit.length} local audit events</span>}
           <span>
             Signed in as {user.email} ({user.role})
           </span>

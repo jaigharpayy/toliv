@@ -3,8 +3,9 @@ import { ArrowRight, BriefcaseBusiness, Check, ChevronRight, Clock3, MapPin } fr
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { EmptyState, StayCard } from './shared';
-import { inventory, searchDefaults } from './inventory';
-import { commonFaqs, getPersona, personaSearch, personas, type Persona } from './personas';
+import { searchDefaults } from './inventory';
+import { useCatalogue } from './catalogue';
+import { commonFaqs, getPersona, personaSearch, personas, type Persona, personaStays } from './personas';
 import { personaFaqs } from './persona-faqs';
 
 export function PersonaStrip({ detailed = false }: { detailed?: boolean }) {
@@ -44,9 +45,10 @@ export function WhyXplore() {
 
 export function PersonaPage({ slug }: { slug: string }) {
   const persona = getPersona(slug);
+  const catalogue = useCatalogue();
   if (!persona) return <div className="page-width"><EmptyState title="That journey is not available" text="Choose one of the 12 transition journeys instead."><Button asChild><Link to="/">Explore journeys</Link></Button></EmptyState></div>;
   const search = personaSearch(persona);
-  const stays = persona.inventoryIds.map((id) => inventory.find((stay) => stay.id === id)).filter((stay) => stay !== undefined);
+  const stays = personaStays(persona, catalogue.properties);
   const faqs = [
     { question: `How long should I plan for ${persona.shortName.toLowerCase()}?`, answer: `${persona.duration}. This is planning guidance, not a promise that those dates are available. Use the dates that fit your actual transition.` },
     ...(personaFaqs[persona.slug] ?? []),

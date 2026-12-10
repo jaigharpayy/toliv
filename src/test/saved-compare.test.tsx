@@ -10,7 +10,7 @@ import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SavedPage } from "@/features/explore/account-pages";
 import { DemoProvider } from "@/features/explore/demo-state";
-import { inventory } from "@/features/explore/inventory";
+import { allStays } from "@/features/explore/inventory";
 
 function renderSavedPage() {
   const rootRoute = createRootRoute();
@@ -44,7 +44,7 @@ describe("Compare your fit listing links", () => {
   });
 
   it("renders a simple arrow link button in each compared listing table header", async () => {
-    const compared = inventory.slice(0, 2);
+    const compared = allStays().slice(0, 2);
     localStorage.setItem(
       "toliv-plans-v2",
       JSON.stringify({

@@ -4,7 +4,9 @@ import { ArrowLeft, Heart, MapPin, Share2, ChevronLeft, ChevronRight, Building2 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { inventory, nights, iso, addNights, requestError, createDraft, canonicalListingUrl, stayConfig, type SearchValues, searchDefaults } from './inventory';
+import { useCatalogue } from './catalogue';
+import { CatalogueStatus } from './catalogue-status';
+import { allStays, type Stay, nights, iso, addNights, requestError, createDraft, canonicalListingUrl, stayConfig, type SearchValues, searchDefaults } from './inventory';
 import { BudgetFields } from './budget-fields';
 import { StayCard, PriceBreakdown, Terms, EmptyState, GuestSelector, PropertyPhoto } from './shared';
 import { RequestAction } from './request-action';
@@ -17,7 +19,13 @@ function GalleryImage({url,alt,className=''}:{url:string;alt:string;className?:s
  return failed?<span className="no-photo"><Building2/>Photo unavailable · Confirm with TOLIV</span>:<img className={className} src={url} alt={alt} onError={()=>setFailed(true)}/>;
 }
 export function StayPage({id,search}:{id:string;search:SearchValues}) {
- const stay=inventory.find(s=>s.id===id);const {state,toggleSaved,addTrip}=useDemo();
+ const catalogue=useCatalogue();
+ // The detail view initialises its selection from the record, so it mounts once data is in.
+ if(catalogue.status!=='ready')return <div className="page-width"><CatalogueStatus status={catalogue.status} error={catalogue.error} retry={catalogue.retry}/></div>;
+ return <LoadedStayPage id={id} search={search} properties={catalogue.properties}/>;
+}
+function LoadedStayPage({id,search,properties}:{id:string;search:SearchValues;properties:readonly Stay[]}) {
+ const inventory=allStays(properties);const stay=inventory.find(s=>s.id===id);const {state,toggleSaved,addTrip}=useDemo();
  const [gallery,setGallery]=useState(false);const [image,setImage]=useState(0);
  const [duration,setDuration]=useState(()=>nights(search.from,search.to)|| (search.programme==='first-14-days'?14:5));
  const [selection,setSelection]=useState<SearchValues>(()=>({...search,room:stay?.roomOptions.includes(search.room)?search.room:stay?.roomOptions[0]??''}));

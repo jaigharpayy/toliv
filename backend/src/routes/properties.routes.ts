@@ -1,7 +1,8 @@
-import { Prisma, PropertyStatus } from "@prisma/client";
+import { Prisma, PropertyStatus, Role } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
+import { hasPermission } from "../auth/permissions.js";
 import { requireOperations } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import {
@@ -149,7 +150,9 @@ publicPropertiesRouter.get("/", async (req, res) => {
 });
 
 publicPropertiesRouter.get("/:slug", async (req, res) => {
-  const slug = String(req.params["slug"] ?? "").trim().toLowerCase();
+  const slug = String(req.params["slug"] ?? "")
+    .trim()
+    .toLowerCase();
   if (!slug) {
     throw new HttpError(404, "NOT_FOUND", "Property not found");
   }
@@ -199,6 +202,24 @@ adminPropertiesRouter.get("/:id", async (req, res) => {
   res.status(200).json({ property: formatProperty(row, true) });
 });
 
+async function assertOwnerAssignment(
+  user: { role: Role; permissions: readonly string[] },
+  ownerId: string | null | undefined,
+) {
+  if (ownerId === undefined) return;
+  if (!hasPermission(user, "properties.write")) {
+    throw new HttpError(403, "FORBIDDEN", "You do not have permission to assign property owners");
+  }
+  if (ownerId === null) return;
+  const owner = await prisma.user.findUnique({
+    where: { id: ownerId },
+    select: { role: true, isActive: true },
+  });
+  if (!owner || owner.role !== Role.PROPERTY_OWNER || !owner.isActive) {
+    throw new HttpError(400, "INVALID_OWNER", "Select an active property owner account");
+  }
+}
+
 adminPropertiesRouter.post("/", async (req, res) => {
   const input = createPropertySchema.parse(req.body);
   const slug = input.slug ?? toSlug(input.name);
@@ -207,6 +228,7 @@ adminPropertiesRouter.post("/", async (req, res) => {
   }
 
   await assertActiveAmenities(input.amenityIds);
+  await assertOwnerAssignment(req.authUser!, input.ownerId);
 
   const created = await prisma.property.create({
     data: {
@@ -230,6 +252,7 @@ adminPropertiesRouter.post("/", async (req, res) => {
       photos: normalizePhotos(input.photos),
       status: input.status,
       statusReason: input.statusReason ?? null,
+      ownerId: input.ownerId ?? null,
       createdById: req.authUser!.id,
       ...(input.amenityIds.length > 0
         ? {
@@ -253,6 +276,7 @@ adminPropertiesRouter.patch("/:id", async (req, res) => {
   if (!existing) {
     throw new HttpError(404, "NOT_FOUND", "Property not found");
   }
+  await assertOwnerAssignment(req.authUser!, input.ownerId);
 
   const mergedValidation = z
     .object({
@@ -291,9 +315,7 @@ adminPropertiesRouter.patch("/:id", async (req, res) => {
       ...(input.roomOptions !== undefined ? { roomOptions: input.roomOptions } : {}),
       ...(input.highlights !== undefined ? { highlights: input.highlights } : {}),
       ...(input.houseRules !== undefined ? { houseRules: input.houseRules } : {}),
-      ...(input.checkInOutPolicy !== undefined
-        ? { checkInOutPolicy: input.checkInOutPolicy }
-        : {}),
+      ...(input.checkInOutPolicy !== undefined ? { checkInOutPolicy: input.checkInOutPolicy } : {}),
       ...(input.depositTerms !== undefined ? { depositTerms: input.depositTerms } : {}),
       ...(input.cancellationTerms !== undefined
         ? { cancellationTerms: input.cancellationTerms }
@@ -304,6 +326,7 @@ adminPropertiesRouter.patch("/:id", async (req, res) => {
       ...(input.photos !== undefined ? { photos: normalizePhotos(input.photos) } : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(input.statusReason !== undefined ? { statusReason: input.statusReason } : {}),
+      ...(input.ownerId !== undefined ? { ownerId: input.ownerId } : {}),
       updatedById: req.authUser!.id,
       ...(input.amenityIds !== undefined
         ? {

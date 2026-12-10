@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DateRangePicker } from './search-controls';
 import { EmptyState, PriceBreakdown, StayCard } from './shared';
-import { destinations, filterStays, inventory, minimumNightsFor, nights, dateError, addNights, createDraft, contactLink, searchDefaults, type SearchValues } from './inventory';
+import { useCatalogue } from './catalogue';
+import { destinations, filterStays, minimumNightsFor, nights, dateError, addNights, createDraft, contactLink, searchDefaults, type SearchValues } from './inventory';
 import { personaSearch, getPersona } from './personas';
 import { useDemo } from './demo-state';
 export type Funding = 'employer' | 'allowance' | 'employee';
@@ -22,8 +23,8 @@ const checklist = [
 
 const officeLandmarks=destinations.filter(item=>item.kind==='Office hub');
 export function RelocatePage() {
- const [search,setSearch]=useState<SearchValues>(defaultRelocationSearch);const [funding,setFunding]=useState<Funding>('employer');const [allowance,setAllowance]=useState('');const [stayId,setStayId]=useState('');const [saved,setSaved]=useState(false);const [concierge,setConcierge]=useState(false);const [checked,setChecked]=useState<string[]>([]);const {addTrip}=useDemo();
- const minimum=minimumNightsFor(search);const results=filterStays(search);const stay=inventory.find(item=>item.id===stayId);const count=nights(search.from,search.to);const error=dateError(search.from,search.to,minimum)||(!search.from||!search.to?'Choose proposed dates.':'');const allowanceError=allowance!==''&&(!Number.isFinite(Number(allowance))||Number(allowance)<0);
+ const [search,setSearch]=useState<SearchValues>(defaultRelocationSearch);const [funding,setFunding]=useState<Funding>('employer');const [allowance,setAllowance]=useState('');const [stayId,setStayId]=useState('');const [saved,setSaved]=useState(false);const [concierge,setConcierge]=useState(false);const [checked,setChecked]=useState<string[]>([]);const {addTrip}=useDemo();const catalogue=useCatalogue();
+ const minimum=minimumNightsFor(search);const results=filterStays(search,catalogue.properties);const stay=catalogue.properties.find(item=>item.id===stayId);const count=nights(search.from,search.to);const error=dateError(search.from,search.to,minimum)||(!search.from||!search.to?'Choose proposed dates.':'');const allowanceError=allowance!==''&&(!Number.isFinite(Number(allowance))||Number(allowance)<0);
  const fundingName=funding==='employer'?'Employer sponsored':funding==='allowance'?'Relocation allowance':'Employee pays';const allowanceValue=funding==='allowance'&&allowance!==''?Number(allowance):undefined;
  const change=(next:SearchValues)=>{setSearch(next);setStayId('');setSaved(false);};
  return <><section className="relocation-hero page-width"><div><span className="eyebrow"><BriefcaseBusiness/> YOUR FIRST 14 DAYS</span><h1>Start work with a home base.<br/>Find your forever place later.</h1><p>Propose a furnished base near work, request a written quote and leave room to find a permanent home at your own pace.</p></div><div className="programme-facts"><span><strong>14</strong> proposed nights</span><span><strong>3</strong> funding options</span></div></section>

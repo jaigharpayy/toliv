@@ -1,0 +1,410 @@
+[
+  {
+    "slug": "bellavent-coed",
+    "name": "Bellavent Coed",
+    "locality": "Bellandur",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-bellavent-coed-0.jpg",
+        "alt": "BELLAVENT COED GLEN GREEN/BELLANDUR",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-bellavent-coed-1.jpg",
+        "alt": "BELLAVENT COED GLEN GREEN/BELLANDUR",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-bellavent-coed-2.jpg",
+        "alt": "BELLAVENT COED GLEN GREEN/BELLANDUR",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "bell-coed",
+    "name": "Bell Coed",
+    "locality": "Bellandur",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-bell-coed-0.jpg",
+        "alt": "BELL COED BELLANDUR",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-bell-coed-1.jpg",
+        "alt": "BELL COED BELLANDUR",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-bell-coed-2.jpg",
+        "alt": "BELL COED BELLANDUR",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "sjr-affo-coed",
+    "name": "Sjr Affo Coed",
+    "locality": "Bellandur",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-sjr-affo-coed-0.jpg",
+        "alt": "SJR AFFO COED SARJAPUR/BELLANDUR",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-sjr-affo-coed-1.jpg",
+        "alt": "SJR AFFO COED SARJAPUR/BELLANDUR",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-sjr-affo-coed-2.jpg",
+        "alt": "SJR AFFO COED SARJAPUR/BELLANDUR",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "zillion-coed",
+    "name": "Zillion Coed",
+    "locality": "Bellandur",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-zillion-coed-0.jpg",
+        "alt": "ZILLION COED BELLANDUR",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-zillion-coed-1.jpg",
+        "alt": "ZILLION COED BELLANDUR",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-zillion-coed-2.jpg",
+        "alt": "ZILLION COED BELLANDUR",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "treo-coed",
+    "name": "Treo Coed",
+    "locality": "Bellandur",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-treo-coed-0.jpg",
+        "alt": "TREO COED BELLANDUR",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-treo-coed-1.jpg",
+        "alt": "TREO COED BELLANDUR",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-treo-coed-2.jpg",
+        "alt": "TREO COED BELLANDUR",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "stanny-coed",
+    "name": "Stanny Coed",
+    "locality": "Bellandur",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-stanny-coed-0.jpg",
+        "alt": "STANNY COED BELLANDUR",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-stanny-coed-1.jpg",
+        "alt": "STANNY COED BELLANDUR",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-stanny-coed-2.jpg",
+        "alt": "STANNY COED BELLANDUR",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "snow-luxe",
+    "name": "Snow Luxe",
+    "locality": "Whitefield",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-snow-luxe-0.jpg",
+        "alt": "SNOW LUXE WHITEFIELD",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-snow-luxe-1.jpg",
+        "alt": "SNOW LUXE WHITEFIELD",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-snow-luxe-2.jpg",
+        "alt": "SNOW LUXE WHITEFIELD",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "whit-coed",
+    "name": "Whit Coed",
+    "locality": "Whitefield",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-whit-coed-0.jpg",
+        "alt": "WHIT COED WHITEFIELD",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-whit-coed-1.jpg",
+        "alt": "WHIT COED WHITEFIELD",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-whit-coed-2.jpg",
+        "alt": "WHIT COED WHITEFIELD",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "korve-coed",
+    "name": "Korve Coed",
+    "locality": "Koramangala",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-korve-coed-0.jpg",
+        "alt": "KORVE COED KORAMANGALA",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-korve-coed-1.jpg",
+        "alt": "KORVE COED KORAMANGALA",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-korve-coed-2.jpg",
+        "alt": "KORVE COED KORAMANGALA",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "cool-coed-balcony",
+    "name": "Cool Coed Balcony",
+    "locality": "Koramangala",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-cool-coed-balcony-0.jpg",
+        "alt": "COOL COED BALCONY KORAMANGALA",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-cool-coed-balcony-1.jpg",
+        "alt": "COOL COED BALCONY KORAMANGALA",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-cool-coed-balcony-2.jpg",
+        "alt": "COOL COED BALCONY KORAMANGALA",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "jack-coed",
+    "name": "Jack Coed",
+    "locality": "Koramangala",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-jack-coed-0.jpg",
+        "alt": "JACK COED KORAMANGALA",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-jack-coed-1.jpg",
+        "alt": "JACK COED KORAMANGALA",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-jack-coed-2.jpg",
+        "alt": "JACK COED KORAMANGALA",
+        "order": 2
+      }
+    ]
+  },
+  {
+    "slug": "zexx-coed",
+    "name": "Zexx Coed",
+    "locality": "Koramangala",
+    "monthlyTier": "BASIC PLUS",
+    "monthlyMin": 12000,
+    "monthlyMax": 17000,
+    "highlights": [
+      "Private/Shared Stay",
+      "Meals Too",
+      "Always Clean"
+    ],
+    "roomOptions": [
+      "PRIVATE",
+      "SHARED"
+    ],
+    "photos": [
+      {
+        "url": "/images/properties/catalogue-zexx-coed-0.jpg",
+        "alt": "ZEXX COED KORAMANGALA",
+        "order": 0
+      },
+      {
+        "url": "/images/properties/catalogue-zexx-coed-1.jpg",
+        "alt": "ZEXX COED KORAMANGALA",
+        "order": 1
+      },
+      {
+        "url": "/images/properties/catalogue-zexx-coed-2.jpg",
+        "alt": "ZEXX COED KORAMANGALA",
+        "order": 2
+      }
+    ]
+  }
+]

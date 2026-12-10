@@ -1,5 +1,6 @@
+import { photoSrc } from "@/features/admin/properties-api";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, MapPin, UserRound } from "lucide-react";
+import { Building2, MapPin, UserRound, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiJson } from "@/features/admin/auth-api";
@@ -22,12 +23,13 @@ interface OwnerProperty {
   status: string;
   genderPolicy: GenderPolicy;
   roomOptions: RoomOption[];
-  photos: Array<{ id: string; data: string; alt: string }>;
+  photos: Array<{ id: string; data: string; url?: string | null; alt: string }>;
   updatedAt: string;
 }
 
 const ownerNav: PortalNavItem[] = [
   { to: "/owner", label: "My properties", icon: Building2, exact: true },
+  { to: "/owner/inventory", label: "Rooms & availability", icon: CalendarDays },
   { to: "/owner/profile", label: "Profile", icon: UserRound },
 ];
 
@@ -84,7 +86,7 @@ export function OwnerPropertiesPage() {
               <Card className="h-full overflow-hidden">
                 {p.photos[0] ? (
                   <img
-                    src={p.photos[0].data}
+                    src={photoSrc(p.photos[0])}
                     alt={p.photos[0].alt}
                     className="aspect-[4/3] w-full object-cover"
                   />
@@ -131,7 +133,7 @@ export function OwnerProfilePage() {
   return (
     <>
       <PortalHeading title="Your profile" description="Update your contact details." />
-      <ProfilePanel user={user} onUpdated={setUser} allowPasswordChange={false} />
+      <ProfilePanel user={user} onUpdated={setUser} passwordMode="managed" />
     </>
   );
 }

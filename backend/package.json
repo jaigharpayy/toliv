@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts",
+    "seed:catalogue": "tsx prisma/seed-catalogue.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

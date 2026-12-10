@@ -43,11 +43,17 @@ export interface AdminAmenity {
   updatedAt: string;
 }
 
+/** Inline base64 data or a self-hosted /images/... pointer (exactly one is set). */
 export interface PropertyPhoto {
   id: string;
   data: string;
+  url?: string | null;
   alt: string;
   order: number;
+}
+
+export function photoSrc(photo: { data: string; url?: string | null }) {
+  return photo.url || photo.data;
 }
 
 export interface PropertyAmenityRef {
@@ -78,6 +84,7 @@ export interface AdminProperty {
   photos: PropertyPhoto[];
   amenities: PropertyAmenityRef[];
   status: PropertyStatus;
+  ownerId?: string | null;
   statusReason: string | null;
   archived: boolean;
   createdById: string;
@@ -112,7 +119,7 @@ export interface PropertyUpsertInput {
   monthlyTier: string | null;
   monthlyMin: number | null;
   monthlyMax: number | null;
-  photos: Array<{ id?: string; data: string; alt: string; order?: number }>;
+  photos: Array<{ id?: string; data?: string; url?: string; alt: string; order?: number }>;
   amenityIds: string[];
   status: PropertyStatus;
   statusReason: string | null;

@@ -1,4 +1,4 @@
-import { UnitKind } from "@prisma/client";
+import { UnitBlockState, UnitKind } from "@prisma/client";
 import { z } from "zod";
 import { isIsoDate, nightsBetween } from "../utils/dates.js";
 import { objectIdSchema } from "../utils/slug.js";
@@ -30,7 +30,8 @@ export const createUnitSchema = z.object({
 export const updateUnitSchema = createUnitSchema
   .omit({ propertyId: true })
   .partial()
-  .refine((data) => Object.keys(data).length > 0, {
+  .extend({ expectedRevision: z.number().int().min(0).optional() })
+  .refine((data) => Object.keys(data).some((key) => key !== "expectedRevision"), {
     message: "Provide at least one field to update",
   });
 
@@ -63,32 +64,59 @@ export function validateBlockDates(from: string, to: string, ctx: z.RefinementCt
   }
 }
 
+export const unitBlockStateSchema = z.nativeEnum(UnitBlockState);
+const reasonSchema = z
+  .string({ required_error: "Reason is required" })
+  .trim()
+  .min(2, "Reason must be at least 2 characters")
+  .max(300, "Reason must be at most 300 characters");
+const quantitySchema = z
+  .number()
+  .int("Blocked quantity must be a whole number")
+  .min(0, "Blocked quantity cannot be negative")
+  .max(50, "Blocked quantity must be at most 50");
+
+/** Every block takes at least one place. */
+export function validateBlockQuantity(quantity: number | undefined, ctx: z.RefinementCtx) {
+  if (quantity === undefined || quantity < 1) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["blockedQuantity"],
+      message: "Blocked quantity must be at least 1",
+    });
+  }
+}
+
 export const createUnitBlockSchema = z
   .object({
     unitId: objectIdSchema,
+    // Availability is automatic; only capacity-removing blocks can be created.
+    state: z
+      .literal(UnitBlockState.BLOCKED, {
+        errorMap: () => ({ message: "Availability is automatic; only blocks can be recorded" }),
+      })
+      .default(UnitBlockState.BLOCKED),
     from: isoDateSchema,
     to: isoDateSchema,
-    blockedQuantity: z
-      .number({ required_error: "Blocked quantity is required" })
-      .int("Blocked quantity must be a whole number")
-      .min(1, "Blocked quantity must be at least 1")
-      .max(50, "Blocked quantity must be at most 50"),
-    reason: z
-      .string({ required_error: "Block reason is required" })
-      .trim()
-      .min(2, "Block reason must be at least 2 characters")
-      .max(300, "Block reason must be at most 300 characters"),
+    blockedQuantity: quantitySchema.optional(),
+    reason: reasonSchema,
+    expectedRevision: z.number().int().min(0).optional(),
   })
-  .superRefine((data, ctx) => validateBlockDates(data.from, data.to, ctx));
+  .superRefine((data, ctx) => {
+    validateBlockDates(data.from, data.to, ctx);
+    validateBlockQuantity(data.blockedQuantity, ctx);
+  })
+  .transform((data) => ({ ...data, blockedQuantity: data.blockedQuantity ?? 1 }));
 
 export const updateUnitBlockSchema = z
   .object({
     from: isoDateSchema.optional(),
     to: isoDateSchema.optional(),
-    blockedQuantity: z.number().int().min(1).max(50).optional(),
-    reason: z.string().trim().min(2).max(300).optional(),
+    blockedQuantity: quantitySchema.optional(),
+    reason: reasonSchema.optional(),
+    expectedRevision: z.number().int().min(0).optional(),
   })
-  .refine((data) => Object.keys(data).length > 0, {
+  .refine((data) => Object.keys(data).some((key) => key !== "expectedRevision"), {
     message: "Provide at least one field to update",
   });
 

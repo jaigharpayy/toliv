@@ -6,7 +6,7 @@ import { getEnv } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";
 import { adminAuthRouter } from "./routes/admin-auth.routes.js";
 import { adminAmenitiesRouter, publicAmenitiesRouter } from "./routes/amenities.routes.js";
-import { adminEnquiriesRouter } from "./routes/enquiries.routes.js";
+import { adminEnquiriesRouter, publicEnquiriesRouter } from "./routes/enquiries.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 import { adminInventoryRouter } from "./routes/inventory.routes.js";
 import { adminPropertiesRouter, publicPropertiesRouter } from "./routes/properties.routes.js";
@@ -33,6 +33,7 @@ export function createApp() {
   app.use("/api/health", healthRouter);
   app.use("/api/amenities", publicAmenitiesRouter);
   app.use("/api/properties", publicPropertiesRouter);
+  app.use("/api/enquiries", publicEnquiriesRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/owner", ownerRouter);
   app.use("/api/admin/auth", adminAuthRouter);

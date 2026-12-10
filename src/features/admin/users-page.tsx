@@ -369,7 +369,9 @@ export function UsersPage() {
             <Button
               onClick={() => {
                 setFormError("");
-                setDraft(emptyDraft("COMPANY_STAFF"));
+                const d = emptyDraft("COMPANY_STAFF");
+                if (definitions.data) d.permissions = definitions.data.map((p) => p.key);
+                setDraft(d);
               }}
             >
               <Plus />
