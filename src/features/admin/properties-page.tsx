@@ -1,5 +1,4 @@
 import { photoSrc } from "@/features/admin/properties-api";
-import { listUsers } from "./users-api";
 import { PropertyForm } from "./property-form";
 import { buildPayload, emptyDraft, toDraft, type PropertyDraft } from "./property-draft";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,6 +30,7 @@ import {
   GENDER_POLICY_LABELS,
   listAdminAmenities,
   listAdminProperties,
+  listPropertyOwners,
   PROPERTY_STATUSES,
   ROOM_OPTION_LABELS,
   updateAdminAmenity,
@@ -371,13 +371,11 @@ export function PropertiesPage({
   const knownLocalities = Array.from(new Set(properties.map((p) => p.locality))).sort();
   const knownZones = Array.from(new Set(properties.map((p) => p.zone))).sort();
   const ownersQuery = useQuery({
-    queryKey: ["admin", "users", "owners"],
-    queryFn: () => listUsers({ role: "PROPERTY_OWNER" }),
+    queryKey: ["admin", "properties", "owner-options"],
+    queryFn: () => listPropertyOwners(),
     enabled: canAssignOwner && Boolean(draft),
   });
-  const owners = (ownersQuery.data ?? [])
-    .filter((u) => u.isActive)
-    .map((u) => ({ id: u.id, name: u.name, email: u.email }));
+  const owners = ownersQuery.data ?? [];
 
   return (
     <>

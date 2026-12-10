@@ -4,7 +4,7 @@ import { CustomerAccountPage, type AccountView } from "@/features/portals/custom
 import { exploreHead } from "@/lib/explore-meta";
 
 const accountSearch = z.object({
-  view: z.enum(["profile", "password", "preferences", "requests"]).catch("profile"),
+  view: z.enum(["profile", "password", "preferences", "requests", "quotes", "bookings", "invoices"]).catch("profile"),
 });
 
 export const Route = createFileRoute("/account")({

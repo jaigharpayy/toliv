@@ -48,14 +48,19 @@ import { Route as ExploreSearchRouteImport } from './routes/explore.search'
 import { Route as ExploreTripsRouteImport } from './routes/explore.trips'
 import { Route as JourneysSlugRouteImport } from './routes/journeys.$slug'
 import { Route as OwnerIndexRouteImport } from './routes/owner.index'
+import { Route as OwnerBookingsRouteImport } from './routes/owner.bookings'
 import { Route as OwnerInventoryRouteImport } from './routes/owner.inventory'
+import { Route as OwnerInvoicesRouteImport } from './routes/owner.invoices'
 import { Route as OwnerProfileRouteImport } from './routes/owner.profile'
 import { Route as OwnerLoginRouteImport } from './routes/owner_.login'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
+import { Route as StaffBookingsRouteImport } from './routes/staff.bookings'
 import { Route as StaffEnquiriesRouteImport } from './routes/staff.enquiries'
 import { Route as StaffInventoryRouteImport } from './routes/staff.inventory'
+import { Route as StaffInvoicesRouteImport } from './routes/staff.invoices'
 import { Route as StaffProfileRouteImport } from './routes/staff.profile'
 import { Route as StaffPropertiesRouteImport } from './routes/staff.properties'
+import { Route as StaffQuotesRouteImport } from './routes/staff.quotes'
 import { Route as StaffLoginRouteImport } from './routes/staff_.login'
 import { Route as CorporateInviteTokenRouteImport } from './routes/corporate_.invite.$token'
 import { Route as ExploreStayIdRouteImport } from './routes/explore.stay.$id'
@@ -255,9 +260,19 @@ const OwnerIndexRoute = OwnerIndexRouteImport.update({
   path: '/',
   getParentRoute: () => OwnerRoute,
 } as any)
+const OwnerBookingsRoute = OwnerBookingsRouteImport.update({
+  id: '/bookings',
+  path: '/bookings',
+  getParentRoute: () => OwnerRoute,
+} as any)
 const OwnerInventoryRoute = OwnerInventoryRouteImport.update({
   id: '/inventory',
   path: '/inventory',
+  getParentRoute: () => OwnerRoute,
+} as any)
+const OwnerInvoicesRoute = OwnerInvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
   getParentRoute: () => OwnerRoute,
 } as any)
 const OwnerProfileRoute = OwnerProfileRouteImport.update({
@@ -275,6 +290,11 @@ const StaffIndexRoute = StaffIndexRouteImport.update({
   path: '/',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffBookingsRoute = StaffBookingsRouteImport.update({
+  id: '/bookings',
+  path: '/bookings',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffEnquiriesRoute = StaffEnquiriesRouteImport.update({
   id: '/enquiries',
   path: '/enquiries',
@@ -285,6 +305,11 @@ const StaffInventoryRoute = StaffInventoryRouteImport.update({
   path: '/inventory',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffInvoicesRoute = StaffInvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffProfileRoute = StaffProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -293,6 +318,11 @@ const StaffProfileRoute = StaffProfileRouteImport.update({
 const StaffPropertiesRoute = StaffPropertiesRouteImport.update({
   id: '/properties',
   path: '/properties',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffQuotesRoute = StaffQuotesRouteImport.update({
+  id: '/quotes',
+  path: '/quotes',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffLoginRoute = StaffLoginRouteImport.update({
@@ -347,13 +377,18 @@ export interface FileRoutesByFullPath {
   '/explore/search': typeof ExploreSearchRoute
   '/explore/trips': typeof ExploreTripsRoute
   '/journeys/$slug': typeof JourneysSlugRoute
+  '/owner/bookings': typeof OwnerBookingsRoute
   '/owner/inventory': typeof OwnerInventoryRoute
+  '/owner/invoices': typeof OwnerInvoicesRoute
   '/owner/profile': typeof OwnerProfileRoute
   '/owner/login': typeof OwnerLoginRoute
+  '/staff/bookings': typeof StaffBookingsRoute
   '/staff/enquiries': typeof StaffEnquiriesRoute
   '/staff/inventory': typeof StaffInventoryRoute
+  '/staff/invoices': typeof StaffInvoicesRoute
   '/staff/profile': typeof StaffProfileRoute
   '/staff/properties': typeof StaffPropertiesRoute
+  '/staff/quotes': typeof StaffQuotesRoute
   '/staff/login': typeof StaffLoginRoute
   '/admin/': typeof AdminIndexRoute
   '/corporate/': typeof CorporateIndexRoute
@@ -394,13 +429,18 @@ export interface FileRoutesByTo {
   '/explore/search': typeof ExploreSearchRoute
   '/explore/trips': typeof ExploreTripsRoute
   '/journeys/$slug': typeof JourneysSlugRoute
+  '/owner/bookings': typeof OwnerBookingsRoute
   '/owner/inventory': typeof OwnerInventoryRoute
+  '/owner/invoices': typeof OwnerInvoicesRoute
   '/owner/profile': typeof OwnerProfileRoute
   '/owner/login': typeof OwnerLoginRoute
+  '/staff/bookings': typeof StaffBookingsRoute
   '/staff/enquiries': typeof StaffEnquiriesRoute
   '/staff/inventory': typeof StaffInventoryRoute
+  '/staff/invoices': typeof StaffInvoicesRoute
   '/staff/profile': typeof StaffProfileRoute
   '/staff/properties': typeof StaffPropertiesRoute
+  '/staff/quotes': typeof StaffQuotesRoute
   '/staff/login': typeof StaffLoginRoute
   '/admin': typeof AdminIndexRoute
   '/corporate': typeof CorporateIndexRoute
@@ -447,13 +487,18 @@ export interface FileRoutesById {
   '/explore/search': typeof ExploreSearchRoute
   '/explore/trips': typeof ExploreTripsRoute
   '/journeys/$slug': typeof JourneysSlugRoute
+  '/owner/bookings': typeof OwnerBookingsRoute
   '/owner/inventory': typeof OwnerInventoryRoute
+  '/owner/invoices': typeof OwnerInvoicesRoute
   '/owner/profile': typeof OwnerProfileRoute
   '/owner_/login': typeof OwnerLoginRoute
+  '/staff/bookings': typeof StaffBookingsRoute
   '/staff/enquiries': typeof StaffEnquiriesRoute
   '/staff/inventory': typeof StaffInventoryRoute
+  '/staff/invoices': typeof StaffInvoicesRoute
   '/staff/profile': typeof StaffProfileRoute
   '/staff/properties': typeof StaffPropertiesRoute
+  '/staff/quotes': typeof StaffQuotesRoute
   '/staff_/login': typeof StaffLoginRoute
   '/admin/': typeof AdminIndexRoute
   '/corporate/': typeof CorporateIndexRoute
@@ -501,13 +546,18 @@ export interface FileRouteTypes {
     | '/explore/search'
     | '/explore/trips'
     | '/journeys/$slug'
+    | '/owner/bookings'
     | '/owner/inventory'
+    | '/owner/invoices'
     | '/owner/profile'
     | '/owner/login'
+    | '/staff/bookings'
     | '/staff/enquiries'
     | '/staff/inventory'
+    | '/staff/invoices'
     | '/staff/profile'
     | '/staff/properties'
+    | '/staff/quotes'
     | '/staff/login'
     | '/admin/'
     | '/corporate/'
@@ -548,13 +598,18 @@ export interface FileRouteTypes {
     | '/explore/search'
     | '/explore/trips'
     | '/journeys/$slug'
+    | '/owner/bookings'
     | '/owner/inventory'
+    | '/owner/invoices'
     | '/owner/profile'
     | '/owner/login'
+    | '/staff/bookings'
     | '/staff/enquiries'
     | '/staff/inventory'
+    | '/staff/invoices'
     | '/staff/profile'
     | '/staff/properties'
+    | '/staff/quotes'
     | '/staff/login'
     | '/admin'
     | '/corporate'
@@ -600,13 +655,18 @@ export interface FileRouteTypes {
     | '/explore/search'
     | '/explore/trips'
     | '/journeys/$slug'
+    | '/owner/bookings'
     | '/owner/inventory'
+    | '/owner/invoices'
     | '/owner/profile'
     | '/owner_/login'
+    | '/staff/bookings'
     | '/staff/enquiries'
     | '/staff/inventory'
+    | '/staff/invoices'
     | '/staff/profile'
     | '/staff/properties'
+    | '/staff/quotes'
     | '/staff_/login'
     | '/admin/'
     | '/corporate/'
@@ -912,11 +972,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OwnerIndexRouteImport
       parentRoute: typeof OwnerRoute
     }
+    '/owner/bookings': {
+      id: '/owner/bookings'
+      path: '/bookings'
+      fullPath: '/owner/bookings'
+      preLoaderRoute: typeof OwnerBookingsRouteImport
+      parentRoute: typeof OwnerRoute
+    }
     '/owner/inventory': {
       id: '/owner/inventory'
       path: '/inventory'
       fullPath: '/owner/inventory'
       preLoaderRoute: typeof OwnerInventoryRouteImport
+      parentRoute: typeof OwnerRoute
+    }
+    '/owner/invoices': {
+      id: '/owner/invoices'
+      path: '/invoices'
+      fullPath: '/owner/invoices'
+      preLoaderRoute: typeof OwnerInvoicesRouteImport
       parentRoute: typeof OwnerRoute
     }
     '/owner/profile': {
@@ -940,6 +1014,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffIndexRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/bookings': {
+      id: '/staff/bookings'
+      path: '/bookings'
+      fullPath: '/staff/bookings'
+      preLoaderRoute: typeof StaffBookingsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/enquiries': {
       id: '/staff/enquiries'
       path: '/enquiries'
@@ -954,6 +1035,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffInventoryRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/invoices': {
+      id: '/staff/invoices'
+      path: '/invoices'
+      fullPath: '/staff/invoices'
+      preLoaderRoute: typeof StaffInvoicesRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/profile': {
       id: '/staff/profile'
       path: '/profile'
@@ -966,6 +1054,13 @@ declare module '@tanstack/react-router' {
       path: '/properties'
       fullPath: '/staff/properties'
       preLoaderRoute: typeof StaffPropertiesRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/quotes': {
+      id: '/staff/quotes'
+      path: '/quotes'
+      fullPath: '/staff/quotes'
+      preLoaderRoute: typeof StaffQuotesRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff_/login': {
@@ -1070,13 +1165,17 @@ const ExploreRouteWithChildren =
   ExploreRoute._addFileChildren(ExploreRouteChildren)
 
 interface OwnerRouteChildren {
+  OwnerBookingsRoute: typeof OwnerBookingsRoute
   OwnerInventoryRoute: typeof OwnerInventoryRoute
+  OwnerInvoicesRoute: typeof OwnerInvoicesRoute
   OwnerProfileRoute: typeof OwnerProfileRoute
   OwnerIndexRoute: typeof OwnerIndexRoute
 }
 
 const OwnerRouteChildren: OwnerRouteChildren = {
+  OwnerBookingsRoute: OwnerBookingsRoute,
   OwnerInventoryRoute: OwnerInventoryRoute,
+  OwnerInvoicesRoute: OwnerInvoicesRoute,
   OwnerProfileRoute: OwnerProfileRoute,
   OwnerIndexRoute: OwnerIndexRoute,
 }
@@ -1084,18 +1183,24 @@ const OwnerRouteChildren: OwnerRouteChildren = {
 const OwnerRouteWithChildren = OwnerRoute._addFileChildren(OwnerRouteChildren)
 
 interface StaffRouteChildren {
+  StaffBookingsRoute: typeof StaffBookingsRoute
   StaffEnquiriesRoute: typeof StaffEnquiriesRoute
   StaffInventoryRoute: typeof StaffInventoryRoute
+  StaffInvoicesRoute: typeof StaffInvoicesRoute
   StaffProfileRoute: typeof StaffProfileRoute
   StaffPropertiesRoute: typeof StaffPropertiesRoute
+  StaffQuotesRoute: typeof StaffQuotesRoute
   StaffIndexRoute: typeof StaffIndexRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
+  StaffBookingsRoute: StaffBookingsRoute,
   StaffEnquiriesRoute: StaffEnquiriesRoute,
   StaffInventoryRoute: StaffInventoryRoute,
+  StaffInvoicesRoute: StaffInvoicesRoute,
   StaffProfileRoute: StaffProfileRoute,
   StaffPropertiesRoute: StaffPropertiesRoute,
+  StaffQuotesRoute: StaffQuotesRoute,
   StaffIndexRoute: StaffIndexRoute,
 }
 

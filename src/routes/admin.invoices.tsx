@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { InvoicesPage } from "@/features/admin/invoices";
+import { ActualInvoicesPage } from "@/features/operations/dashboard-page";
 import { exploreHead } from "@/lib/explore-meta";
 export const Route = createFileRoute("/admin/invoices")({
   head: () => ({
@@ -11,5 +11,5 @@ export const Route = createFileRoute("/admin/invoices")({
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
-  component: InvoicesPage,
+  component: ActualInvoicesPage,
 });

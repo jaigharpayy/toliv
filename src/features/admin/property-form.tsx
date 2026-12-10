@@ -660,6 +660,11 @@ export function PropertyForm({
                   Published guidance only, not a quote. Leave blank if unknown.
                 </small>
               )}
+              {(draft.actualMonthlyMinPaise != null || draft.actualMonthlyMaxPaise != null) && (
+                <small className="pf-hint">
+                  Actual configured room range: ₹{draft.actualMonthlyMinPaise == null ? "?" : (draft.actualMonthlyMinPaise / 100).toFixed(2)} – ₹{draft.actualMonthlyMaxPaise == null ? "?" : (draft.actualMonthlyMaxPaise / 100).toFixed(2)} per month. Derived from active rooms with valid rates; published guidance above is separate.
+                </small>
+              )}
             </div>
           </TabsContent>
 

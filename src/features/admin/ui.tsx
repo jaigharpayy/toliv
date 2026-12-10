@@ -63,13 +63,20 @@ export const adminLinks = [
   { path: "/admin/profile", label: "Profile", icon: UserRound },
 ] as const;
 
-/** Pages backed by the server API. Every other admin page still uses local training data. */
+/** Pages backed by the server API. */
 const LIVE_ADMIN_PATHS = new Set<string>([
+  "/admin",
   "/admin/properties",
   "/admin/inventory",
   "/admin/enquiries",
   "/admin/users",
   "/admin/profile",
+  "/admin/quotes",
+  "/admin/bookings",
+  "/admin/invoices",
+  "/admin/tasks",
+  "/admin/reports",
+  "/admin/settings",
 ]);
 export function AdminLayout() {
   const navigate = useNavigate();

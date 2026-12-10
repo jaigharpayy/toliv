@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { OverviewPage } from '@/features/admin/operations';
+import { AdminDashboardPage } from '@/features/operations/dashboard-page';
 import { exploreHead } from '@/lib/explore-meta';
 export const Route = createFileRoute('/admin/')({
  head:()=>({...exploreHead('Operations overview — local training','Isolated TOLIV operations training workspace. No live operational data or staff authentication.'), meta:[...exploreHead('Operations overview — local training','Isolated TOLIV operations training workspace. No live operational data or staff authentication.').meta,{name:'robots',content:'noindex, nofollow'}]}),
- component:OverviewPage,
+ component:AdminDashboardPage,
 });

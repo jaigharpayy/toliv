@@ -25,6 +25,10 @@ export const propertyInclude = {
       isActive: true,
     },
   },
+  units: {
+    where: { archived: false, isActive: true, monthlyRent: { gt: 0 }, dailyRate: { gt: 0 } },
+    select: { monthlyRent: true, dailyRate: true },
+  },
 } satisfies Prisma.PropertyInclude;
 
 type PropertyWithAmenities = Prisma.PropertyGetPayload<{
@@ -32,6 +36,7 @@ type PropertyWithAmenities = Prisma.PropertyGetPayload<{
 }>;
 
 export function formatProperty(row: PropertyWithAmenities, includeAdminFields: boolean) {
+  const pricedUnits = row.units ?? [];
   const linkedAmenities = row.amenities
     .filter((item) => includeAdminFields || item.isActive)
     .map((item) => ({
@@ -70,6 +75,12 @@ export function formatProperty(row: PropertyWithAmenities, includeAdminFields: b
 
   return {
     ...base,
+    actualMonthlyMinPaise: pricedUnits.length
+      ? Math.min(...pricedUnits.map((unit) => unit.monthlyRent!))
+      : null,
+    actualMonthlyMaxPaise: pricedUnits.length
+      ? Math.max(...pricedUnits.map((unit) => unit.monthlyRent!))
+      : null,
     statusReason: row.statusReason,
     archived: row.archived,
     ownerId: row.ownerId ?? null,
@@ -174,6 +185,28 @@ publicPropertiesRouter.get("/:slug", async (req, res) => {
 });
 
 adminPropertiesRouter.use(...requireOperations("properties"));
+
+adminPropertiesRouter.get("/owner-options", async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const owners = await prisma.user.findMany({
+    where: {
+      role: Role.PROPERTY_OWNER,
+      isActive: true,
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: "insensitive" } },
+              { email: { contains: q, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    select: { id: true, name: true, email: true },
+    orderBy: { name: "asc" },
+    take: 100,
+  });
+  res.status(200).json({ owners });
+});
 
 adminPropertiesRouter.get("/", async (req, res) => {
   const filters = adminPropertyQuerySchema.parse(req.query);

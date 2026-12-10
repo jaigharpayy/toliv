@@ -43,6 +43,15 @@ export interface AdminAmenity {
   updatedAt: string;
 }
 
+export async function listPropertyOwners(q = "") {
+  const suffix = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+  return (
+    await apiJson<{ owners: Array<{ id: string; name: string | null; email: string }> }>(
+      `/api/admin/properties/owner-options${suffix}`,
+    )
+  ).owners;
+}
+
 /** Inline base64 data or a self-hosted /images/... pointer (exactly one is set). */
 export interface PropertyPhoto {
   id: string;
@@ -91,6 +100,8 @@ export interface AdminProperty {
   updatedById: string | null;
   createdAt: string;
   updatedAt: string;
+  actualMonthlyMinPaise?: number | null;
+  actualMonthlyMaxPaise?: number | null;
 }
 
 export interface AdminPropertyFilters {

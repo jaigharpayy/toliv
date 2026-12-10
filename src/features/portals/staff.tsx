@@ -3,6 +3,7 @@ import {
   Building2,
   CalendarDays,
   Inbox,
+  FileText,
   LayoutDashboard,
   ShieldCheck,
   UserRound,
@@ -20,6 +21,9 @@ const staffNav: PortalNavItem[] = [
   { to: "/staff/properties", label: "Properties", icon: Building2, permission: "properties.read" },
   { to: "/staff/inventory", label: "Inventory", icon: CalendarDays, permission: "inventory.read" },
   { to: "/staff/enquiries", label: "Enquiries", icon: Inbox, permission: "enquiries.read" },
+  { to: "/staff/quotes", label: "Quotations", icon: FileText, permission: "quotes.read" },
+  { to: "/staff/bookings", label: "Bookings", icon: CalendarDays, permission: "bookings.read" },
+  { to: "/staff/invoices", label: "Finance", icon: FileText, permission: "invoices.read" },
   { to: "/staff/profile", label: "Profile", icon: UserRound },
 ];
 

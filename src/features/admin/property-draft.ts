@@ -34,6 +34,8 @@ export interface PropertyDraft {
   status: PropertyStatus;
   statusReason: string;
   ownerId: string;
+  actualMonthlyMinPaise?: number | null | undefined;
+  actualMonthlyMaxPaise?: number | null | undefined;
 }
 
 export const PHOTO_LIMITS = {
@@ -106,6 +108,8 @@ export function toDraft(p: AdminProperty): PropertyDraft {
     status: p.status,
     statusReason: p.statusReason ?? "",
     ownerId: p.ownerId ?? "",
+    actualMonthlyMinPaise: p.actualMonthlyMinPaise,
+    actualMonthlyMaxPaise: p.actualMonthlyMaxPaise,
   };
 }
 

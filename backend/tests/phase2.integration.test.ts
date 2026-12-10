@@ -410,13 +410,10 @@ suite("Phase 2: properties, inventory and enquiries (real MongoDB)", () => {
     expect(created.status).toBe(201);
     const disposableId = created.body.unit.id as string;
 
-    // Staff cannot delete.
-    expect((await ops.delete(`/api/admin/units/${disposableId}`)).status).toBe(403);
+    // Authorized Staff with units.write may delete eligible units.
+    expect((await ops.delete(`/api/admin/units/${disposableId}`)).status).toBe(200);
 
     // Admin deletes successfully.
-    const deleted = await admin.delete(`/api/admin/units/${disposableId}`);
-    expect(deleted.status).toBe(200);
-    expect(deleted.body.deleted).toBe(true);
     expect(await prisma.unit.findUnique({ where: { id: disposableId } })).toBeNull();
 
     // Cannot delete a unit with blocks.
