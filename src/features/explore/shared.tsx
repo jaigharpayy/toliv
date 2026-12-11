@@ -458,7 +458,14 @@ export function PropertyPhoto({
     </div>
   );
 }
-export function StayCard({ stay, search = searchDefaults }: { stay: Stay; search?: SearchValues }) {
+export function StayCard({ stay, search = searchDefaults, compare = false, onRequest }: {
+  stay: Stay;
+  search?: SearchValues;
+  /** Show the compare toggle. Hidden by default on customer cards; pass true to reactivate. */
+  compare?: boolean;
+  /** When given, "Request this stay" runs this in-page action instead of opening the WhatsApp link. */
+  onRequest?: () => void;
+}) {
   const { state, toggleSaved, toggleCompare } = useDemo();
   const saved = state.saved.includes(stay.id),
     compared = state.compare.includes(stay.id);
@@ -511,13 +518,19 @@ export function StayCard({ stay, search = searchDefaults }: { stay: Stay; search
             )}
           </div>
         </div>
-        <div className="card-actions">
-          <Button variant="link" asChild className="card-request-link px-0">
-            <a href={contactLink(stay, search)} target="_blank" rel="noopener noreferrer">
+        <div className={compare ? "card-actions" : "card-actions is-centered"}>
+          {onRequest ? (
+            <Button variant="link" className="card-request-link px-0" onClick={onRequest}>
               Request this stay <ArrowRight />
-            </a>
-          </Button>
-          <Button
+            </Button>
+          ) : (
+            <Button variant="link" asChild className="card-request-link px-0">
+              <a href={contactLink(stay, search)} target="_blank" rel="noopener noreferrer">
+                Request this stay <ArrowRight />
+              </a>
+            </Button>
+          )}
+          {compare && <Button
             variant="outline"
             size="icon"
             aria-label={`${compared ? "Remove from" : "Add to"} compare ${stay.name}`}
@@ -527,7 +540,7 @@ export function StayCard({ stay, search = searchDefaults }: { stay: Stay; search
             className={`compare-button ${compared ? "text-primary border-primary" : ""}`}
           >
             <ArrowLeftRight />
-          </Button>
+          </Button>}
         </div>
       </div>
     </article>

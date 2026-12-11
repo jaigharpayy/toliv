@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useCanGoBack, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, Heart, MapPin, Share2, ChevronLeft, ChevronRight, Building2, BedDouble, UsersRound, Check, House, FileText, ShieldCheck, WalletCards, Ban, Landmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -63,6 +63,17 @@ export function StayPage({id,search}:{id:string;search:SearchValues}) {
  if(detailError)return <div className="page-width"><CatalogueStatus status="error" error={detailError} retry={()=>void fetchPropertyDetail(id).then(setDetail).catch(()=>setDetailError('Unable to load this property.'))}/></div>;
  return <LoadedStayPage id={id} search={search} properties={[detail!,...catalogue.properties.filter(item=>item.id!==detail!.id)]}/>;
 }
+/** Returns to the page the visitor actually came from when the router recorded an in-app entry before this one
+ *  (useCanGoBack is false for direct visits, new tabs and external referrers); otherwise a plain link to search,
+ *  carrying only core search filters so journey-only preferences do not leak into the fallback. */
+function BackLink({search}:{search:SearchValues}) {
+ const router=useRouter();const canGoBack=useCanGoBack();
+ const fallback:SearchValues={...searchDefaults,q:search.q,from:search.from,to:search.to,guests:search.guests,type:search.type,room:search.room};
+ return <Button variant="link" asChild className="px-0"><Link to="/explore/search" search={fallback} onClick={event=>{
+  if(!canGoBack||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();router.history.back();
+ }}><ArrowLeft/>Back</Link></Button>;
+}
 function LoadedStayPage({id,search,properties}:{id:string;search:SearchValues;properties:readonly Stay[]}) {
  const inventory=allStays(properties);const stay=inventory.find(s=>s.id===id);const {state,toggleSaved,addTrip}=useDemo();
  const [gallery,setGallery]=useState(false);const [image,setImage]=useState(0);
@@ -74,7 +85,7 @@ function LoadedStayPage({id,search,properties}:{id:string;search:SearchValues;pr
  const error=requestError(stay,selected);const count=nights(selected.from,selected.to);
  const change=(next:SearchValues)=>{setSelection(next);setSavedPlan(false);};
  const invalid=()=>{setAttempt(true);document.getElementById('stay-request-fields')?.scrollIntoView({behavior:'smooth',block:'center'});};
- return <section className="page-width detail-page"><Button variant="link" asChild className="px-0"><Link to="/explore/search" search={search}><ArrowLeft/>Back to stays</Link></Button>
+ return <section className="page-width detail-page"><BackLink search={search}/>
   <div className="detail-title"><div><span className="eyebrow">TOLIV · {stay.kind==='property'?'PUBLIC CATALOGUE':'LOCALITY DISCOVERY'}</span><h1>{stay.name}</h1><p><MapPin size={15}/>{stay.locality}, Bengaluru</p></div><div className="flex gap-2"><Button variant="outline" onClick={async()=>{try{await navigator.clipboard.writeText(canonicalListingUrl(stay.id));setShare('Copied');}catch{setShare('Use address bar');}}}><Share2/>{share}</Button><Button variant="outline" onClick={()=>toggleSaved(stay.id)}><Heart fill={state.saved.includes(stay.id)?'currentColor':'none'}/>{state.saved.includes(stay.id)?'Saved':'Save'}</Button></div></div>
   {stay.images.length?<><div className="gallery-grid">{stay.images.map((photo,i)=><Button key={photo.url} variant="ghost" className={`gallery-photo gallery-photo-${i}`} aria-label={`Open ${stay.name} photo ${i+1}`} onClick={()=>{setImage(i);setGallery(true);}}><GalleryImage url={photo.url} alt={`${stay.name}, ${stay.locality} — official property photograph ${i+1}`}/></Button>)}<Button className="gallery-open" variant="secondary" onClick={()=>{setImage(0);setGallery(true);}}>View property photos</Button></div><p className="fine-print mt-3">Photographs matched to {stay.name} on the official TOLIV listing · Checked {stay.retrievedAt}. Confirm the room offered for your dates.</p></>:<div className="stay-photo"><PropertyPhoto stay={stay}/></div>}
   <div className="detail-columns"><div className="detail-content"><div className="detail-summary"><h2>{stay.kind==='property'?'Your stay, before you decide.':'Find a property in this area.'}</h2><p>{stay.roomOptions.length?`${stay.roomOptions.join(' / ')} room options published by TOLIV`:'Property and room type: Confirm with TOLIV'}</p></div><p className="description">{stay.kind==='property'?`${stay.name} is listed on TOLIV’s official ${stay.locality} page. Its public property card advertises private/shared stays, meals and cleanliness. Exact room facilities and terms need confirmation for your dates.`:`TOLIV lists ${stay.locality} as an area to explore. A property name, matching photographs and room details are not published in this catalogue. Confirm with TOLIV.`}</p>

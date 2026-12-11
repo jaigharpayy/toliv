@@ -2722,10 +2722,6 @@ select {
   border-color: var(--primary);
   box-shadow: 0 0 0 1px var(--primary);
 }
-.choice-label {
-  width: 100%;
-  margin-top: 16px;
-}
 .relocation-review {
   display: grid;
   grid-template-columns: 1fr 380px;
@@ -3041,11 +3037,10 @@ select {
 }
 @media (max-width: 600px) {
   .home-hero {
-    --mobile-chrome-h: calc(25px + clamp(50px, 7.5svh, 64px) + 65px + env(safe-area-inset-bottom));
-    --mobile-search-protrusion: 176px;
-    min-height: calc(100svh - var(--mobile-chrome-h) - var(--mobile-search-protrusion) - 16px);
+    /* Content-driven height: a viewport-based min-height left empty bands above and below the copy. */
+    min-height: clamp(300px, 40svh, 380px);
     margin-top: clamp(6px, 1.2svh, 14px);
-    justify-content: center;
+    justify-content: flex-end;
   }
   .home-hero .photo-label {
     position: static;
@@ -3056,7 +3051,7 @@ select {
     padding: 3px 9px;
   }
   .home-hero-copy {
-    padding: clamp(10px, 2svh, 24px) clamp(16px, 4.5vw, 24px) clamp(48px, 6svh, 58px);
+    padding: 20px clamp(16px, 4.5vw, 24px) 60px;
   }
   .hero-kicker {
     font-size: 12px;
@@ -3077,38 +3072,28 @@ select {
   .home-search {
     margin-top: -44px;
   }
-  .persona-strip-wrap {
-    overflow: hidden;
-  }
-  .persona-strip-wrap::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 44px;
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent, var(--background));
-  }
+  /* Mobile: three-column icon grid, no horizontal scrolling. */
   .persona-strip {
-    display: flex;
-    flex-wrap: nowrap;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     gap: 8px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding: 4px 40px 4px 2px;
-  }
-  .persona-strip::-webkit-scrollbar {
-    display: none;
   }
   .persona-chip {
-    flex: 0 0 auto;
-    scroll-snap-align: start;
-    height: 44px;
-    min-height: 44px;
-    padding: 0 16px;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 76px;
+    padding: 10px 4px;
+    border-radius: 14px;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    touch-action: manipulation;
+  }
+  .persona-chip:active {
+    border-color: var(--primary);
+    background: var(--brand-soft);
+    transform: scale(0.97);
   }
   .first-fourteen {
     grid-template-columns: 1fr;
@@ -6261,11 +6246,19 @@ td {
 /* Short landscape screens: keep the photo lightbox inside the visible viewport. */
 @media (max-height: 500px) {
   .lightbox-image {
-    max-height: 42dvh;
+    max-height: calc(100dvh - 150px);
   }
   .gallery-dialog {
-    gap: 10px;
-    padding: 16px;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  .gallery-dialog h2 {
+    font-size: 18px;
+    line-height: 1.2;
+  }
+  .gallery-dialog [data-slot="dialog-description"],
+  .gallery-dialog h2 + p {
+    font-size: 12px;
   }
 }
 /* Short landscape: a pinned search panel would cover most of the viewport, so let it scroll with the page. */
@@ -7034,3 +7027,288 @@ html[data-filter-open] .site-header {
 }
 @media (max-width: 640px) { .st-pm-kind { display: none; } .st-pm col.st-pm-c-perm { width: 37%; } .st-pm col.st-pm-c-role { width: 21%; } .st-pm tbody th, .st-pm tbody td { height: 4.5rem; } }
 @media (max-width: 640px) { .st-pm tbody th, .st-pm tbody td { height: 4.75rem; } }
+/* Customer site: responsive whitespace pass.
+   Phones and tablets: stacked section padding + heading margins produced 110–150px empty bands between sections. */
+@media (max-width: 1100px) {
+  .first-fourteen { margin-top: 24px; margin-bottom: 32px; }
+  .locality-section { padding-top: 0; padding-bottom: 24px; }
+  .why-section { padding-top: 0; padding-bottom: 32px; }
+  .handoff-section { padding-bottom: 32px; }
+  .final-search { margin-bottom: 32px; }
+  .company-hero, .relocation-hero { padding-top: 32px; padding-bottom: 24px; }
+  .company-bottom { margin-top: 24px; margin-bottom: 32px; }
+  .concierge-section { padding-top: 24px; padding-bottom: 32px; }
+  .empty-state { padding: 40px 16px; }
+  .persona-hero { padding-bottom: 32px; }
+  .journey-context { padding-top: 24px; padding-bottom: 32px; }
+  .persona-faq { padding-top: 24px; padding-bottom: 32px; }
+  .journey-next { padding-top: 24px; padding-bottom: 40px; }
+}
+/* Short landscape phones and folded flip phones: the sticky header kept ~20% of the height covered. */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --header-height: 52px; }
+  .brand-logo-wordmark { width: 108px; height: 40px; }
+}
+/* Tablets, foldables and desktop: a viewport-tall request card left a large empty band above Continue;
+   longer steps still scroll inside the card. */
+@media (min-width: 601px) {
+  .sr-hero { max-height: 720px; }
+}
+/* /companies "Set the starting point": copy stacked above the form so the copy column no longer
+   stretches to the form's height; fields pair up in two columns where there is room. */
+.company-config {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.company-config > div > p {
+  max-width: 640px;
+}
+.cohort-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px 24px;
+}
+.cohort-form > .field-label {
+  margin-bottom: 0;
+}
+.cohort-form > .validation-error,
+.cohort-form > a {
+  grid-column: 1 / -1;
+}
+@media (min-width: 561px) {
+  .cohort-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* /relocate zone picker (src/features/explore/zone-select.tsx) */
+.zone-select-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.zone-select-trigger:hover:not(:disabled) { border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
+.zone-select-trigger:focus-visible,
+.zone-select-trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent);
+}
+.zone-select-trigger:disabled { opacity: 0.65; cursor: not-allowed; }
+.zone-select-pin { width: 16px; height: 16px; flex: none; color: var(--primary); }
+.zone-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zone-select-chevron { width: 16px; height: 16px; flex: none; color: var(--muted-foreground); transition: transform 0.15s; }
+.zone-select-trigger[aria-expanded="true"] .zone-select-chevron { transform: rotate(180deg); }
+.zone-select-panel {
+  width: var(--radix-popover-trigger-width);
+  max-width: calc(100vw - 24px);
+  padding: 0;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px oklch(0.25 0.03 260 / 0.14);
+}
+.zone-select-panel [cmdk-input-wrapper] { min-height: 42px; }
+.zone-select-panel [cmdk-input] { font-size: 14px; border: 0; box-shadow: none; outline: none; background: transparent; }
+.zone-select-panel [cmdk-input-wrapper]:focus-within { background: color-mix(in oklab, var(--brand-soft) 35%, transparent); }
+.zone-select-list {
+  max-height: min(264px, var(--radix-popover-content-available-height, 264px) - 56px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+.zone-select-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.zone-select-option svg { width: 16px; height: 16px; flex: none; color: var(--muted-foreground); }
+.zone-select-option[data-selected="true"] { background: color-mix(in oklab, var(--brand-soft) 60%, transparent); }
+.zone-select-option[data-current] { background: var(--brand-soft); color: var(--primary); font-weight: 600; }
+.zone-select-option[data-current] svg { color: var(--primary); }
+.zone-select-check { margin-left: auto; }
+/* /relocate cards: compare hidden, single request action centred (StayCard compare={false}). */
+.card-actions.is-centered { justify-content: center; }
+/* /explore/for-owners: the fixed 1fr/420px columns left a tall empty band beside/below the shorter column,
+   and the shared .account-page min-height (65vh) padded the page before the footer. Stack copy above the form,
+   pair the two principles, and lay the three fields out in a row where there is room. Scoped to this page. */
+.account-page:has(.owner-layout) { min-height: 0; padding-bottom: 32px; }
+.owner-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 24px; }
+.owner-layout h2 { margin: 0; }
+.owner-principles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 16px 0 0;
+}
+.owner-principles > svg { margin: 16px 0 8px; }
+.owner-principles > svg:first-child { margin-top: 0; }
+.owner-principles p { margin: 8px 0 0; line-height: 1.6; }
+.owner-layout > .framed-tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px 20px;
+  align-items: start;
+}
+.owner-layout > .framed-tool > .field-label { margin-bottom: 0; }
+.owner-layout > .framed-tool > :not(.field-label) { grid-column: 1 / -1; }
+.owner-layout > .framed-tool > h2 { margin-bottom: 4px; }
+@media (min-width: 640px) {
+  /* svg, h3, p for each principle flow down a column: two principles side by side. */
+  .owner-principles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; grid-auto-flow: column; column-gap: 32px; }
+  .owner-principles > svg { margin-top: 0; }
+}
+@media (min-width: 760px) {
+  .owner-layout > .framed-tool { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Modern customer forms: /companies "Set the starting point" and /explore/for-owners "Property outline".
+   Scoped to .modern-form; dropdowns reuse the zone picker styles (.zone-select-*). */
+.modern-form.framed-tool {
+  border: 1px solid color-mix(in oklab, var(--primary) 12%, var(--border));
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 1px 2px oklch(0.25 0.03 260 / 0.04), 0 8px 24px oklch(0.25 0.03 260 / 0.05);
+}
+.modern-form .field-label { font-size: 13px; font-weight: 600; gap: 8px; color: var(--foreground); }
+.modern-form .field-label .fine-print { font-weight: 400; margin-top: -2px; }
+.modern-form .input-icon { position: relative; display: block; }
+.modern-form .input-icon > svg {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  width: 16px; height: 16px; color: var(--primary); pointer-events: none; z-index: 1;
+}
+.modern-form .input-icon > input,
+.modern-form .zone-select-trigger {
+  height: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--brand-soft) 40%, var(--card));
+  font-size: 14px;
+  box-shadow: none;
+}
+.modern-form .input-icon > input { width: 100%; padding-left: 38px; }
+.modern-form .input-icon > input:hover,
+.modern-form .zone-select-trigger:hover:not(:disabled) { border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
+.modern-form .input-icon > input:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--card);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent);
+}
+.modern-form .zone-select-trigger[aria-expanded="true"],
+.modern-form .zone-select-trigger:focus-visible { background: var(--card); }
+.modern-form > a { min-height: 44px; border-radius: 10px; }
+@media (min-width: 640px) {
+  .modern-form > a { width: auto; justify-self: end; padding-inline: 22px; }
+}
+.zone-select-command:focus { outline: none; }
+/* Journey pages (all 12 share journeys.tsx): grid columns follow the actual property count (max 3, from
+   personaStays) instead of the fixed 4-column grid that left an empty quarter; FAQ stacks under its heading. */
+@media (min-width: 801px) {
+  .journey-stays {
+    grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+    max-width: calc(var(--cols, 3) * 420px + (var(--cols, 3) - 1) * 22px);
+    margin-inline: auto;
+  }
+}
+@media (min-width: 801px) and (max-width: 1100px) {
+  .journey-stays {
+    grid-template-columns: repeat(min(var(--cols, 3), 3), minmax(0, 1fr));
+    max-width: calc(min(var(--cols, 3), 3) * 420px + 36px);
+  }
+}
+@media (max-width: 800px) {
+  .journey-stays {
+    grid-template-columns: repeat(min(var(--cols, 2), 2), minmax(0, 1fr));
+    max-width: calc(min(var(--cols, 2), 2) * 420px + 12px);
+    margin-inline: auto;
+  }
+}
+.persona-faq { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.persona-faq h2 { margin: 12px 0 8px; }
+/* "Other chapters" cards on all journey pages (PersonaStrip detailed): centred content, homepage persona icon
+   in a tinted tile, arrow centred at the foot; cards in a row share its height (default grid stretch). */
+.persona-directory-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 18px 14px 14px;
+  border: 1px solid color-mix(in oklab, var(--primary) 10%, var(--border));
+  border-radius: 14px;
+  background: var(--card);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.persona-directory-card:hover {
+  border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+  box-shadow: 0 8px 22px oklch(0.25 0.03 260 / 0.08);
+  transform: translateY(-1px);
+}
+.persona-directory-card:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 20%, transparent);
+}
+.persona-directory-card > span.persona-directory-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--primary);
+}
+.persona-directory-card > strong { margin: 2px 0 0; }
+.persona-directory-card > span:not(.eyebrow):not(.persona-directory-icon) { line-height: 1.45; }
+.persona-directory-card > svg {
+  position: static;
+  width: 16px;
+  margin-top: auto;
+  color: var(--primary);
+}
+@media (prefers-reduced-motion: reduce) { .persona-directory-card:hover { transform: none; } }
+/* /explore/corporate "Find your team's fit": copy above a full-width form (the 1fr/420px columns left an empty
+   band under the copy); fields side by side, actions compact and right-aligned on wider screens. */
+.account-page:has(.corporate-layout) { min-height: 0; padding-bottom: 32px; }
+.corporate-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 24px; }
+.corporate-copy h2 { margin: 12px 0 8px; }
+.corporate-copy > p { max-width: 720px; }
+.team-fit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 20px; align-items: start; }
+.team-fit > h2 { margin: 0 0 4px; grid-column: 1 / -1; }
+.team-fit > .field-label { margin-bottom: 0; }
+.team-fit > .form-actions { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; }
+.team-fit > .form-actions > * { width: 100%; min-height: 44px; border-radius: 10px; }
+@media (min-width: 640px) {
+  .team-fit { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .team-fit > .form-actions { flex-direction: row; justify-content: flex-end; }
+  .team-fit > .form-actions > * { width: auto; padding-inline: 22px; }
+}
+
+/* Property detail: compact request panel so the sidebar no longer outgrows the content column. */
+.detail-columns .booking-panel{padding:20px}
+.detail-columns .booking-panel h2{margin:6px 0}
+.detail-columns .booking-panel .field-label{margin-bottom:12px}
+.detail-columns .booking-panel select,.detail-columns .booking-panel input{min-height:40px}
+.detail-columns .booking-panel .duration-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.detail-columns .booking-panel .duration-presets > button{min-height:34px;padding-inline:4px;font-size:12px;white-space:nowrap}
+.detail-columns .booking-panel .guest-stepper{padding:10px 0}
+.detail-columns .booking-panel .mt-4{margin-top:12px}
+@media (max-width:360px){.detail-columns .booking-panel .duration-presets{grid-template-columns:repeat(3,minmax(0,1fr))}}
