@@ -21,6 +21,11 @@ function normaliseAmenity(value: string) {
 
 function PropertyDetailsFacts({stay}:{stay:Stay}) {
  const amenities=[...(stay.amenities??[])].filter((item,index,all)=>item.trim()&&all.findIndex(other=>normaliseAmenity(other)===normaliseAmenity(item))===index);
+ const publishedFacts=stay.publishedFacts??[];
+ const houseRules=stay.houseRules??[];
+ const checkInOutPolicy=stay.checkInOutPolicy??[];
+ const depositTerms=stay.depositTerms??[];
+ const cancellationTerms=stay.cancellationTerms??[];
  const hasAddress=Boolean(stay.address?.trim());
  const hasLandmark=Boolean(stay.landmark?.trim());
  const list=(items:readonly string[])=>items.map(item=><li key={item}><Check size={14}/><span>{formatPolicyTime(item)}</span></li>);
@@ -35,13 +40,13 @@ function PropertyDetailsFacts({stay}:{stay:Stay}) {
    {hasLandmark&&<div><Landmark size={17}/><span><strong>Landmark</strong>{stay.landmark}</span></div>}
   </div></section>}
   {amenities.length>0&&<section className="property-offers"><h3>What this property offers</h3><div className="property-amenity-grid">{amenities.map(item=><div key={item}><ShieldCheck size={17}/><span>{item}</span></div>)}</div></section>}
-  {Boolean(stay.publishedFacts?.length>0)&&<section className="property-highlights"><h3>Highlights</h3><ul>{list(stay.publishedFacts ?? [])}</ul></section>}
+  {publishedFacts.length>0&&<section className="property-highlights"><h3>Highlights</h3><ul>{list(publishedFacts)}</ul></section>}
   {Boolean(stay.description)&&<section className="property-detail-block"><h3>About this property</h3><p>{stay.description}</p></section>}
-  {(Boolean(stay.houseRules?.length>0)||Boolean(stay.checkInOutPolicy?.length>0)||Boolean(stay.depositTerms?.length>0)||Boolean(stay.cancellationTerms?.length>0))&&<div className="property-policy-grid">
-   {Boolean(stay.houseRules?.length>0)&&<section className="property-detail-block"><h3><House size={17}/>House rules</h3><ul>{list(stay.houseRules ?? [])}</ul></section>}
-   {Boolean(stay.checkInOutPolicy?.length>0)&&<section className="property-detail-block"><h3><FileText size={17}/>Check-in & check-out</h3><ul>{list(stay.checkInOutPolicy ?? [])}</ul></section>}
-   {Boolean(stay.depositTerms?.length>0)&&<section className="property-detail-block"><h3><WalletCards size={17}/>Deposit & refund terms</h3><ul>{list(stay.depositTerms ?? [])}</ul></section>}
-   {Boolean(stay.cancellationTerms?.length>0)&&<section className="property-detail-block"><h3><Ban size={17}/>Cancellation & notice</h3><ul>{list(stay.cancellationTerms ?? [])}</ul></section>}
+  {(houseRules.length>0||checkInOutPolicy.length>0||depositTerms.length>0||cancellationTerms.length>0)&&<div className="property-policy-grid">
+   {houseRules.length>0&&<section className="property-detail-block"><h3><House size={17}/>House rules</h3><ul>{list(houseRules)}</ul></section>}
+   {checkInOutPolicy.length>0&&<section className="property-detail-block"><h3><FileText size={17}/>Check-in & check-out</h3><ul>{list(checkInOutPolicy)}</ul></section>}
+   {depositTerms.length>0&&<section className="property-detail-block"><h3><WalletCards size={17}/>Deposit & refund terms</h3><ul>{list(depositTerms)}</ul></section>}
+   {cancellationTerms.length>0&&<section className="property-detail-block"><h3><Ban size={17}/>Cancellation & notice</h3><ul>{list(cancellationTerms)}</ul></section>}
   </div>}
  </div>;
 }
