@@ -38,9 +38,9 @@ jobs:
             EXPECTED_CWD="$BACKEND_DIR"
             EXPECTED_PORT=4020
 
-            test -d "$APP_DIR"
-            test -d "$BACKEND_DIR"
-            test -s "$BACKEND_DIR/.env"
+            test -d "$APP_DIR" || { echo "Preflight failed: TOLIV deployment directory unavailable." >&2; exit 1; }
+            test -d "$BACKEND_DIR" || { echo "Preflight failed: TOLIV backend directory unavailable." >&2; exit 1; }
+            test -s "$BACKEND_DIR/.env" || { echo "Preflight failed: TOLIV backend environment file missing or empty." >&2; exit 1; }
             for key in NODE_ENV HOST PORT DATABASE_URL JWT_SECRET JWT_EXPIRES_IN COOKIE_NAME COOKIE_SAME_SITE FRONTEND_ORIGIN; do
               grep -Eq "^${key}=[^[:space:]]+" "$BACKEND_DIR/.env" || {
                 echo "Missing required backend environment variable: ${key}" >&2
@@ -59,17 +59,20 @@ jobs:
             verify_pm2_identity() {
               local require_pid="${1:-0}"
               local pm2_json pm2_pid
-              pm2_json="$(pm2 jlist)"
-              pm2_pid="$(printf '%s' "$pm2_json" | EXPECTED_NAME=toliv-backend EXPECTED_CWD="$EXPECTED_CWD" EXPECTED_SCRIPT="$BACKEND_SCRIPT" node -e '
+              pm2_json="$(pm2 jlist)" || { echo "Preflight failed: pm2 jlist command failed during backend identity validation." >&2; exit 1; }
+              if ! pm2_pid="$(printf '%s' "$pm2_json" | EXPECTED_NAME=toliv-backend EXPECTED_CWD="$EXPECTED_CWD" EXPECTED_SCRIPT="$BACKEND_SCRIPT" node -e '
                 let apps;
-                try { apps = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { process.exit(2); }
+                try { apps = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { console.error("PM2 identity validation failed: pm2 jlist did not return valid JSON."); process.exit(2); }
                 const matches = apps.filter((app) => app.name === process.env.EXPECTED_NAME);
                 if (matches.length > 1) process.exit(3);
                 if (matches.length === 0) { process.stdout.write("NONE"); process.exit(0); }
                 const app = matches[0];
                 if (app.pm2_env?.pm_cwd !== process.env.EXPECTED_CWD || app.pm2_env?.pm_exec_path !== process.env.EXPECTED_SCRIPT) process.exit(4);
                 process.stdout.write(String(app.pid || "0"));
-              ' )"
+              ' )"; then
+                echo "Preflight failed: TOLIV backend PM2 identity validation failed." >&2
+                exit 1
+              fi
               case "$pm2_pid" in
                 NONE)
                   test "$require_pid" = 0 || { echo "toliv-backend is not registered in PM2." >&2; exit 1; }
@@ -88,7 +91,7 @@ jobs:
             verify_port() {
               local require_listener="${1:-0}"
               local listener_lines listener_count listener_pid_matches listener_pid_count listener_pid expected_pid actual_cwd local_address
-              listener_lines="$(ss -ltnpH "sport = :$EXPECTED_PORT")"
+              listener_lines="$(ss -ltnpH "sport = :$EXPECTED_PORT")" || { echo "Preflight failed: unable to inspect TCP port $EXPECTED_PORT with ss." >&2; exit 1; }
               listener_count="$(printf '%s\n' "$listener_lines" | sed '/^$/d' | wc -l | tr -d ' ')"
               if [ "$listener_count" -eq 0 ]; then
                 test "$require_listener" = 0 || { echo "Port $EXPECTED_PORT has no verifiable listener." >&2; exit 1; }
@@ -109,14 +112,17 @@ jobs:
 
             verify_frontend_identity() {
               local pm2_json frontend_identity
-              pm2_json="$(pm2 jlist)"
-              frontend_identity="$(printf '%s' "$pm2_json" | EXPECTED_NAME=toliv EXPECTED_CWD="$APP_DIR" node -e '
+              pm2_json="$(pm2 jlist)" || { echo "Preflight failed: pm2 jlist command failed during frontend identity validation." >&2; exit 1; }
+              if ! frontend_identity="$(printf '%s' "$pm2_json" | EXPECTED_NAME=toliv EXPECTED_CWD="$APP_DIR" node -e '
                 let apps;
-                try { apps = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { process.exit(2); }
+                try { apps = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { console.error("Frontend PM2 identity validation failed: pm2 jlist did not return valid JSON."); process.exit(2); }
                 const matches = apps.filter((app) => app.name === process.env.EXPECTED_NAME);
                 if (matches.length !== 1 || matches[0].pm2_env?.pm_cwd !== process.env.EXPECTED_CWD) process.exit(3);
                 process.stdout.write("verified");
-              ' )"
+              ' )"; then
+                echo "Preflight failed: TOLIV frontend PM2 identity validation failed." >&2
+                exit 1
+              fi
               test "$frontend_identity" = verified || { echo "Cannot verify the TOLIV frontend PM2 identity." >&2; exit 1; }
             }
 
@@ -124,28 +130,30 @@ jobs:
             verify_pm2_identity 0
             verify_port 0
 
-            git fetch origin main
-            git reset --hard origin/main
-            test -f "$APP_DIR/ecosystem.config.cjs"
+            echo "[deploy] Updating TOLIV checkout."
+            git fetch origin main || { echo "Deployment failed: git fetch origin main." >&2; exit 1; }
+            git reset --hard origin/main || { echo "Deployment failed: git reset origin/main." >&2; exit 1; }
+            test -f "$APP_DIR/ecosystem.config.cjs" || { echo "Deployment failed: ecosystem.config.cjs missing after Git update." >&2; exit 1; }
 
-            npm ci
-            npm ci --prefix backend
-            npm run prisma:generate --prefix backend
-            npm run build --prefix backend
-            NITRO_PRESET=node-server npm run build
+            echo "[deploy] Installing dependencies and building TOLIV backend/frontend."
+            npm ci || { echo "Deployment failed: root npm ci." >&2; exit 1; }
+            npm ci --prefix backend || { echo "Deployment failed: backend npm ci." >&2; exit 1; }
+            npm run prisma:generate --prefix backend || { echo "Deployment failed: Prisma client generation." >&2; exit 1; }
+            npm run build --prefix backend || { echo "Deployment failed: backend build." >&2; exit 1; }
+            NITRO_PRESET=node-server npm run build || { echo "Deployment failed: frontend build." >&2; exit 1; }
 
             # Recheck immediately before touching the backend service.
             verify_pm2_identity 0
             verify_port 0
-            listener_before_start="$(ss -ltnpH "sport = :$EXPECTED_PORT")"
+            listener_before_start="$(ss -ltnpH "sport = :$EXPECTED_PORT")" || { echo "Preflight failed: unable to recheck TCP port $EXPECTED_PORT before startup." >&2; exit 1; }
             listener_count_before_start="$(printf '%s\n' "$listener_before_start" | sed '/^$/d' | wc -l | tr -d ' ')"
             test "$listener_count_before_start" -eq 0 || verify_port 1
 
             backend_pm2_pid="$(verify_pm2_identity 0)"
             if [ "$backend_pm2_pid" = "NONE" ]; then
-              pm2 start ecosystem.config.cjs --only toliv-backend --update-env
+              pm2 start ecosystem.config.cjs --only toliv-backend --update-env || { echo "Deployment failed: PM2 start for toliv-backend." >&2; exit 1; }
             else
-              pm2 restart ecosystem.config.cjs --only toliv-backend --update-env
+              pm2 restart ecosystem.config.cjs --only toliv-backend --update-env || { echo "Deployment failed: PM2 restart for toliv-backend." >&2; exit 1; }
             fi
 
             for attempt in 1 2 3 4 5 6 7 8 9 10; do
@@ -160,7 +168,7 @@ jobs:
 
             # Frontend restart is gated on a healthy TOLIV backend.
             verify_frontend_identity
-            pm2 restart toliv
+            pm2 restart toliv || { echo "Deployment failed: PM2 restart for TOLIV frontend." >&2; exit 1; }
             for attempt in 1 2 3 4 5 6 7 8 9 10; do
               if curl --fail --silent --show-error --connect-timeout 2 --max-time 5 -I http://127.0.0.1:3020 >/dev/null; then
                 break
