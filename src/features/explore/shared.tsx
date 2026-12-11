@@ -14,10 +14,10 @@ import {
   Minus,
   Plus,
   CalendarDays,
+  Compass,
   ShieldCheck,
-  House,
+  HousePlus,
   Route,
-  Building,
   UserRound,
   LogOut,
   ChevronDown,
@@ -117,17 +117,17 @@ export function ExploreShell({ children }: { children: ReactNode }) {
               variant="ghost"
               className={path === "/" || path === "/explore" ? "nav-active" : ""}
             >
-              <Link to="/">Discover stays</Link>
+              <Link to="/"><Compass size={18} /> Discover stays</Link>
             </Button>
             <Button asChild variant="ghost" className={path === "/relocate" ? "nav-active" : ""}>
-              <Link to="/relocate">Your first 14 days</Link>
+              <Link to="/relocate"><CalendarDays size={18} /> Your first 14 days</Link>
             </Button>
             <Button asChild variant="ghost" className={path === "/companies" ? "nav-active" : ""}>
-              <Link to="/companies">For companies</Link>
+              <Link to="/companies"><Building2 size={18} /> For companies</Link>
             </Button>
             <Button asChild variant="ghost">
               <Link to="/explore/for-owners">
-                List your space <ArrowRight />
+                <HousePlus size={18} /> List your space <ArrowRight />
               </Link>
             </Button>
           </nav>
@@ -215,7 +215,7 @@ export function ExploreShell({ children }: { children: ReactNode }) {
                 aria-current={path === "/" || path === "/explore" ? "page" : undefined}
                 onClick={() => setMenu(false)}
               >
-                <House aria-hidden="true" />
+                <Compass aria-hidden="true" />
                 <span>Discover stays</span>
               </Link>
               <Link
@@ -267,7 +267,7 @@ export function ExploreShell({ children }: { children: ReactNode }) {
                 aria-current={path === "/explore/for-owners" ? "page" : undefined}
                 onClick={() => setMenu(false)}
               >
-                <Building aria-hidden="true" />
+                <HousePlus aria-hidden="true" />
                 <span>List your space</span>
               </Link>
               {sessionUser ? (

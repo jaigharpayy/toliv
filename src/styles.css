@@ -334,6 +334,9 @@ select {
 .desktop-nav {
   margin-left: 50px;
 }
+.desktop-nav a {
+  gap: 8px;
+}
 .desktop-nav .nav-active {
   color: var(--primary);
   position: relative;
@@ -2171,13 +2174,24 @@ select {
     oklch(0.29 0.045 258) 100%
   );
 }
-.home-hero > img {
+.home-hero > img,
+.hero-slide {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   z-index: 0;
+}
+.hero-slide {
+  animation: hero-fade-in 1s ease-in-out both;
+}
+@keyframes hero-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide { animation: none; opacity: 1; }
 }
 .home-hero:after {
   content: "";
@@ -2264,6 +2278,7 @@ select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   text-align: center;
   min-height: 44px;
   border: 1px solid var(--border);
@@ -2275,6 +2290,9 @@ select {
     border-color 0.2s,
     background 0.2s;
   white-space: nowrap;
+}
+.persona-chip svg {
+  flex-shrink: 0;
 }
 .persona-chip:hover,
 .persona-chip:focus-visible {

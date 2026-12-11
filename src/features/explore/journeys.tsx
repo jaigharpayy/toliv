@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, BriefcaseBusiness, Check, ChevronRight, Clock3, MapPin } from 'lucide-react';
+import { ArrowRight, ArrowLeftRight, BookOpen, BriefcaseBusiness, Check, ChevronRight, Clock3, FolderKanban, GraduationCap, HeartHandshake, House, HousePlus, Laptop, MapPin, Palmtree, Rocket, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { EmptyState, StayCard } from './shared';
@@ -8,21 +8,40 @@ import { useCatalogue } from './catalogue';
 import { commonFaqs, getPersona, personaSearch, personas, type Persona, personaStays } from './personas';
 import { personaFaqs } from './persona-faqs';
 
+const personaIcons: Record<string, React.ComponentType<{ size?: number }>> = {
+  'relocating-employee': BriefcaseBusiness,
+  'internship': GraduationCap,
+  'short-course': BookOpen,
+  'project-assignment': FolderKanban,
+  'remote-worker': Laptop,
+  'business-visitor': Rocket,
+  'house-hunting': House,
+  'between-homes': ArrowLeftRight,
+  'family-visit': Users,
+  'caregiver-visitor': HeartHandshake,
+  'returning-expat': HousePlus,
+  'extended-leisure': Palmtree,
+};
+
 export function PersonaStrip({ detailed = false }: { detailed?: boolean }) {
   const strip = (
     <div className={detailed ? 'persona-directory' : 'persona-strip'}>
-      {personas.map((persona) => (
-        <Link
-          key={persona.slug}
-          to="/journeys/$slug"
-          params={{ slug: persona.slug }}
-          className={detailed ? 'persona-directory-card' : 'persona-chip'}
-        >
-          {detailed && <span className="eyebrow">{persona.duration}</span>}
-          <strong>{persona.shortName}</strong>
-          {detailed && <><span>{persona.name}</span><ChevronRight /></>}
-        </Link>
-      ))}
+      {personas.map((persona) => {
+        const Icon = personaIcons[persona.slug];
+        return (
+          <Link
+            key={persona.slug}
+            to="/journeys/$slug"
+            params={{ slug: persona.slug }}
+            className={detailed ? 'persona-directory-card' : 'persona-chip'}
+          >
+            {detailed && <span className="eyebrow">{persona.duration}</span>}
+            {!detailed && Icon && <Icon size={20} />}
+            <strong>{persona.shortName}</strong>
+            {detailed && <><span>{persona.name}</span><ChevronRight /></>}
+          </Link>
+        );
+      })}
     </div>
   );
   return detailed ? strip : <div className="persona-strip-wrap">{strip}</div>;

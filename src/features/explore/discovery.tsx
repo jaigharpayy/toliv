@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Building2, Check, Home, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,36 +10,87 @@ import { PersonaStrip, WhyXplore } from './journeys';
 import { personaSearch, personas } from './personas';
 import { loadCatalogue, searchCatalogue, useCatalogue } from './catalogue';
 import { CatalogueStatus } from './catalogue-status';
+import type { Stay } from './inventory';
+
+interface HeroSlide { url: string; name: string; locality: string }
+
+function buildHeroSlides(properties: readonly Stay[]): HeroSlide[] {
+  const seen = new Set<string>();
+  const slides: HeroSlide[] = [];
+  for (const property of properties) {
+    for (const image of property.images) {
+      if (image.url && !seen.has(image.url)) {
+        seen.add(image.url);
+        slides.push({ url: image.url, name: property.name, locality: property.locality });
+      }
+    }
+  }
+  return slides;
+}
+
+function useHeroSlider(slides: HeroSlide[], interval = 5000) {
+  const [index, setIndex] = useState(0);
+  const failedRef = useRef(new Set<string>());
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const validSlides = useMemo(
+    () => slides.filter(s => !failedRef.current.has(s.url)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [slides, index],
+  );
+  const safeIndex = validSlides.length ? index % validSlides.length : 0;
+  const slide = validSlides[safeIndex] ?? null;
+
+  const advance = useCallback(() => {
+    if (validSlides.length < 2) return;
+    setIndex(prev => (prev + 1) % validSlides.length);
+  }, [validSlides.length]);
+
+  useEffect(() => { setIndex(0); failedRef.current.clear(); }, [slides]);
+
+  useEffect(() => {
+    if (validSlides.length < 2) return;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const start = () => { timerRef.current = setTimeout(() => { advance(); start(); }, interval); };
+    const stop = () => clearTimeout(timerRef.current);
+    const onVisibility = () => { document.hidden ? stop() : start(); };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    start();
+    return () => { stop(); document.removeEventListener('visibilitychange', onVisibility); };
+  }, [validSlides.length, interval, advance]);
+
+  const onError = useCallback((url: string) => { failedRef.current.add(url); advance(); }, [advance]);
+
+  const nextSlide = validSlides.length > 1 ? validSlides[(safeIndex + 1) % validSlides.length] : null;
+
+  return { slide, nextSlide, onError };
+}
 
 export function DiscoveryPage() {
   const navigate = useNavigate();
   const relocationPersona = personas.find(persona => persona.slug === 'relocating-employee');
   const relocationSearch = relocationPersona ? personaSearch(relocationPersona) : searchDefaults;
   const catalogue = useCatalogue();
-  const heroStay = catalogue.properties[0];
-  const heroPhoto = heroStay?.images[0]?.url;
-  const [heroImgFailed, setHeroImgFailed] = useState(!heroPhoto);
-  const heroImgRef = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    setHeroImgFailed(!heroPhoto);
-    const img = heroImgRef.current;
-    if (img && img.complete && img.naturalWidth === 0) {
-      setHeroImgFailed(true);
-    }
-  }, [heroPhoto]);
+  const slides = useMemo(() => buildHeroSlides(catalogue.properties), [catalogue.properties]);
+  const { slide: heroSlide, nextSlide, onError: onHeroError } = useHeroSlider(slides);
   return (
     <>
       <section className="home-hero page-width">
-        {heroPhoto && !heroImgFailed && (
+        {heroSlide && (
           <img
-            ref={heroImgRef}
-            src={heroPhoto}
-            alt={`${heroStay?.name ?? "TOLIV property"}, ${heroStay?.locality ?? "Bengaluru"} — official TOLIV property photograph`}
-            onError={() => setHeroImgFailed(true)}
+            key={heroSlide.url}
+            className="hero-slide hero-slide-active"
+            src={heroSlide.url}
+            alt={`${heroSlide.name}, ${heroSlide.locality} — official TOLIV property photograph`}
+            onError={() => onHeroError(heroSlide.url)}
           />
         )}
+        {nextSlide && <link rel="preload" as="image" href={nextSlide.url} />}
         <div className="home-hero-copy">
-          {heroStay && <span className="photo-label">{heroStay.name} · {heroStay.locality}</span>}
+          {heroSlide && <span className="photo-label">{heroSlide.name} · {heroSlide.locality}</span>}
           <span className="hero-kicker">A HOME FOR EVERYTHING LIFE BRINGS NEXT.</span>
           <h1>New city. New chapter.<br /><em>Somewhere to call home.</em></h1>
           <p>Furnished longer stays for the moves, beginnings and in-between moments that bring you to Bengaluru.</p>
