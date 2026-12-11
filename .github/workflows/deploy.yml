@@ -33,11 +33,144 @@ jobs:
           script_stop: true
           script: |
             set -euo pipefail
-            cd /root/desktop/toliv
+            APP_DIR=/root/desktop/toliv
+            BACKEND_DIR="$APP_DIR/backend"
+            BACKEND_SCRIPT="$BACKEND_DIR/dist/server.js"
+            EXPECTED_CWD="$BACKEND_DIR"
+            EXPECTED_PORT=4020
+
+            test -d "$APP_DIR"
+            test -d "$BACKEND_DIR"
+            test -s "$BACKEND_DIR/.env"
+            for key in NODE_ENV HOST PORT DATABASE_URL JWT_SECRET JWT_EXPIRES_IN COOKIE_NAME COOKIE_SAME_SITE FRONTEND_ORIGIN; do
+              grep -Eq "^${key}=[^[:space:]]+" "$BACKEND_DIR/.env" || {
+                echo "Missing required backend environment variable: ${key}" >&2
+                exit 1
+              }
+            done
+            grep -Eq '^PORT=4020([[:space:]]|$)' "$BACKEND_DIR/.env" || {
+              echo "backend/.env must configure production PORT=4020" >&2
+              exit 1
+            }
+            grep -Eq '^HOST=127\.0\.0\.1([[:space:]]|$)' "$BACKEND_DIR/.env" || {
+              echo "backend/.env must configure production HOST=127.0.0.1" >&2
+              exit 1
+            }
+
+            verify_pm2_identity() {
+              local require_pid="${1:-0}"
+              local pm2_json pm2_pid
+              pm2_json="$(pm2 jlist)"
+              pm2_pid="$(printf '%s' "$pm2_json" | EXPECTED_NAME=toliv-backend EXPECTED_CWD="$EXPECTED_CWD" EXPECTED_SCRIPT="$BACKEND_SCRIPT" node -e '
+                let apps;
+                try { apps = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { process.exit(2); }
+                const matches = apps.filter((app) => app.name === process.env.EXPECTED_NAME);
+                if (matches.length > 1) process.exit(3);
+                if (matches.length === 0) { process.stdout.write("NONE"); process.exit(0); }
+                const app = matches[0];
+                if (app.pm2_env?.pm_cwd !== process.env.EXPECTED_CWD || app.pm2_env?.pm_exec_path !== process.env.EXPECTED_SCRIPT) process.exit(4);
+                process.stdout.write(String(app.pid || "0"));
+              ' )"
+              case "$pm2_pid" in
+                NONE)
+                  test "$require_pid" = 0 || { echo "toliv-backend is not registered in PM2." >&2; exit 1; }
+                  ;;
+                ''|*[!0-9]*)
+                  echo "Cannot verify toliv-backend PM2 identity." >&2
+                  exit 1
+                  ;;
+                *)
+                  test "$require_pid" = 0 || test "$pm2_pid" -gt 0 || { echo "toliv-backend has no running PID." >&2; exit 1; }
+                  ;;
+              esac
+              printf '%s' "$pm2_pid"
+            }
+
+            verify_port() {
+              local require_listener="${1:-0}"
+              local listener_lines listener_count listener_pid_matches listener_pid_count listener_pid expected_pid actual_cwd local_address
+              listener_lines="$(ss -ltnpH "sport = :$EXPECTED_PORT")"
+              listener_count="$(printf '%s\n' "$listener_lines" | sed '/^$/d' | wc -l | tr -d ' ')"
+              if [ "$listener_count" -eq 0 ]; then
+                test "$require_listener" = 0 || { echo "Port $EXPECTED_PORT has no verifiable listener." >&2; exit 1; }
+                return 0
+              fi
+              test "$listener_count" -eq 1 || { echo "Port $EXPECTED_PORT has ambiguous listeners." >&2; exit 1; }
+              listener_pid_matches="$(printf '%s\n' "$listener_lines" | grep -oE 'pid=[0-9]+' || true)"
+              listener_pid_count="$(printf '%s\n' "$listener_pid_matches" | sed '/^$/d' | wc -l | tr -d ' ')"
+              test "$listener_pid_count" -eq 1 || { echo "Cannot unambiguously verify PID for port $EXPECTED_PORT." >&2; exit 1; }
+              listener_pid="${listener_pid_matches#pid=}"
+              local_address="$(printf '%s\n' "$listener_lines" | awk '{print $4}')"
+              test "$local_address" = "127.0.0.1:$EXPECTED_PORT" || { echo "Port $EXPECTED_PORT is not bound exclusively to 127.0.0.1." >&2; exit 1; }
+              expected_pid="$(verify_pm2_identity 1)"
+              test "$listener_pid" = "$expected_pid" || { echo "Port $EXPECTED_PORT is owned by an unexpected PID." >&2; exit 1; }
+              actual_cwd="$(readlink -f "/proc/$listener_pid/cwd")"
+              test "$actual_cwd" = "$EXPECTED_CWD" || { echo "Port $EXPECTED_PORT PID has an unexpected working directory." >&2; exit 1; }
+            }
+
+            verify_frontend_identity() {
+              local pm2_json frontend_identity
+              pm2_json="$(pm2 jlist)"
+              frontend_identity="$(printf '%s' "$pm2_json" | EXPECTED_NAME=toliv EXPECTED_CWD="$APP_DIR" node -e '
+                let apps;
+                try { apps = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { process.exit(2); }
+                const matches = apps.filter((app) => app.name === process.env.EXPECTED_NAME);
+                if (matches.length !== 1 || matches[0].pm2_env?.pm_cwd !== process.env.EXPECTED_CWD) process.exit(3);
+                process.stdout.write("verified");
+              ' )"
+              test "$frontend_identity" = verified || { echo "Cannot verify the TOLIV frontend PM2 identity." >&2; exit 1; }
+            }
+
+            cd "$APP_DIR"
+            verify_pm2_identity 0
+            verify_port 0
+
             git fetch origin main
             git reset --hard origin/main
+            test -f "$APP_DIR/ecosystem.config.cjs"
+
             npm ci
+            npm ci --prefix backend
+            npm run prisma:generate --prefix backend
+            npm run build --prefix backend
             NITRO_PRESET=node-server npm run build
+
+            # Recheck immediately before touching the backend service.
+            verify_pm2_identity 0
+            verify_port 0
+            listener_before_start="$(ss -ltnpH "sport = :$EXPECTED_PORT")"
+            listener_count_before_start="$(printf '%s\n' "$listener_before_start" | sed '/^$/d' | wc -l | tr -d ' ')"
+            test "$listener_count_before_start" -eq 0 || verify_port 1
+
+            backend_pm2_pid="$(verify_pm2_identity 0)"
+            if [ "$backend_pm2_pid" = "NONE" ]; then
+              pm2 start ecosystem.config.cjs --only toliv-backend --update-env
+            else
+              pm2 restart ecosystem.config.cjs --only toliv-backend --update-env
+            fi
+
+            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+              if curl --fail --silent --show-error --connect-timeout 2 --max-time 5 http://127.0.0.1:4020/api/health >/dev/null; then
+                break
+              fi
+              test "$attempt" -lt 10 || { echo "TOLIV backend health check failed." >&2; exit 1; }
+              sleep 2
+            done
+
+            verify_port 1
+
+            # Frontend restart is gated on a healthy TOLIV backend.
+            verify_frontend_identity
             pm2 restart toliv
-            sleep 2
-            curl -fsS -I http://127.0.0.1:3020 | head -n 1
+            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+              if curl --fail --silent --show-error --connect-timeout 2 --max-time 5 -I http://127.0.0.1:3020 >/dev/null; then
+                break
+              fi
+              test "$attempt" -lt 10 || { echo "TOLIV frontend health check failed." >&2; exit 1; }
+              sleep 2
+            done
+
+            # Administrator must approve PM2 persistence before this is enabled.
+            # Basic TOLIV-only rollback: restore the previous TOLIV commit, rebuild,
+            # then restart only toliv-backend and toliv; never touch other PM2 apps.
+            echo "TOLIV deployment verified; PM2 persistence requires administrator approval (pm2 save)."
