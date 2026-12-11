@@ -32,6 +32,12 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
             set -euo pipefail
+            test "$(id -un)" = root || { echo "Deployment failed: SSH user is not root." >&2; exit 1; }
+            export PATH=/root/.nvm/versions/node/v22.22.2/bin:$PATH
+            export PM2_HOME=/root/.pm2
+            command -v node >/dev/null || { echo "Deployment failed: verified Node binary is unavailable." >&2; exit 1; }
+            command -v pm2 >/dev/null || { echo "Deployment failed: verified PM2 binary is unavailable." >&2; exit 1; }
+            test "$(node --version)" = v22.22.2 || { echo "Deployment failed: unexpected Node version." >&2; exit 1; }
             APP_DIR=/root/desktop/toliv
             BACKEND_DIR="$APP_DIR/backend"
             BACKEND_SCRIPT="$BACKEND_DIR/dist/server.js"
@@ -63,6 +69,7 @@ jobs:
               if ! pm2_pid="$(printf '%s' "$pm2_json" | EXPECTED_NAME=toliv-backend EXPECTED_CWD="$EXPECTED_CWD" EXPECTED_SCRIPT="$BACKEND_SCRIPT" node -e '
                 let apps;
                 try { apps = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { console.error("PM2 identity validation failed: pm2 jlist did not return valid JSON."); process.exit(2); }
+                if (!Array.isArray(apps)) { console.error("PM2 identity validation failed: pm2 jlist JSON is not an array."); process.exit(2); }
                 const matches = apps.filter((app) => app.name === process.env.EXPECTED_NAME);
                 if (matches.length > 1) process.exit(3);
                 if (matches.length === 0) { process.stdout.write("NONE"); process.exit(0); }
@@ -116,6 +123,7 @@ jobs:
               if ! frontend_identity="$(printf '%s' "$pm2_json" | EXPECTED_NAME=toliv EXPECTED_CWD="$APP_DIR" node -e '
                 let apps;
                 try { apps = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { console.error("Frontend PM2 identity validation failed: pm2 jlist did not return valid JSON."); process.exit(2); }
+                if (!Array.isArray(apps)) { console.error("Frontend PM2 identity validation failed: pm2 jlist JSON is not an array."); process.exit(2); }
                 const matches = apps.filter((app) => app.name === process.env.EXPECTED_NAME);
                 if (matches.length !== 1 || matches[0].pm2_env?.pm_cwd !== process.env.EXPECTED_CWD) process.exit(3);
                 process.stdout.write("verified");
@@ -127,20 +135,134 @@ jobs:
             }
 
             cd "$APP_DIR"
+            PREVIOUS_REVISION="$(git rev-parse HEAD)" || { echo "Preflight failed: unable to record current TOLIV revision." >&2; exit 1; }
             verify_pm2_identity 0
             verify_port 0
+            PREVIOUS_BACKEND_PM2_PID="$(verify_pm2_identity 0)"
+            verify_frontend_identity
 
             echo "[deploy] Updating TOLIV checkout."
             git fetch origin main || { echo "Deployment failed: git fetch origin main." >&2; exit 1; }
+            ROLLBACK_DIR="$(mktemp -d /tmp/toliv-deploy.XXXXXX)"
+            backup_dir() {
+              local source="$1" archive="$2"
+              if [ -d "$source" ]; then
+                tar -C "$(dirname "$source")" -czf "$ROLLBACK_DIR/$archive.tgz" "$(basename "$source")" || {
+                  echo "Deployment failed: could not back up $source before build." >&2
+                  exit 1
+                }
+              else
+                echo "Deployment failed: required rollback source $source is missing." >&2
+                exit 1
+              fi
+            }
+            restore_dir() {
+              local target="$1" archive="$2"
+              test -f "$ROLLBACK_DIR/$archive.tgz" || return 1
+              rm -rf "$target" || return 1
+              tar -C "$(dirname "$target")" -xzf "$ROLLBACK_DIR/$archive.tgz" || return 1
+              test -d "$target" || return 1
+            }
+            rollback_build() {
+              restore_dir "$APP_DIR/node_modules" root-node-modules || return 1
+              restore_dir "$BACKEND_DIR/node_modules" backend-node-modules || return 1
+              restore_dir "$APP_DIR/.output" frontend-output || return 1
+              restore_dir "$BACKEND_DIR/dist" backend-dist || return 1
+            }
+            rollback_deployment() {
+              local recovery_status="$1" recovery_ok=1
+              trap - EXIT
+              set +e
+              echo "[rollback] Restoring TOLIV revision, artifacts and dependencies."
+              git reset --hard "$PREVIOUS_REVISION" >/dev/null || recovery_ok=0
+              rollback_build || recovery_ok=0
+              case "$PREVIOUS_BACKEND_PM2_PID" in
+                ''|NONE) ;;
+                *)
+                  verify_pm2_identity 1 >/dev/null || recovery_ok=0
+                  if [ "$recovery_ok" -eq 1 ]; then
+                    pm2 restart ecosystem.config.cjs --only toliv-backend --update-env >/dev/null || recovery_ok=0
+                  fi
+                  backend_recovered=0
+                  for recovery_attempt in 1 2 3 4 5; do
+                    if curl --fail --silent --show-error --connect-timeout 2 --max-time 5 http://127.0.0.1:4020/api/health >/dev/null; then
+                      backend_recovered=1
+                      break
+                    fi
+                    sleep 2
+                  done
+                  test "$backend_recovered" -eq 1 || recovery_ok=0
+                  ;;
+              esac
+              verify_frontend_identity || recovery_ok=0
+              if [ "$recovery_ok" -eq 1 ]; then
+                NITRO_PORT=3020 NITRO_HOST=127.0.0.1 PORT=3020 HOST=127.0.0.1 NODE_ENV=production pm2 restart toliv --update-env >/dev/null || recovery_ok=0
+              fi
+              frontend_recovered=0
+              for recovery_attempt in 1 2 3 4 5; do
+                if curl --fail --silent --show-error --connect-timeout 2 --max-time 5 -I http://127.0.0.1:3020 >/dev/null; then
+                  frontend_recovered=1
+                  break
+                fi
+                sleep 2
+              done
+              test "$frontend_recovered" -eq 1 || recovery_ok=0
+              if [ "$recovery_ok" -eq 1 ]; then
+                rm -rf "$ROLLBACK_DIR" || recovery_ok=0
+              fi
+              if [ "$recovery_ok" -eq 1 ]; then
+                echo "[rollback] TOLIV recovery verified; temporary backups removed."
+              else
+                echo "[rollback] TOLIV recovery failed; preserving backups at $ROLLBACK_DIR." >&2
+              fi
+              exit "$recovery_status"
+            }
+            available_kb="$(df -Pk "$APP_DIR" | awk 'NR == 2 { print $4 }')"
+            rollback_available_kb="$(df -Pk /tmp | awk 'NR == 2 { print $4 }')"
+            required_kb=1048576
+            for source in "$APP_DIR/node_modules" "$BACKEND_DIR/node_modules" "$APP_DIR/.output" "$BACKEND_DIR/dist"; do
+              if [ -d "$source" ]; then
+                source_kb="$(du -sk "$source" | awk '{ print $1 }')"
+                required_kb=$((required_kb + source_kb * 2))
+              fi
+            done
+            case "$available_kb" in
+              ''|*[!0-9]*) echo "Deployment failed: unable to verify available disk space before backups." >&2; exit 1 ;;
+            esac
+            case "$rollback_available_kb" in
+              ''|*[!0-9]*) echo "Deployment failed: unable to verify rollback disk space before backups." >&2; exit 1 ;;
+            esac
+            test "$available_kb" -ge "$required_kb" || { echo "Deployment failed: insufficient disk space for rollback backups." >&2; exit 1; }
+            test "$rollback_available_kb" -ge "$required_kb" || { echo "Deployment failed: insufficient /tmp disk space for rollback backups." >&2; exit 1; }
+            backup_dir "$APP_DIR/node_modules" root-node-modules
+            backup_dir "$BACKEND_DIR/node_modules" backend-node-modules
+            backup_dir "$APP_DIR/.output" frontend-output
+            backup_dir "$BACKEND_DIR/dist" backend-dist
+            ROLLBACK_ENABLED=1
+            trap 'deployment_status=$?; if [ "$ROLLBACK_ENABLED" -eq 1 ] && [ "$deployment_status" -ne 0 ]; then rollback_deployment "$deployment_status"; else exit "$deployment_status"; fi' EXIT
+
             git reset --hard origin/main || { echo "Deployment failed: git reset origin/main." >&2; exit 1; }
             test -f "$APP_DIR/ecosystem.config.cjs" || { echo "Deployment failed: ecosystem.config.cjs missing after Git update." >&2; exit 1; }
 
             echo "[deploy] Installing dependencies and building TOLIV backend/frontend."
-            npm ci || { echo "Deployment failed: root npm ci." >&2; exit 1; }
-            npm ci --prefix backend || { echo "Deployment failed: backend npm ci." >&2; exit 1; }
-            npm run prisma:generate --prefix backend || { echo "Deployment failed: Prisma client generation." >&2; exit 1; }
-            npm run build --prefix backend || { echo "Deployment failed: backend build." >&2; exit 1; }
-            NITRO_PRESET=node-server npm run build || { echo "Deployment failed: frontend build." >&2; exit 1; }
+
+            if ! (
+              npm ci &&
+              npm ci --prefix backend &&
+              npm run prisma:generate --prefix backend &&
+              npm run build --prefix backend &&
+              NITRO_PRESET=node-server npm run build
+            ); then
+              echo "Deployment failed: build or dependency installation failed; restoring prior TOLIV artifacts and dependencies." >&2
+              exit 1
+            fi
+            test -s "$BACKEND_SCRIPT" || { echo "Deployment failed: backend artifact dist/server.js missing or empty." >&2; exit 1; }
+            test -s "$APP_DIR/.output/server/index.mjs" || { echo "Deployment failed: frontend Nitro server artifact missing or empty." >&2; exit 1; }
+            test -s "$APP_DIR/.output/nitro.json" || { echo "Deployment failed: Nitro metadata missing." >&2; exit 1; }
+            NITRO_METADATA="$APP_DIR/.output/nitro.json" node -e '
+              const metadata = JSON.parse(require("fs").readFileSync(process.env.NITRO_METADATA, "utf8"));
+              if (metadata.preset !== "node-server") process.exit(1);
+            ' || { echo "Deployment failed: generated Nitro preset is not node-server." >&2; exit 1; }
 
             # Recheck immediately before touching the backend service.
             verify_pm2_identity 0
@@ -168,7 +290,7 @@ jobs:
 
             # Frontend restart is gated on a healthy TOLIV backend.
             verify_frontend_identity
-            pm2 restart toliv || { echo "Deployment failed: PM2 restart for TOLIV frontend." >&2; exit 1; }
+            NITRO_PORT=3020 NITRO_HOST=127.0.0.1 PORT=3020 HOST=127.0.0.1 NODE_ENV=production pm2 restart toliv --update-env || { echo "Deployment failed: PM2 restart for TOLIV frontend." >&2; exit 1; }
             for attempt in 1 2 3 4 5 6 7 8 9 10; do
               if curl --fail --silent --show-error --connect-timeout 2 --max-time 5 -I http://127.0.0.1:3020 >/dev/null; then
                 break
@@ -177,7 +299,19 @@ jobs:
               sleep 2
             done
 
+            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+              public_health_json="$(curl --fail --silent --show-error --connect-timeout 3 --max-time 10 https://toliv.in/api/health || true)"
+              if printf '%s' "$public_health_json" | node -e '
+                const health = JSON.parse(require("fs").readFileSync(0, "utf8"));
+                if (health.ok !== true || health.db !== "connected") process.exit(1);
+              ' >/dev/null 2>&1; then
+                break
+              fi
+              test "$attempt" -lt 10 || { echo "TOLIV public health check failed." >&2; exit 1; }
+              sleep 2
+            done
+
             # Administrator must approve PM2 persistence before this is enabled.
-            # Basic TOLIV-only rollback: restore the previous TOLIV commit, rebuild,
-            # then restart only toliv-backend and toliv; never touch other PM2 apps.
+            ROLLBACK_ENABLED=0
+            rm -rf "$ROLLBACK_DIR"
             echo "TOLIV deployment verified; PM2 persistence requires administrator approval (pm2 save)."
