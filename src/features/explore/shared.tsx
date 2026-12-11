@@ -14,10 +14,10 @@ import {
   Minus,
   Plus,
   CalendarDays,
+  Compass,
   ShieldCheck,
-  House,
+  HousePlus,
   Route,
-  Building,
   UserRound,
   LogOut,
   ChevronDown,
@@ -117,17 +117,17 @@ export function ExploreShell({ children }: { children: ReactNode }) {
               variant="ghost"
               className={path === "/" || path === "/explore" ? "nav-active" : ""}
             >
-              <Link to="/">Discover stays</Link>
+              <Link to="/"><Compass size={18} /> Discover stays</Link>
             </Button>
             <Button asChild variant="ghost" className={path === "/relocate" ? "nav-active" : ""}>
-              <Link to="/relocate">Your first 14 days</Link>
+              <Link to="/relocate"><CalendarDays size={18} /> Your first 14 days</Link>
             </Button>
             <Button asChild variant="ghost" className={path === "/companies" ? "nav-active" : ""}>
-              <Link to="/companies">For companies</Link>
+              <Link to="/companies"><Building2 size={18} /> For companies</Link>
             </Button>
             <Button asChild variant="ghost">
               <Link to="/explore/for-owners">
-                List your space <ArrowRight />
+                <HousePlus size={18} /> List your space <ArrowRight />
               </Link>
             </Button>
           </nav>
@@ -215,7 +215,7 @@ export function ExploreShell({ children }: { children: ReactNode }) {
                 aria-current={path === "/" || path === "/explore" ? "page" : undefined}
                 onClick={() => setMenu(false)}
               >
-                <House aria-hidden="true" />
+                <Compass aria-hidden="true" />
                 <span>Discover stays</span>
               </Link>
               <Link
@@ -267,7 +267,7 @@ export function ExploreShell({ children }: { children: ReactNode }) {
                 aria-current={path === "/explore/for-owners" ? "page" : undefined}
                 onClick={() => setMenu(false)}
               >
-                <Building aria-hidden="true" />
+                <HousePlus aria-hidden="true" />
                 <span>List your space</span>
               </Link>
               {sessionUser ? (
@@ -462,6 +462,10 @@ export function StayCard({ stay, search = searchDefaults }: { stay: Stay; search
   const { state, toggleSaved, toggleCompare } = useDemo();
   const saved = state.saved.includes(stay.id),
     compared = state.compare.includes(stay.id);
+  const monthlyPrice = stay.monthlyBand &&
+    stay.monthlyBand.every((price) => Number.isFinite(price) && price >= 0)
+    ? { min: stay.monthlyBand[0], max: stay.monthlyBand[1] }
+    : null;
   return (
     <article className="stay-card">
       <div className="stay-photo">
@@ -482,36 +486,30 @@ export function StayCard({ stay, search = searchDefaults }: { stay: Stay; search
         >
           <Heart fill={saved ? "currentColor" : "none"} />
         </Button>
-        <span className="stay-type">
-          {stay.roomOptions.length ? stay.roomOptions.join(" / ") : "Confirm with TOLIV"}
-        </span>
       </div>
       <div className="stay-card-body">
-        <div className="stay-location">
-          <MapPin size={12} />
-          {stay.locality}
-        </div>
-        <Link
-          className="stay-title"
-          to="/explore/stay/$id"
-          params={{ id: stay.id }}
-          search={search}
-        >
-          {stay.name}
-        </Link>
-        <p className="fine-print">Extended-stay availability on request</p>
-        <div className="card-price">
-          {stay.monthlyBand ? (
-            <>
-              <strong>
-                {money(stay.monthlyBand[0])}–{money(stay.monthlyBand[1])}
-              </strong>
-              <span> / month · PG guidance</span>
-              <small>Not an exact TOLIV quote</small>
-            </>
-          ) : (
-            <strong>Quote on request</strong>
-          )}
+        <div className="stay-card-content">
+          <Link className="stay-title" to="/explore/stay/$id" params={{ id: stay.id }} search={search}>
+            {stay.name}
+          </Link>
+          <div className="stay-location">
+            <MapPin size={12} />
+            {stay.locality}
+          </div>
+          <div className="card-price">
+            {monthlyPrice ? (
+              <>
+                <strong>
+                  {monthlyPrice.min === monthlyPrice.max
+                    ? money(monthlyPrice.min)
+                    : `${money(monthlyPrice.min)}–${money(monthlyPrice.max)}`}
+                </strong>
+                <span>/ month</span>
+              </>
+            ) : (
+              <strong>Price on request</strong>
+            )}
+          </div>
         </div>
         <div className="card-actions">
           <Button variant="link" asChild className="card-request-link px-0">

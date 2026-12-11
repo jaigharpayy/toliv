@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, Heart, MapPin, Share2, ChevronLeft, ChevronRight, Building2 } from 'lucide-react';
+import { ArrowLeft, Heart, MapPin, Share2, ChevronLeft, ChevronRight, Building2, BedDouble, UsersRound, Check, House, FileText, ShieldCheck, WalletCards, Ban, Landmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -12,7 +12,44 @@ import { StayCard, PriceBreakdown, Terms, EmptyState, GuestSelector, PropertyPho
 import { RequestAction } from './request-action';
 import { useDemo } from './demo-state';
 import { personas } from './personas';
+import { formatPolicyTime } from '@/lib/format-policy-time';
 export type BookingSearch = SearchValues & { id: string; mode: string };
+
+function normaliseAmenity(value: string) {
+ return value.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+}
+
+function PropertyDetailsFacts({stay}:{stay:Stay}) {
+ const amenities=[...(stay.amenities??[])].filter((item,index,all)=>item.trim()&&all.findIndex(other=>normaliseAmenity(other)===normaliseAmenity(item))===index);
+ const publishedFacts=stay.publishedFacts??[];
+ const houseRules=stay.houseRules??[];
+ const checkInOutPolicy=stay.checkInOutPolicy??[];
+ const depositTerms=stay.depositTerms??[];
+ const cancellationTerms=stay.cancellationTerms??[];
+ const hasAddress=Boolean(stay.address?.trim());
+ const hasLandmark=Boolean(stay.landmark?.trim());
+ const list=(items:readonly string[])=>items.map(item=><li key={item}><Check size={14}/><span>{formatPolicyTime(item)}</span></li>);
+ return <div className="property-details-data">
+  {(stay.roomOptions.length>0||Boolean(stay.genderPolicy)||Boolean(stay.locality))&&<section className="property-overview"><h3>Property overview</h3><div className="property-overview-grid">
+   {stay.roomOptions.length>0&&<div><BedDouble size={18}/><span><strong>Room types</strong>{stay.roomOptions.join(' / ')}</span></div>}
+   {Boolean(stay.genderPolicy)&&<div><UsersRound size={18}/><span><strong>Gender policy</strong>{stay.genderPolicy!.replaceAll('_',' ').toLowerCase()==='coed'?'Co-ed':stay.genderPolicy!.replaceAll('_',' ').toLowerCase()}</span></div>}
+   {Boolean(stay.locality)&&<div><MapPin size={18}/><span><strong>Location</strong>{stay.locality}</span></div>}
+  </div></section>}
+  {(hasAddress||hasLandmark)&&<section className="property-address"><h3>Address & landmark</h3><div className="property-address-grid">
+   {hasAddress&&<div><MapPin size={17}/><span><strong>Address</strong>{stay.address}</span></div>}
+   {hasLandmark&&<div><Landmark size={17}/><span><strong>Landmark</strong>{stay.landmark}</span></div>}
+  </div></section>}
+  {amenities.length>0&&<section className="property-offers"><h3>What this property offers</h3><div className="property-amenity-grid">{amenities.map(item=><div key={item}><ShieldCheck size={17}/><span>{item}</span></div>)}</div></section>}
+  {publishedFacts.length>0&&<section className="property-highlights"><h3>Highlights</h3><ul>{list(publishedFacts)}</ul></section>}
+  {Boolean(stay.description)&&<section className="property-detail-block"><h3>About this property</h3><p>{stay.description}</p></section>}
+  {(houseRules.length>0||checkInOutPolicy.length>0||depositTerms.length>0||cancellationTerms.length>0)&&<div className="property-policy-grid">
+   {houseRules.length>0&&<section className="property-detail-block"><h3><House size={17}/>House rules</h3><ul>{list(houseRules)}</ul></section>}
+   {checkInOutPolicy.length>0&&<section className="property-detail-block"><h3><FileText size={17}/>Check-in & check-out</h3><ul>{list(checkInOutPolicy)}</ul></section>}
+   {depositTerms.length>0&&<section className="property-detail-block"><h3><WalletCards size={17}/>Deposit & refund terms</h3><ul>{list(depositTerms)}</ul></section>}
+   {cancellationTerms.length>0&&<section className="property-detail-block"><h3><Ban size={17}/>Cancellation & notice</h3><ul>{list(cancellationTerms)}</ul></section>}
+  </div>}
+ </div>;
+}
 
 function GalleryImage({url,alt,className=''}:{url:string;alt:string;className?:string}) {
  const [failed,setFailed]=useState(false);
@@ -37,12 +74,11 @@ function LoadedStayPage({id,search,properties}:{id:string;search:SearchValues;pr
  const error=requestError(stay,selected);const count=nights(selected.from,selected.to);
  const change=(next:SearchValues)=>{setSelection(next);setSavedPlan(false);};
  const invalid=()=>{setAttempt(true);document.getElementById('stay-request-fields')?.scrollIntoView({behavior:'smooth',block:'center'});};
- const facts=[['Room types',stay.roomOptions.length?stay.roomOptions.join(' / '):'Confirm with TOLIV'],['Food','Meals advertised on the property card; menu, timing and meal inclusion: Confirm with TOLIV'],['Cleanliness','“Always Clean” advertised on the property card; housekeeping frequency: Confirm with TOLIV'],['WiFi & workspace','Confirm with TOLIV'],['Kitchen, laundry & AC','Confirm with TOLIV'],['Stay inclusions & utilities','Confirm with TOLIV'],['House rules & guest policy','Confirm with TOLIV'],['Deposit & refund terms','Confirm with TOLIV'],['Cancellation & notice','Confirm with TOLIV'],['Address, landmarks & commute','Confirm with TOLIV']];
  return <section className="page-width detail-page"><Button variant="link" asChild className="px-0"><Link to="/explore/search" search={search}><ArrowLeft/>Back to stays</Link></Button>
   <div className="detail-title"><div><span className="eyebrow">TOLIV · {stay.kind==='property'?'PUBLIC CATALOGUE':'LOCALITY DISCOVERY'}</span><h1>{stay.name}</h1><p><MapPin size={15}/>{stay.locality}, Bengaluru</p></div><div className="flex gap-2"><Button variant="outline" onClick={async()=>{try{await navigator.clipboard.writeText(canonicalListingUrl(stay.id));setShare('Copied');}catch{setShare('Use address bar');}}}><Share2/>{share}</Button><Button variant="outline" onClick={()=>toggleSaved(stay.id)}><Heart fill={state.saved.includes(stay.id)?'currentColor':'none'}/>{state.saved.includes(stay.id)?'Saved':'Save'}</Button></div></div>
   {stay.images.length?<><div className="gallery-grid">{stay.images.map((photo,i)=><Button key={photo.url} variant="ghost" className={`gallery-photo gallery-photo-${i}`} aria-label={`Open ${stay.name} photo ${i+1}`} onClick={()=>{setImage(i);setGallery(true);}}><GalleryImage url={photo.url} alt={`${stay.name}, ${stay.locality} — official property photograph ${i+1}`}/></Button>)}<Button className="gallery-open" variant="secondary" onClick={()=>{setImage(0);setGallery(true);}}>View property photos</Button></div><p className="fine-print mt-3">Photographs matched to {stay.name} on the official TOLIV listing · Checked {stay.retrievedAt}. Confirm the room offered for your dates.</p></>:<div className="stay-photo"><PropertyPhoto stay={stay}/></div>}
   <div className="detail-columns"><div className="detail-content"><div className="detail-summary"><h2>{stay.kind==='property'?'Your stay, before you decide.':'Find a property in this area.'}</h2><p>{stay.roomOptions.length?`${stay.roomOptions.join(' / ')} room options published by TOLIV`:'Property and room type: Confirm with TOLIV'}</p></div><p className="description">{stay.kind==='property'?`${stay.name} is listed on TOLIV’s official ${stay.locality} page. Its public property card advertises private/shared stays, meals and cleanliness. Exact room facilities and terms need confirmation for your dates.`:`TOLIV lists ${stay.locality} as an area to explore. A property name, matching photographs and room details are not published in this catalogue. Confirm with TOLIV.`}</p>
-  <div className="detail-section"><h2>Rooms, everyday essentials & terms</h2><dl className="property-facts">{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{stay.kind==='property'?value:'Confirm with TOLIV'}</dd></div>)}</dl></div>
+  <div className="detail-section"><h2>Rooms, everyday essentials & terms</h2>{stay.kind==='property'?<PropertyDetailsFacts stay={stay}/>:null}</div>
   <div className="detail-section"><h2>Price & availability</h2><p>Exact TOLIV quote and date availability: <strong>Confirm with TOLIV</strong>.</p>{stay.monthlyBand&&<p>{stay.monthlyTier} monthly PG tier is published on this property’s official card. It is not a price for your proposed TOLIV duration.</p>}<p>The public location page advertises 1–12 month stays. Every 5–28-night TOLIV request needs specific confirmation.</p></div>
   <div className="detail-section"><h2>Good to know before you stay</h2><Terms minimum={5}/></div></div>
   <aside className="booking-panel" id="stay-request-fields"><span className="eyebrow">REQUEST YOUR STAY</span><h2>Request this stay</h2><p className="fine-print">Availability and the complete stay price: Confirm with TOLIV</p>

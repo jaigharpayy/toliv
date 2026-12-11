@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Building2, Check, Home, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,36 +10,87 @@ import { PersonaStrip, WhyXplore } from './journeys';
 import { personaSearch, personas } from './personas';
 import { loadCatalogue, searchCatalogue, useCatalogue } from './catalogue';
 import { CatalogueStatus } from './catalogue-status';
+import type { Stay } from './inventory';
+
+interface HeroSlide { url: string; name: string; locality: string }
+
+function buildHeroSlides(properties: readonly Stay[]): HeroSlide[] {
+  const seen = new Set<string>();
+  const slides: HeroSlide[] = [];
+  for (const property of properties) {
+    for (const image of property.images) {
+      if (image.url && !seen.has(image.url)) {
+        seen.add(image.url);
+        slides.push({ url: image.url, name: property.name, locality: property.locality });
+      }
+    }
+  }
+  return slides;
+}
+
+function useHeroSlider(slides: HeroSlide[], interval = 5000) {
+  const [index, setIndex] = useState(0);
+  const failedRef = useRef(new Set<string>());
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const validSlides = useMemo(
+    () => slides.filter(s => !failedRef.current.has(s.url)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [slides, index],
+  );
+  const safeIndex = validSlides.length ? index % validSlides.length : 0;
+  const slide = validSlides[safeIndex] ?? null;
+
+  const advance = useCallback(() => {
+    if (validSlides.length < 2) return;
+    setIndex(prev => (prev + 1) % validSlides.length);
+  }, [validSlides.length]);
+
+  useEffect(() => { setIndex(0); failedRef.current.clear(); }, [slides]);
+
+  useEffect(() => {
+    if (validSlides.length < 2) return;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const start = () => { timerRef.current = setTimeout(() => { advance(); start(); }, interval); };
+    const stop = () => clearTimeout(timerRef.current);
+    const onVisibility = () => { document.hidden ? stop() : start(); };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    start();
+    return () => { stop(); document.removeEventListener('visibilitychange', onVisibility); };
+  }, [validSlides.length, interval, advance]);
+
+  const onError = useCallback((url: string) => { failedRef.current.add(url); advance(); }, [advance]);
+
+  const nextSlide = validSlides.length > 1 ? validSlides[(safeIndex + 1) % validSlides.length] : null;
+
+  return { slide, nextSlide, onError };
+}
 
 export function DiscoveryPage() {
   const navigate = useNavigate();
   const relocationPersona = personas.find(persona => persona.slug === 'relocating-employee');
   const relocationSearch = relocationPersona ? personaSearch(relocationPersona) : searchDefaults;
   const catalogue = useCatalogue();
-  const heroStay = catalogue.properties[0];
-  const heroPhoto = heroStay?.images[0]?.url;
-  const [heroImgFailed, setHeroImgFailed] = useState(!heroPhoto);
-  const heroImgRef = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    setHeroImgFailed(!heroPhoto);
-    const img = heroImgRef.current;
-    if (img && img.complete && img.naturalWidth === 0) {
-      setHeroImgFailed(true);
-    }
-  }, [heroPhoto]);
+  const slides = useMemo(() => buildHeroSlides(catalogue.properties), [catalogue.properties]);
+  const { slide: heroSlide, nextSlide, onError: onHeroError } = useHeroSlider(slides);
   return (
     <>
       <section className="home-hero page-width">
-        {heroPhoto && !heroImgFailed && (
+        {heroSlide && (
           <img
-            ref={heroImgRef}
-            src={heroPhoto}
-            alt={`${heroStay?.name ?? "TOLIV property"}, ${heroStay?.locality ?? "Bengaluru"} — official TOLIV property photograph`}
-            onError={() => setHeroImgFailed(true)}
+            key={heroSlide.url}
+            className="hero-slide hero-slide-active"
+            src={heroSlide.url}
+            alt={`${heroSlide.name}, ${heroSlide.locality} — official TOLIV property photograph`}
+            onError={() => onHeroError(heroSlide.url)}
           />
         )}
+        {nextSlide && <link rel="preload" as="image" href={nextSlide.url} />}
         <div className="home-hero-copy">
-          {heroStay && <span className="photo-label">{heroStay.name} · {heroStay.locality}</span>}
+          {heroSlide && <span className="photo-label">{heroSlide.name} · {heroSlide.locality}</span>}
           <span className="hero-kicker">A HOME FOR EVERYTHING LIFE BRINGS NEXT.</span>
           <h1>New city. New chapter.<br /><em>Somewhere to call home.</em></h1>
           <p>Furnished longer stays for the moves, beginnings and in-between moments that bring you to Bengaluru.</p>
@@ -62,7 +113,7 @@ export function DiscoveryPage() {
         <div><span className="eyebrow">YOUR FIRST 14 DAYS</span><h2>Start work with a home base.<br />Find your forever place later.</h2><p>Propose a 14-night relocation stay near work. Ask for the exact stay quote and deposit, then choose how you would like the stay to be funded. Shorter stays require confirmation.</p><ul className="check-list"><li><Check />Explore the public TOLIV catalogue</li><li><Check />Employee chooses location and dates</li><li><Check />Employer-sponsored, allowance or employee-pays requests</li></ul><div className="hero-actions"><Button size="lg" asChild><Link to="/relocate">Plan your first 14 days <ArrowRight /></Link></Button><Button size="lg" variant="outline" asChild><Link to="/companies">For HR & People Ops</Link></Button></div></div>
         <aside><span className="eyebrow">A GENTLER LANDING</span><p>Arrival essentials. First-workday planning. A permanent-home checklist. Optional next steps, only if you ask.</p><Link to="/relocate">See the relocation checklist <ArrowRight /></Link></aside>
       </section>
-      {catalogue.status === 'ready' && <section className="page-width locality-section"><div className="section-heading"><div><span className="eyebrow">FIND YOUR NEIGHBOURHOOD</span><h2>A little closer to everyday life.</h2></div></div><div className="locality-grid">{[...new Set(catalogue.properties.map((stay) => stay.locality))].sort().map(locality => <Link key={locality} to="/explore/search" search={{...searchDefaults,q:locality}}>{locality}<ArrowRight/></Link>)}</div></section>}
+      {catalogue.status === 'ready' && <section className="page-width locality-section"><div className="section-heading"><div><span className="eyebrow">FIND YOUR NEIGHBOURHOOD</span><h2>A little closer to everyday life.</h2></div></div><div className="locality-grid">{Array.from(new Map(catalogue.properties.flatMap((stay) => [stay.zone, stay.locality]).map((value) => value?.trim()).filter((value): value is string => Boolean(value)).map((value) => [value.toLocaleLowerCase(), value] as const)).values()).sort((a, b) => a.localeCompare(b)).map(locality => <Link key={locality} to="/explore/search" search={{...searchDefaults,q:locality}}>{locality}<ArrowRight/></Link>)}</div></section>}
       <WhyXplore />
       <section className="handoff-section page-width">
         <div><Building2 /><span className="eyebrow">FOR HR & PEOPLE OPS</span><h2>Give every new joiner a softer landing.</h2><p>Plan an arrival window and proposed allowance. Sponsorship and room arrangements remain subject to employer and TOLIV approval.</p><Button variant="outline" asChild><Link to="/companies">Plan company stays <ArrowRight /></Link></Button></div>

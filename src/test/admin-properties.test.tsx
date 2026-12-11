@@ -231,7 +231,7 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
     openTab(modal, "Policies");
     fireEvent.change(modal.getByLabelText("Check-in time"), { target: { value: "13:00" } });
     fireEvent.click(modal.getAllByRole("button", { name: "Add" })[0]!);
-    expect(modal.getByText("Check-in from 13:00")).toBeInTheDocument();
+    expect(modal.getByText("Check-in from 1:00 PM")).toBeInTheDocument();
 
     // Values survive tab switches.
     openTab(modal, "Basic Details");

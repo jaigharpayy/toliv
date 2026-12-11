@@ -59,6 +59,7 @@ import {
   type OwnerOption,
   type PropertyDraft,
 } from "./property-draft";
+import { formatPolicyTime } from "@/lib/format-policy-time";
 
 const TAB_ICONS: Record<FormTab, LucideIcon> = {
   basic: Info,
@@ -411,7 +412,7 @@ function PolicySection({
             {values.map((item, idx) => (
               <tr key={`${idx}-${item}`}>
                 <td>{idx + 1}</td>
-                <td>{item}</td>
+                <td>{formatPolicyTime(item)}</td>
                 <td>
                   <button
                     type="button"
