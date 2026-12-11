@@ -6,8 +6,8 @@ import { prisma } from "./db/prisma.js";
 const env = getEnv();
 const app = createApp();
 
-const server = app.listen(env.PORT, () => {
-  console.log(`TOLIV backend listening on http://localhost:${env.PORT}`);
+const server = app.listen(env.PORT, env.HOST, () => {
+  console.log(`TOLIV backend listening on http://${env.HOST}:${env.PORT}`);
 });
 
 async function shutdown(signal: string) {
