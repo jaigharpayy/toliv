@@ -1,5 +1,5 @@
 import { addDays, parseISO } from 'date-fns';
-import { allStays, iso, searchDefaults, clampNights, type SearchValues, type Stay } from './inventory';
+import { iso, searchDefaults, clampNights, type SearchValues, type Stay } from './inventory';
 
 export interface Persona {
   slug: string;
@@ -130,8 +130,16 @@ export const personas: Persona[] = journeyDefinitions.map(persona => {
 });
 
 /** Up to three published properties (or the locality guide row) for the persona, from the live catalogue. */
+/** Genuine published catalogue properties only (never locality guidance rows), de-duplicated by id.
+ *  Properties in the journey's preferred locality come first; every other published property follows as a
+ *  general alternative, in catalogue order. No fixed limit, so newly published properties appear on refresh. */
 export function personaStays(persona: Persona, properties: readonly Stay[]) {
- return allStays(properties).filter(stay => stay.locality === persona.locality).slice(0, 3);
+ const unique = new Map<string, Stay>();
+ for (const stay of properties) if (stay.kind === 'property' && !unique.has(stay.id)) unique.set(stay.id, stay);
+ const preferred = (persona.locality ?? '').trim().toLowerCase();
+ const inLocality = (stay: Stay) => stay.locality.trim().toLowerCase() === preferred || (stay.zone ?? '').trim().toLowerCase() === preferred;
+ const all = [...unique.values()];
+ return [...all.filter(inLocality), ...all.filter(stay => !inLocality(stay))];
 }
 
 export function getPersona(slug: string) {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, ArrowLeftRight, BookOpen, BriefcaseBusiness, Check, ChevronRight, Clock3, FolderKanban, GraduationCap, HeartHandshake, House, HousePlus, Laptop, MapPin, Palmtree, Rocket, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ export function PersonaStrip({ detailed = false }: { detailed?: boolean }) {
             params={{ slug: persona.slug }}
             className={detailed ? 'persona-directory-card' : 'persona-chip'}
           >
+            {detailed && Icon && <span className="persona-directory-icon" aria-hidden><Icon size={20} /></span>}
             {detailed && <span className="eyebrow">{persona.duration}</span>}
             {!detailed && Icon && <Icon size={20} />}
             <strong>{persona.shortName}</strong>
@@ -94,8 +96,8 @@ export function PersonaPage({ slug }: { slug: string }) {
         <div><span className="eyebrow">WHAT A GOOD BASE MAKES POSSIBLE</span><ul>{persona.outcomes.map((outcome) => <li key={outcome}><Check />{outcome}</li>)}</ul></div>
       </section>
       <section className="page-width inventory-section">
-        <div className="section-heading"><div><span className="eyebrow">TOLIV CATALOGUE</span><h2>A few places to begin.</h2><p>Public properties and locality discovery. Ask for a quote and confirm your room requirements.</p></div><Button variant="outline" asChild><Link to="/explore/search" search={search}>Apply all journey filters <ArrowRight /></Link></Button></div>
-        <div className="stay-grid">{stays.map((stay) => <StayCard key={stay.id} stay={stay} search={search} />)}</div>
+        <div className="section-heading"><div><span className="eyebrow">TOLIV CATALOGUE</span><h2>A few places to begin.</h2><p>Public properties and locality discovery. Ask for a quote and confirm your room requirements.</p></div></div>
+        {stays.length ? <div className="stay-grid journey-stays" style={{ "--cols": Math.min(4, stays.length) } as CSSProperties}>{stays.map((stay) => <StayCard key={stay.id} stay={stay} search={search} compare={false} />)}</div> : catalogue.status === 'ready' ? <EmptyState title="Try another locality or check your dates" text="These are catalogue options, not date-confirmed rooms."><Button asChild><Link to="/explore/search" search={search}>Open full search</Link></Button></EmptyState> : null}
       </section>
       <WhyXplore />
       <section className="persona-faq page-width">
