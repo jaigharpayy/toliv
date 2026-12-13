@@ -1,9 +1,10 @@
 import bcrypt from "bcryptjs";
 import request from "supertest";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import { requireSafeIntegrationDatabase } from "./integration-safety.js";
 
-const url = process.env.TEST_DATABASE_URL ?? "";
-const local = /^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(url);
+const url = requireSafeIntegrationDatabase(process.env.TEST_DATABASE_URL ?? "", "phase34");
+const local = Boolean(url);
 const suite = url && local ? describe : describe.skip;
 
 suite("Phase 3/4 persisted operations", () => {
