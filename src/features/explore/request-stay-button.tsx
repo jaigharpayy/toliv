@@ -9,7 +9,7 @@
  * semantics. Styles live in src/styles.css, scoped under .toliv-request-btn with
  * toliv-request- keyframes. No "Send"/"Sent" state, no success confirmation.
  */
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 
 const LABEL = "Request this stay";
 
@@ -27,12 +27,27 @@ function PaperPlane() {
 }
 
 function Letters() {
+  // Letters are grouped into words so the label can wrap between words (never mid-word)
+  // on very narrow cards instead of clipping. A breakable space sits between words.
+  // The wave index runs continuously across all letters.
+  let index = 0;
+  const words = LABEL.split(" ");
   return (
     <span className="toliv-request-text" aria-hidden="true">
-      {Array.from(LABEL).map((ch, i) => (
-        <span key={i} style={{ "--toliv-request-i": i } as CSSProperties}>
-          {ch === " " ? " " : ch}
-        </span>
+      {words.map((word, w) => (
+        <Fragment key={w}>
+          {w > 0 ? " " : null}
+          <span className="toliv-request-word">
+            {Array.from(word).map((ch) => {
+              const i = index++;
+              return (
+                <span key={i} style={{ "--toliv-request-i": i } as CSSProperties}>
+                  {ch}
+                </span>
+              );
+            })}
+          </span>
+        </Fragment>
       ))}
     </span>
   );
