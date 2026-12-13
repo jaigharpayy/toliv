@@ -5487,8 +5487,10 @@ select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 48px;
-  padding: 0 24px;
+  min-height: 48px; /* was fixed height; min-height lets a wrapped label grow instead of clipping */
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 24px;
   border: 0;
   border-radius: 12px;
   background: var(--sr-blue);
@@ -5497,7 +5499,9 @@ select {
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal; /* wrap rather than overflow on narrow stay-request cards */
+  overflow-wrap: anywhere;
+  text-align: center;
   transition: background-color 0.15s;
 }
 .sr-btn-primary:hover {
@@ -7389,8 +7393,9 @@ html[data-filter-open] .site-header {
   align-items: center;
   justify-content: center;
   max-width: 100%;
+  min-width: 0; /* let the button be constrained to the card instead of overflowing/clipping */
   min-height: 44px;
-  padding: 0 18px;
+  padding: 6px 18px; /* balanced; vertical room so a wrapped 2-line label still clears 44px */
   border: 1px solid var(--cta); /* thin coral border #D43C1E */
   border-radius: 12px;
   background: #fff2ee; /* soft coral default surface */
@@ -7457,6 +7462,8 @@ html[data-filter-open] .site-header {
 .toliv-request-face {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 0; /* allow the label to shrink/wrap within the button */
   gap: 8px;
 }
 .toliv-request-plane {
@@ -7467,10 +7474,17 @@ html[data-filter-open] .site-header {
   transition: transform 0.25s ease;
 }
 .toliv-request-text {
+  min-width: 0;
+  white-space: normal; /* wrap between words on narrow cards rather than clip */
+  text-align: center;
+  line-height: 1.15;
+}
+/* Each word stays on one line; wrapping happens only at the breakable spaces between words. */
+.toliv-request-word {
   display: inline-flex;
   white-space: nowrap;
 }
-.toliv-request-text > span {
+.toliv-request-word > span {
   display: inline-block;
   will-change: transform;
 }
@@ -7492,7 +7506,7 @@ html[data-filter-open] .site-header {
     opacity: 1;
     animation: toliv-request-spin 1.4s linear infinite;
   }
-  .toliv-request-btn:hover .toliv-request-text > span {
+  .toliv-request-btn:hover .toliv-request-word > span {
     animation: toliv-request-wave 0.5s ease;
     animation-delay: calc(var(--toliv-request-i) * 0.03s);
   }
@@ -7507,12 +7521,47 @@ html[data-filter-open] .site-header {
 @media (prefers-reduced-motion: reduce) {
   .toliv-request-btn,
   .toliv-request-plane,
-  .toliv-request-text > span {
+  .toliv-request-word > span {
     transition: none;
     animation: none !important;
   }
   .toliv-request-btn:hover::after {
     animation: none;
     opacity: 1;
+  }
+}
+/*
+ * Responsive to the ACTUAL card width (not the viewport): the card action row is an
+ * inline-size container, so the card button scales its padding, font, gap and icon as
+ * two-column mobile cards get narrow. Scoped to .card-actions, so the property-details
+ * coral WhatsApp request button (outside .card-actions) is unaffected.
+ */
+.card-actions {
+  container-type: inline-size;
+}
+@container (max-width: 160px) {
+  .card-actions .toliv-request-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .card-actions .toliv-request-face {
+    gap: 6px;
+  }
+  .card-actions .toliv-request-plane {
+    width: 15px;
+    height: 15px;
+  }
+}
+@container (max-width: 128px) {
+  .card-actions .toliv-request-btn {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .card-actions .toliv-request-face {
+    gap: 5px;
+  }
+  .card-actions .toliv-request-plane {
+    width: 14px;
+    height: 14px;
   }
 }
