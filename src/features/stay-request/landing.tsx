@@ -568,7 +568,7 @@ export function StayRequestPage({
                               <CalendarDays aria-hidden />
                             </Button>
                           </PopoverTrigger>
-                          <PopoverContent align="end" className="w-auto p-3">
+                          <PopoverContent align="end" className="w-auto p-3 sr-cal-popover">
                             <Calendar
                               mode="single"
                               selected={selectedCalendarDate}

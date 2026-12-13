@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useCanGoBack, useRouter } from '@tanstack/react-router';
-import { ArrowLeft, Heart, MapPin, Share2, ChevronLeft, ChevronRight, Building2, BedDouble, UsersRound, Check, House, FileText, ShieldCheck, WalletCards, Ban, Landmark, Compass } from 'lucide-react';
+import { ArrowLeft, Heart, MapPin, Share2, ChevronLeft, ChevronRight, Building2, BedDouble, UsersRound, Check, House, FileText, ShieldCheck, WalletCards, Ban, Landmark, Compass, Images } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -52,9 +52,15 @@ function PropertyDetailsFacts({stay}:{stay:Stay}) {
  </div>;
 }
 
-function GalleryImage({url,alt,className=''}:{url:string;alt:string;className?:string}) {
+function GalleryImage({url,alt,className='',style,onRatio}:{url:string;alt:string;className?:string;style?:CSSProperties|undefined;onRatio?:((ratio:number)=>void)|undefined}) {
  const [failed,setFailed]=useState(false);
- return failed?<span className="no-photo"><Building2/>Photo unavailable · Confirm with TOLIV</span>:<img className={className} src={url} alt={alt} onError={()=>setFailed(true)}/>;
+ // Reset the failed state when the src changes so the element can persist across photos
+ // (no remount), which keeps the popup from collapsing/flickering between images.
+ useEffect(()=>{setFailed(false);},[url]);
+ if(failed)return <span className="no-photo"><Building2/>Photo unavailable · Confirm with TOLIV</span>;
+ return <img className={className} style={style} src={url} alt={alt}
+  onLoad={onRatio?e=>{const t=e.currentTarget;if(t.naturalWidth&&t.naturalHeight)onRatio(t.naturalWidth/t.naturalHeight);}:undefined}
+  onError={()=>setFailed(true)}/>;
 }
 export function StayPage({id,search}:{id:string;search:SearchValues}) {
  const catalogue=useCatalogue();
@@ -78,9 +84,74 @@ function BackLink({search}:{search:SearchValues}) {
 function LoadedStayPage({id,search,properties}:{id:string;search:SearchValues;properties:readonly Stay[]}) {
  const inventory=allStays(properties);const stay=inventory.find(s=>s.id===id);const {state,toggleSaved,addTrip}=useDemo();
  const [gallery,setGallery]=useState(false);const [image,setImage]=useState(0);
+ const [imageRatio,setImageRatio]=useState<number|undefined>(undefined);
+ const [galleryWidth,setGalleryWidth]=useState<number|undefined>(undefined);
  const [duration,setDuration]=useState(()=>nights(search.from,search.to)|| (search.programme==='first-14-days'?14:5));
  const [selection,setSelection]=useState<SearchValues>(()=>({...search,room:stay?.roomOptions.includes(search.room)?search.room:stay?.roomOptions[0]??''}));
  const [attempt,setAttempt]=useState(false);const [share,setShare]=useState('Share');const [savedPlan,setSavedPlan]=useState(false);
+ // Sticky request bar is shown only once the original in-form request button has scrolled above
+ // the viewport (position detection via IntersectionObserver, no hardcoded scroll distance).
+ const formCtaRef=useRef<HTMLDivElement>(null);
+ const [showSticky,setShowSticky]=useState(false);
+ const showStickyRef=useRef(false);
+ useEffect(()=>{
+  const el=formCtaRef.current;
+  if(!el)return;
+  let raf=0;
+  // Position truth: show once the in-form button has fully scrolled above the viewport top.
+  // Only commit a change (guarded by a ref) so rapid scrolling never causes redundant renders.
+  const compute=()=>{
+   raf=0;
+   const next=el.getBoundingClientRect().bottom<=0;
+   if(next!==showStickyRef.current){showStickyRef.current=next;setShowSticky(next);}
+  };
+  const schedule=()=>{if(!raf)raf=requestAnimationFrame(compute);};
+  // IntersectionObserver stays the primary trigger; scroll/resize/pageshow are the lightweight
+  // sync that also covers direct scroll jumps, scroll restoration and viewport resizes where a
+  // single IO callback can be skipped. All funnel through one rAF-throttled recompute.
+  const io=typeof IntersectionObserver!=='undefined'?new IntersectionObserver(schedule,{threshold:0}):null;
+  io?.observe(el);
+  window.addEventListener('scroll',schedule,{passive:true});
+  window.addEventListener('resize',schedule);
+  window.addEventListener('pageshow',schedule);
+  schedule();
+  return ()=>{
+   io?.disconnect();
+   window.removeEventListener('scroll',schedule);
+   window.removeEventListener('resize',schedule);
+   window.removeEventListener('pageshow',schedule);
+   if(raf)cancelAnimationFrame(raf);
+  };
+ },[]);
+ // Gallery keyboard navigation (left/right) while the viewer is open; functional updates keep the
+ // handler stable without re-binding on every photo change. Escape/focus-trap come from Radix Dialog.
+ const touchX=useRef<number|null>(null);
+ const galleryCount=stay?.images.length??0;
+ useEffect(()=>{
+  if(!gallery||galleryCount<2)return;
+  const onKey=(e:KeyboardEvent)=>{
+   if(e.key==='ArrowLeft'){e.preventDefault();setImage(i=>(i+galleryCount-1)%galleryCount);}
+   else if(e.key==='ArrowRight'){e.preventDefault();setImage(i=>(i+1)%galleryCount);}
+  };
+  window.addEventListener('keydown',onKey);
+  return ()=>window.removeEventListener('keydown',onKey);
+ },[gallery,galleryCount]);
+ // Desktop/tablet: derive the popup width deterministically from the photo's natural aspect ratio
+ // contained within a max viewport box, so portrait photos get a narrow popup and landscape a wide
+ // one with no side whitespace. Recomputes on ratio change and resize; the width is applied only at
+ // >=768px via CSS, so mobile keeps its full-width layout.
+ useEffect(()=>{
+  if(!gallery||!imageRatio)return;
+  const compute=()=>{
+   const maxW=Math.min(960,window.innerWidth-48);
+   const maxH=Math.min(window.innerHeight*0.78,680);
+   const h=Math.min(maxH,maxW/imageRatio);
+   setGalleryWidth(Math.round(h*imageRatio));
+  };
+  compute();
+  window.addEventListener('resize',compute);
+  return ()=>window.removeEventListener('resize',compute);
+ },[gallery,imageRatio]);
  if(!stay)return <div className="page-width"><EmptyState title="This stay is not in the current catalogue" text="Choose a TOLIV property or ask for availability in your preferred area."><Button asChild><Link to="/explore">Discover stays</Link></Button><RequestAction search={search}/></EmptyState></div>;
  const selected={...selection,to:selection.from?addNights(selection.from,duration):''};
  const error=requestError(stay,selected);const count=nights(selected.from,selected.to);
@@ -103,11 +174,20 @@ function LoadedStayPage({id,search,properties}:{id:string;search:SearchValues;pr
   <BudgetFields idPrefix="detail-budget" showTotal={false} modern nights={count||undefined} value={{band:selected.band,basis:selected.basis,custom:selected.daily,total:''}} onChange={b=>change({...selection,band:b.band,basis:b.band&&b.band!=='flexible'?b.basis||'per-unit':'',daily:b.custom})}/>
   <OptionSelect label="Purpose (optional)" icon={Compass} options={['No preference', ...personas.map(p=>p.name)]} value={personas.find(p=>p.slug===selected.purpose)?.name || 'No preference'} onChange={name=>change({...selection,purpose:name==='No preference'?'':(personas.find(p=>p.name===name)?.slug ?? '')})}/>
   <PriceBreakdown stay={stay} count={count}/>{(attempt||selected.from)&&error&&<p className="validation-error" role="alert">{Number.isInteger(duration)?error:'Choose a whole-number duration between 5 and 28 nights.'}</p>}
-  <RequestAction stay={stay} search={selected} error={Number.isInteger(duration)?error:'Invalid duration'} onInvalid={invalid} className="w-full mt-4"/>
+  <div ref={formCtaRef} className="detail-request-cta"><RequestAction stay={stay} search={selected} error={Number.isInteger(duration)?error:'Invalid duration'} onInvalid={invalid} className="w-full mt-4"/></div>
   <Button variant="link" className="w-full" onClick={()=>{setAttempt(true);if(error||!Number.isInteger(duration)){invalid();return;}addTrip(createDraft(stay.id,selected));setSavedPlan(true);}} disabled={savedPlan}>{savedPlan?'Plan saved · request not sent':'Save local plan'}</Button><p className="fine-print text-center">No reservation or payment. You choose whether to send in WhatsApp.</p></aside></div>
-  <div className="mobile-stay-action"><span><strong>Request this stay</strong><small>Price & availability to confirm</small></span><RequestAction stay={stay} search={selected} error={Number.isInteger(duration)?error:'Invalid duration'} onInvalid={invalid}/></div>
+  <div className={`mobile-stay-action${showSticky?' is-visible':''}`} aria-hidden={!showSticky}><span><strong>Request this stay</strong><small>Price & availability to confirm</small></span><RequestAction stay={stay} search={selected} error={Number.isInteger(duration)?error:'Invalid duration'} onInvalid={invalid}/></div>
   <section className="related-section"><div className="section-heading"><h2>Other places to settle in</h2></div><div className="stay-grid">{inventory.filter(s=>s.id!==id&&s.kind==='property').slice(0,4).map(s=><StayCard key={s.id} stay={s} search={selected}/>)}</div></section>
-  <Dialog open={gallery} onOpenChange={setGallery}><DialogContent className="gallery-dialog"><DialogHeader><DialogTitle>{stay.name} photos</DialogTitle><DialogDescription>Official property gallery · {image+1} of {stay.images.length}. Confirm the offered room directly.</DialogDescription></DialogHeader>{stay.images[image]&&<GalleryImage key={stay.images[image]?.url} className="lightbox-image" url={stay.images[image]?.url??''} alt={`${stay.name}, ${stay.locality} — official photograph ${image+1}`}/>}<div className="flex justify-between"><Button variant="outline" onClick={()=>setImage((image+stay.images.length-1)%stay.images.length)}><ChevronLeft/>Previous</Button><Button variant="outline" onClick={()=>setImage((image+1)%stay.images.length)}>Next<ChevronRight/></Button></div></DialogContent></Dialog>
+  <Dialog open={gallery} onOpenChange={setGallery}><DialogContent className="gallery-dialog" style={galleryWidth?{'--gallery-w':galleryWidth+'px'} as CSSProperties:undefined}><DialogHeader className="gallery-head"><span className="gallery-head-icon" aria-hidden="true"><Images/></span><DialogTitle>{stay.name}</DialogTitle><span className="gallery-head-spacer" aria-hidden="true"/><DialogDescription className="sr-only">Official property gallery · {image+1} of {stay.images.length}. Confirm the offered room directly.</DialogDescription></DialogHeader>
+   <div className="gallery-stage"
+    onTouchStart={e=>{touchX.current=e.touches[0]?.clientX??null;}}
+    onTouchEnd={e=>{const sx=touchX.current;touchX.current=null;if(sx==null||stay.images.length<2)return;const dx=(e.changedTouches[0]?.clientX??sx)-sx;if(Math.abs(dx)>40)setImage(i=>(i+stay.images.length+(dx<0?1:-1))%stay.images.length);}}>
+    {stay.images[image]&&<GalleryImage className="lightbox-image" url={stay.images[image]?.url??''} style={imageRatio?{'--ratio':String(imageRatio)} as CSSProperties:undefined} onRatio={setImageRatio} alt={`${stay.name}, ${stay.locality} — official photograph ${image+1}`}/>}
+    {stay.images.length>1&&<><button type="button" className="gallery-nav gallery-prev" aria-label="Previous photo" onClick={()=>setImage((image+stay.images.length-1)%stay.images.length)}><ChevronLeft/></button><button type="button" className="gallery-nav gallery-next" aria-label="Next photo" onClick={()=>setImage((image+1)%stay.images.length)}><ChevronRight/></button></>}
+    <span className="gallery-counter" aria-hidden="true">{image+1} / {stay.images.length}</span>
+   </div>
+   {stay.images.length>1&&<div className="gallery-dots" role="tablist" aria-label="Choose photo">{stay.images.map((photo,i)=><button key={photo.url} type="button" role="tab" aria-selected={i===image} aria-label={`Photo ${i+1}`} className={`gallery-dot${i===image?' is-active':''}`} onClick={()=>setImage(i)}/>)}</div>}
+   </DialogContent></Dialog>
  </section>;
 }
 export function BookingPage({search}:{search:BookingSearch}) {

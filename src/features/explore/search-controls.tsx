@@ -231,7 +231,17 @@ export function DateRangePicker({
   );
 }
 
-export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues }) {
+export function SearchBar({
+  initial = searchDefaults,
+  inputId = "destination",
+  onSubmitted,
+}: {
+  initial?: SearchValues;
+  /** Id for the destination input/label; override when a second SearchBar is mounted (e.g. the search sheet). */
+  inputId?: string;
+  /** Called after a valid search navigates — e.g. to close the search sheet. */
+  onSubmitted?: () => void;
+}) {
   const [search, setSearch] = useState<SearchValues>(() => ({ ...searchDefaults, ...initial, q: initial.q ?? '' }));
   const [destinationOpen, setDestinationOpen] = useState(false);
   const [guestOpen, setGuestOpen] = useState(false);
@@ -257,7 +267,10 @@ export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues
   const error = search.from || search.to ? dateError(search.from, search.to, minimum) : "";
   const submit = () => {
     setAttempted(true);
-    if (!error) void navigate({ to: "/explore/search", search });
+    if (!error) {
+      void navigate({ to: "/explore/search", search });
+      onSubmitted?.();
+    }
   };
   return (
     <div className="search-wrap">
@@ -273,10 +286,10 @@ export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues
             >
               <MapPin />
               <div>
-                <label htmlFor="destination">Where in Bengaluru?</label>
+                <label htmlFor={inputId}>Where in Bengaluru?</label>
                 <Input
                   ref={destInputRef}
-                  id="destination"
+                  id={inputId}
                   value={search.q}
                   autoComplete="off"
                   placeholder="Search zone or locality"
@@ -382,6 +395,102 @@ export function SearchBar({ initial = searchDefaults }: { initial?: SearchValues
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Search-page panel. The expanded Where/When/Who panel sits at the top and scrolls away with
+ * the page on mobile (it stays sticky on desktop). Once the results are scrolled, a circular
+ * floating button appears above the bottom nav; tapping it opens a bottom sheet that reuses the
+ * same SearchBar. Returning to the top hides the button and restores the top panel. The sheet's
+ * SearchBar is keyed to the URL search, so selected location, dates and guests are preserved.
+ */
+export function SearchPanelWithFab({ search }: { search: SearchValues }) {
+  const [showFab, setShowFab] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const showFabRef = useRef(false);
+  showFabRef.current = showFab;
+  const sheetOpenRef = useRef(false);
+  sheetOpenRef.current = sheetOpen;
+
+  useEffect(() => {
+    // Hysteresis (show past 180px, hide under 80px) + rAF throttling avoids flicker/scroll loops.
+    const SHOW_AT = 180;
+    const HIDE_AT = 80;
+    const narrow = window.matchMedia("(max-width: 767px)");
+    let ticking = false;
+    const evaluate = () => {
+      ticking = false;
+      if (!narrow.matches) {
+        if (showFabRef.current) setShowFab(false);
+        return;
+      }
+      if (sheetOpenRef.current) return; // keep state steady while the sheet is open
+      const y = window.scrollY;
+      if (y <= HIDE_AT) {
+        if (showFabRef.current) setShowFab(false);
+        return;
+      }
+      if (y >= SHOW_AT && !showFabRef.current) setShowFab(true);
+    };
+    const schedule = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(evaluate);
+      }
+    };
+    window.addEventListener("scroll", schedule, { passive: true });
+    narrow.addEventListener("change", schedule);
+    evaluate();
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      narrow.removeEventListener("change", schedule);
+    };
+  }, []);
+
+  const fabActive = showFab && !sheetOpen;
+
+  return (
+    <>
+      <div className="search-page-bar search-panel-top sticky-search">
+        <div className="page-width">
+          <SearchBar key={JSON.stringify(search)} initial={search} />
+        </div>
+      </div>
+
+      <button
+        type="button"
+        className={`search-fab ${fabActive ? "is-visible" : ""}`}
+        onClick={() => setSheetOpen(true)}
+        aria-label="Search stays"
+        aria-hidden={!fabActive}
+        tabIndex={fabActive ? 0 : -1}
+      >
+        <Search aria-hidden />
+      </button>
+
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent side="bottom" className="search-sheet">
+          <span className="search-sheet-handle" aria-hidden />
+          <SheetHeader className="search-sheet-head text-left">
+            <SheetTitle>Find your stay</SheetTitle>
+            <SheetDescription className="sr-only">
+              Set your location, dates and guests, then search.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="search-sheet-body">
+            {sheetOpen && (
+              <SearchBar
+                key={`sheet-${JSON.stringify(search)}`}
+                initial={search}
+                inputId="destination-sheet"
+                onSubmitted={() => setSheetOpen(false)}
+              />
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
 
