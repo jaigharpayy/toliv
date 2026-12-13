@@ -23,7 +23,7 @@ function PortalChrome({ portal, nav }: { portal: Portal; nav: PortalNavItem[] })
     (item) => !item.permission || user.permissions.includes(item.permission),
   );
   return (
-    <div className="min-h-screen bg-background">
+    <div className="ops-theme min-h-screen bg-background">
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <Link

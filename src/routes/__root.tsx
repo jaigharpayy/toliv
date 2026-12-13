@@ -96,7 +96,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "A home for everything life brings next." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "theme-color", content: "#1C2330" },
+      { name: "theme-color", content: "#123F3A" },
     ],
     links: [
       {
@@ -144,6 +144,20 @@ function RootComponent() {
       // Role portals render their own protected layouts outside the customer shell.
       /^\/(staff|owner|corporate)(\/|$)/.test(s.location.pathname),
   });
+  // Internal operations routes keep the pre-rebrand palette. Tagging <body> (not just the
+  // in-DOM shell) lets portalled dropdowns, dialogs, calendars and popovers — which Radix
+  // attaches to document.body — inherit the internal re-pin in styles.css. Colour scoping
+  // only; the admin shell's own .ops-app/.ops-theme classes cover first paint.
+  const opsRoute = useRouterState({
+    select: (s) => /^\/(admin|staff|owner|corporate)(\/|$)/.test(s.location.pathname),
+  });
+  useEffect(() => {
+    document.body.classList.toggle("ops-theme", opsRoute);
+    // Internal routes keep their original browser chrome colour; customer routes use deep teal.
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    themeColor?.setAttribute("content", opsRoute ? "#1C2330" : "#123F3A");
+    return () => document.body.classList.remove("ops-theme");
+  }, [opsRoute]);
 
   return (
     <QueryClientProvider client={queryClient}>

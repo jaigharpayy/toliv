@@ -111,7 +111,7 @@ export function AdminLayout() {
   };
   if (session.status === "checking") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-6">
+      <main className="ops-theme flex min-h-screen items-center justify-center bg-background p-6">
         <p role="status" className="text-sm text-muted-foreground">
           Checking admin session…
         </p>
@@ -120,7 +120,7 @@ export function AdminLayout() {
   }
   if (session.status === "unauthenticated") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-6">
+      <main className="ops-theme flex min-h-screen items-center justify-center bg-background p-6">
         <p role="status" className="text-sm text-muted-foreground">
           Redirecting to admin sign in…
         </p>
@@ -129,7 +129,7 @@ export function AdminLayout() {
   }
   if (session.status === "unreachable") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-6">
+      <main className="ops-theme flex min-h-screen items-center justify-center bg-background p-6">
         <div className="max-w-md space-y-4 rounded-xl border bg-card p-6 text-center shadow">
           <h1 className="text-lg font-semibold">Admin authentication unavailable</h1>
           <p className="text-sm text-muted-foreground" role="alert">

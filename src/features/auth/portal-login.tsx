@@ -290,7 +290,7 @@ export function PortalLoginForm({
 /** Operations login panel (`/admin/login`) for Admin, Company Staff and Property Owner. */
 export function OperationsLoginPage({ initial }: { initial?: Portal | undefined }) {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
+    <main className="ops-theme flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-md space-y-6">
         <div className="flex items-center justify-between">
           <Link to="/" className="inline-flex items-center" aria-label="TOLIV home">
