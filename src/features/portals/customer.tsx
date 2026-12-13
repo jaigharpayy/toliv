@@ -61,7 +61,7 @@ export function CustomerLoginPage({ initial }: { initial?: Portal | undefined } 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-md space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <Link to="/" className="inline-flex items-center" aria-label="TOLIV home">
             <BrandLogo />
           </Link>

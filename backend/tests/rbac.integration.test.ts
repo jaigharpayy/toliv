@@ -3,7 +3,7 @@
  *
  * Runs only when TEST_DATABASE_URL points at a local replica set, for example:
  *   TEST_DATABASE_URL="mongodb://127.0.0.1:27027/toliv_rbac_test?replicaSet=rs0&directConnection=true" npx vitest run tests/rbac.integration.test.ts
- * It drops the users and properties collections of that database, so it refuses any non-local host.
+ * It clears dependent collections before properties/users, so it refuses any non-local host.
  */
 import bcrypt from "bcryptjs";
 import request from "supertest";
@@ -25,6 +25,18 @@ suite("Authentication and RBAC (real MongoDB)", () => {
   let ownerAProperty = "";
   let ownerBProperty = "";
 
+  async function wipe() {
+    await prisma.ledgerEntry.deleteMany({});
+    await prisma.invoice.deleteMany({});
+    await prisma.booking.deleteMany({});
+    await prisma.quote.deleteMany({});
+    await prisma.unitBlock.deleteMany({});
+    await prisma.unit.deleteMany({});
+    await prisma.enquiry.deleteMany({});
+    await prisma.property.deleteMany({});
+    await prisma.user.deleteMany({});
+  }
+
   beforeAll(async () => {
     process.env.NODE_ENV = "test";
     process.env.DATABASE_URL = url;
@@ -36,8 +48,7 @@ suite("Authentication and RBAC (real MongoDB)", () => {
     const { createApp } = await import("../src/app.js");
     app = createApp() as import("express").Express;
 
-    await prisma.property.deleteMany({});
-    await prisma.user.deleteMany({});
+    await wipe();
     // A legacy-shaped admin: no name, permissions or tokenVersion fields.
     await prisma.$runCommandRaw({
       insert: "users",
@@ -68,8 +79,7 @@ suite("Authentication and RBAC (real MongoDB)", () => {
   });
 
   afterAll(async () => {
-    await prisma?.property.deleteMany({});
-    await prisma?.user.deleteMany({});
+    if (prisma) await wipe();
     await prisma?.$disconnect();
   });
 

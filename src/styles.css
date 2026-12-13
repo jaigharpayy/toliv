@@ -1316,14 +1316,213 @@ select {
 .mobile-stay-action {
   display: none;
 }
+/* Premium property photo viewer: clean light theme, edge-to-edge photo stage, floating controls. */
 .gallery-dialog {
-  max-width: 800px;
+  max-width: min(920px, calc(100vw - 32px));
+  padding: 0;
+  gap: 0;
+  border: none;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #ffffff;
+  color: var(--foreground);
+  box-shadow: 0 24px 60px rgba(17, 24, 39, 0.28);
 }
-.lightbox-image {
+/* Shared DialogContent's close button, restyled into a circular floating control. */
+.gallery-dialog > button {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #f3f4f6;
+  color: #1f2937;
+  opacity: 1;
+  z-index: 4;
+}
+/* Keep a 44px touch target without enlarging the visual 36px circle. */
+.gallery-dialog > button::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+.gallery-dialog > button:hover {
+  background: #e5e7eb;
+}
+.gallery-dialog > button svg {
+  width: 18px;
+  height: 18px;
+}
+/* Compact three-column header: decorative icon · centred title · balancing spacer that mirrors
+   the absolutely-positioned close button, so the title stays genuinely centred. */
+.gallery-head {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 5px 12px;
+  text-align: center;
+}
+.gallery-head-icon {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--primary);
+}
+.gallery-head-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.gallery-head-spacer {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  align-self: center;
+}
+.gallery-dialog [data-slot="dialog-title"],
+.gallery-head h2 {
+  min-width: 0;
+  margin: 0;
+  align-self: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--foreground);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gallery-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3f4f6;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+}
+.gallery-dialog .lightbox-image {
+  display: block;
   width: 100%;
-  max-height: 60vh;
+  height: min(68vh, 560px);
   object-fit: contain;
-  background: var(--muted);
+  background: #f3f4f6;
+  transition: opacity 0.2s ease;
+}
+.gallery-stage .no-photo {
+  height: min(68vh, 560px);
+  width: 100%;
+  color: var(--muted-foreground);
+}
+/* Desktop/tablet: the popup width is derived from each photograph's natural aspect ratio (measured
+   on load; contained within a max viewport box in JS, so no hardcoded dimensions) and applied as
+   --gallery-w. Portrait photos get a narrow popup, landscape a wide one — eliminating the side
+   whitespace. The <img> persists across photos (no remount), so only its box resizes: no collapse. */
+@media (min-width: 768px) {
+  .gallery-dialog {
+    width: var(--gallery-w, auto);
+    max-width: min(960px, calc(100vw - 48px));
+  }
+  .gallery-dialog .lightbox-image {
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--ratio, 4 / 3);
+    max-height: min(78vh, 680px);
+    object-fit: contain;
+  }
+}
+.gallery-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111827;
+  cursor: pointer;
+  z-index: 2;
+  box-shadow: 0 2px 10px rgba(17, 24, 39, 0.22);
+  backdrop-filter: blur(4px);
+  transition: background 0.18s ease, transform 0.12s ease;
+}
+.gallery-nav:hover {
+  background: #ffffff;
+}
+.gallery-nav:active {
+  transform: translateY(-50%) scale(0.92);
+}
+.gallery-nav:focus-visible,
+.gallery-dot:focus-visible,
+.gallery-dialog > button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.gallery-nav svg {
+  width: 22px;
+  height: 22px;
+}
+.gallery-prev { left: 12px; }
+.gallery-next { right: 12px; }
+.gallery-counter {
+  position: absolute;
+  bottom: 12px;
+  right: 14px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111827;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  z-index: 2;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.18);
+  backdrop-filter: blur(4px);
+}
+.gallery-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  background: #ffffff;
+}
+.gallery-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #d1d5db;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.gallery-dot.is-active {
+  background: var(--primary);
+  transform: scale(1.3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery-dialog .lightbox-image { transition: none; }
+  .gallery-nav, .gallery-dot { transition: none; }
 }
 .booking-page {
   padding: 25px 0 60px;
@@ -1673,6 +1872,21 @@ select {
   }
   .type-nav {
     gap: 12px;
+  }
+}
+/* B3: between 1101px and ~1220px the full-spacing header (50px nav offset, visible city
+   label, 24px gaps) overflowed and pushed "Sign in" off-screen. Apply the compact header
+   spacing (as below 1100px) up to 1220px — header chrome only, grids untouched. */
+@media (min-width: 961px) and (max-width: 1220px) {
+  .desktop-nav {
+    margin-left: 0;
+    gap: 0;
+  }
+  .city-label {
+    display: none;
+  }
+  .header-inner {
+    gap: 15px;
   }
 }
 @media (max-width: 960px) {
@@ -2042,21 +2256,42 @@ select {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
     font-size: 12px;
-    color: var(--muted-foreground);
+    color: #374151; /* dark charcoal grey (inactive) */
     background: none;
-    font-weight: 400;
-    height: 47px;
+    font-weight: 500; /* medium labels */
+    height: 48px;
     min-width: 55px;
     padding: 0;
+    transition: color 0.18s ease;
+  }
+  /* Pill behind the icon: always reserved (no layout shift), tinted only when active. */
+  .bottom-nav .nav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 28px;
+    border-radius: 999px;
+    background: transparent;
+    transition: background-color 0.18s ease, transform 0.12s ease;
   }
   .bottom-nav svg {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
+    stroke-width: 2;
   }
   .bottom-nav [data-active="true"] {
-    color: var(--primary);
+    color: var(--primary); /* teal icon + label */
+    font-weight: 600;
+  }
+  .bottom-nav [data-active="true"] .nav-icon {
+    background: var(--brand-soft); /* subtle light-teal pill */
+  }
+  .bottom-nav > a:active .nav-icon,
+  .bottom-nav > button:active .nav-icon {
+    transform: scale(0.9);
   }
   .search-page-bar {
     margin-top: 15px;
@@ -2116,7 +2351,7 @@ select {
     align-items: center;
     gap: 10px;
     position: fixed;
-    bottom: 65px;
+    bottom: calc(65px + env(safe-area-inset-bottom)); /* clears the full-height bottom nav incl. safe area */
     left: 0;
     right: 0;
     padding: 12px 16px;
@@ -2124,13 +2359,29 @@ select {
     background: var(--background);
     z-index: 35;
     height: 66px;
+    /* Hidden until the in-form request button scrolls out of view (JS toggles .is-visible).
+       Subtle slide + fade; fixed position means toggling causes no layout shift. */
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+    /* visibility:hidden also removes the bar's controls from the tab order while hidden;
+       delayed 0.25s so it only applies after the fade-out completes. */
+    visibility: hidden;
+    transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s linear 0.25s;
+  }
+  .mobile-stay-action.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+    visibility: visible;
+    transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s;
   }
   .mobile-stay-action strong {
     font-size: 15px;
   }
   .mobile-stay-action small {
     display: block;
-    font-size: 9px;
+    font-size: 11px;
     color: var(--muted-foreground);
   }
   .mobile-stay-action button {
@@ -5717,6 +5968,23 @@ select {
     row-gap: 12px;
   }
 }
+/* B1/B2: on short screens the fixed-height card (height: 100svh − …; overflow: hidden)
+   clipped its own footer — Name, phone, consent and "Submit request" could not be
+   scrolled into view — and sliced the fields in landscape. Below 760px of viewport
+   height, let the card grow to its content and let the page scroll normally. */
+@media (max-height: 760px) {
+  .sr-hero {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .sr-hero-copy {
+    overflow-y: visible;
+  }
+  .sr-card-body {
+    overflow-y: visible;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .sr-hero *,
   .sr-hero *::before,
@@ -6291,22 +6559,25 @@ td {
     height: 24px;
   }
 }
-/* Short landscape screens: keep the photo lightbox inside the visible viewport. */
+/* Short landscape screens: keep the photo stage and controls inside the visible viewport. */
 @media (max-height: 500px) {
-  .lightbox-image {
-    max-height: calc(100dvh - 150px);
+  .gallery-dialog .lightbox-image,
+  .gallery-stage .no-photo {
+    height: calc(100dvh - 128px);
   }
-  .gallery-dialog {
-    gap: 8px;
-    padding: 12px 16px;
+  .gallery-head {
+    min-height: 44px;
+    padding: 3px 12px;
   }
-  .gallery-dialog h2 {
-    font-size: 18px;
+  .gallery-dialog > button {
+    top: 4px;
+  }
+  .gallery-head h2 {
+    font-size: 15px;
     line-height: 1.2;
   }
-  .gallery-dialog [data-slot="dialog-description"],
-  .gallery-dialog h2 + p {
-    font-size: 12px;
+  .gallery-dots {
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
   }
 }
 /* Short landscape: a pinned search panel would cover most of the viewport, so let it scroll with the page. */
@@ -7446,10 +7717,15 @@ html[data-filter-open] .site-header {
   transition: opacity 0.2s ease;
   pointer-events: none;
 }
-.toliv-request-btn:hover {
-  background: var(--cta); /* solid coral #D43C1E */
-  border-color: var(--cta);
-  color: #ffffff; /* white text/icon, 4.70:1 */
+/* Hover fill is gated to devices with a real hover + fine pointer, so a tap on a touchscreen
+   does not leave the button stuck solid-coral after returning from WhatsApp (sticky :hover).
+   Tap feedback lives in :active; keyboard focus in :focus-visible. */
+@media (hover: hover) and (pointer: fine) {
+  .toliv-request-btn:hover {
+    background: var(--cta); /* solid coral #D43C1E */
+    border-color: var(--cta);
+    color: #ffffff; /* white text/icon, 4.70:1 */
+  }
 }
 .toliv-request-btn:active {
   transform: translateY(1px) scale(0.985);
@@ -7539,7 +7815,10 @@ html[data-filter-open] .site-header {
 .card-actions {
   container-type: inline-size;
 }
-@container (max-width: 160px) {
+/* B7: "Request this stay" wrapped to two lines on the ~375/390px two-column cards even
+   though it fit on one line at 360px. Extend the compact font/padding up the container
+   range so the label stays on one line wherever it has room. */
+@container (max-width: 190px) {
   .card-actions .toliv-request-btn {
     padding: 6px 12px;
     font-size: 13px;
@@ -7564,4 +7843,245 @@ html[data-filter-open] .site-header {
     width: 14px;
     height: 14px;
   }
+}
+
+/* B5: the stay-request arrival calendar popover (w-auto p-3) had no height cap, so on short
+   screens it opened partly above the viewport and hid the month arrows. Cap it to the space
+   radix reports and let it scroll. */
+.sr-cal-popover {
+  max-height: calc(var(--radix-popover-content-available-height, 85svh) - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* B8: reserve room for the absolutely-positioned close button so the title never sits under
+   the "×". The gallery header reserves its own room via .gallery-head; the "When" sheet
+   header's default pr-10 is a touch short at 320px. */
+.date-sheet-head {
+  padding-right: 52px;
+}
+
+/* B9: for OptionSelect lists without a search box the −56px (reserved for the search input)
+   wasted vertical room, leaving ~one option on the shortest screens. Reserve less when there
+   is no input, so more options are visible before scrolling. */
+.zone-select-panel:not(:has([cmdk-input])) .zone-select-list {
+  max-height: min(264px, var(--radix-popover-content-available-height, 264px) - 12px);
+}
+
+/* B10: on very narrow screens the OptionSelect value (e.g. "Employer sponsored") was cut off
+   with an ellipsis. Let it wrap instead so the whole value stays readable. */
+@media (max-width: 340px) {
+  .zone-select-trigger {
+    min-height: 44px;
+    height: auto;
+    padding-block: 8px;
+  }
+  .zone-select-value {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* B4 / B5: short-landscape screens — compact the date pickers so selectable dates and the
+   Apply control are reachable without the calendar overflowing the viewport. */
+@media (max-height: 540px) {
+  .date-sheet {
+    max-height: 96svh;
+  }
+  .date-sheet-head {
+    padding-block: 6px 4px;
+  }
+  /* Reclaim vertical room so selectable dates sit above the fold; the nights range stays in
+     the trigger subtitle and the helper line, so no control or constraint is lost. */
+  .date-sheet-head p,
+  .date-popover > .fine-print {
+    display: none;
+  }
+  .date-sheet-head h2,
+  .date-popover > h3 {
+    font-size: 15px;
+  }
+  .date-sheet-body {
+    padding-block: 6px;
+  }
+  .date-sheet-body .group\/calendar,
+  .date-popover .group\/calendar,
+  .sr-cal-popover .group\/calendar {
+    --cell-size: 1.75rem;
+  }
+}
+
+/* B6: on ~260px flip-cover screens several blocks forced the page wider than the viewport
+   (page width measured 285–298px), so content scrolled sideways and was clipped. Correct the
+   actual constraints at the narrow end rather than hiding the overflow. */
+@media (max-width: 320px) {
+  /* Footer links in a single column so long labels are not truncated by a 2-col grid. */
+  .footer-links {
+    grid-template-columns: 1fr;
+  }
+  /* Journey / landing headings: let large display type shrink so it cannot push the page wide. */
+  .persona-hero h1,
+  .relocation-hero h1,
+  .company-hero h1,
+  .home-hero h1 {
+    font-size: 30px;
+  }
+  /* Grid children must be allowed to shrink below their intrinsic content width. */
+  .footer-links a,
+  .footer-links button {
+    min-width: 0;
+  }
+  /* CTAs that were whitespace-nowrap (e.g. "Discuss with TOLIV") wrap instead of spilling. */
+  .cohort-form a,
+  .cohort-form button,
+  .modern-form a[href],
+  .hero-actions > a {
+    white-space: normal;
+    height: auto;
+    min-height: 44px;
+    text-align: center;
+  }
+  /* Date pickers: a 7×2.5rem grid (280px) is wider than the screen; shrink the cells. */
+  .date-sheet-body .group\/calendar,
+  .date-popover .group\/calendar,
+  .sr-cal-popover .group\/calendar {
+    --cell-size: 1.95rem;
+  }
+  /* Search results heading: let the Sort + Filters controls wrap so an active filter count
+     ("Filters · 1") cannot push the row past the viewport. */
+  .search-results .section-heading > div:last-child {
+    flex-wrap: wrap;
+  }
+}
+
+/* Search-page floating button + bottom sheet (src/features/explore/search-controls.tsx).
+   The top panel scrolls away on mobile; a circular FAB appears above the bottom nav and opens
+   a bottom sheet that reuses the SearchBar. Desktop keeps the original sticky panel. */
+
+/* The FAB is a mobile affordance only; hidden on desktop and until scrolled. */
+.search-fab {
+  display: none;
+}
+@media (max-width: 767px) {
+  /* Mobile: the top panel is ordinary flow content that scrolls away (not sticky). */
+  .search-panel-top.sticky-search {
+    position: static;
+  }
+
+  .search-fab {
+    display: inline-flex;
+    position: fixed;
+    left: 50%;
+    bottom: calc(65px + env(safe-area-inset-bottom) + 14px);
+    z-index: 39; /* above content, below the bottom nav (40) and the sheet overlay (50) */
+    align-items: center;
+    justify-content: center;
+    width: clamp(48px, 13.5vw, 56px);
+    height: clamp(48px, 13.5vw, 56px);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--primary); /* TOLIV teal */
+    color: #fff;
+    box-shadow: 0 8px 22px oklch(0.25 0.03 260 / 0.28), 0 2px 6px oklch(0.25 0.03 260 / 0.2);
+    cursor: pointer;
+    opacity: 0;
+    transform: translateX(-50%) translateY(14px) scale(0.85);
+    pointer-events: none;
+    transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .search-fab.is-visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .search-fab > svg {
+    width: 22px;
+    height: 22px;
+  }
+  .search-fab:hover {
+    background: var(--primary-hover, color-mix(in oklab, var(--primary) 88%, #000));
+  }
+  .search-fab.is-visible:active {
+    transform: translateX(-50%) translateY(0) scale(0.94);
+  }
+  .search-fab:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+  }
+  /* Short landscape: the bottom nav is shorter, so the FAB sits lower to match. */
+  @media (max-height: 500px) {
+    .search-fab {
+      bottom: calc(48px + env(safe-area-inset-bottom) + 10px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-fab {
+    transition: opacity 0.001ms;
+  }
+  .search-fab,
+  .search-fab.is-visible,
+  .search-fab.is-visible:active {
+    transform: translateX(-50%);
+  }
+  .bottom-nav > a,
+  .bottom-nav > button,
+  .bottom-nav .nav-icon {
+    transition: none;
+  }
+  .bottom-nav > a:active .nav-icon,
+  .bottom-nav > button:active .nav-icon {
+    transform: none;
+  }
+  .mobile-stay-action {
+    transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+    transform: none;
+  }
+  .mobile-stay-action.is-visible {
+    transition: opacity 0.25s ease, visibility 0s;
+    transform: none;
+  }
+}
+
+/* Modern search bottom sheet (shadcn Sheet side="bottom"). */
+.search-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: 92svh;
+  padding: 0 0 max(16px, env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  overflow: hidden;
+}
+.search-sheet-handle {
+  flex: none;
+  width: 40px;
+  height: 4px;
+  margin: 10px auto 2px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+}
+.search-sheet-head {
+  flex: none;
+  padding: 6px 20px 12px;
+}
+.search-sheet-head [data-slot="sheet-title"],
+.search-sheet-head h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+.search-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 20px 8px;
+}
+/* Inside the sheet the search controls always stack full width, like the mobile panel. */
+.search-sheet-body .search-bar {
+  grid-template-columns: 1fr;
 }

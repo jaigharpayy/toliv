@@ -369,16 +369,16 @@ export function ExploreShell({ children }: { children: ReactNode }) {
       </footer>
       <nav className="bottom-nav" aria-label="Mobile navigation">
         <Link to="/" data-active={path === "/" || path === "/explore"}>
-          <Search />
+          <span className="nav-icon"><Search /></span>
           <span>TOLIV</span>
         </Link>
         <Link to="/explore/saved" data-active={path.includes("/saved")}>
-          <Heart />
+          <span className="nav-icon"><Heart /></span>
           <span>Saved</span>
         </Link>
         {sessionUser ? (
           <Link to="/explore/trips" data-active={path.includes("/trips")}>
-            <BriefcaseBusiness />
+            <span className="nav-icon"><BriefcaseBusiness /></span>
             <span>Trips</span>
           </Link>
         ) : null}
@@ -387,7 +387,7 @@ export function ExploreShell({ children }: { children: ReactNode }) {
           search={sessionUser ? { view: "profile" as const } : {}}
           data-active={path === "/account" || path === "/login"}
         >
-          <UserRound />
+          <span className="nav-icon"><UserRound /></span>
           <span>{sessionUser ? "Account" : "Sign in"}</span>
         </Link>
       </nav>
