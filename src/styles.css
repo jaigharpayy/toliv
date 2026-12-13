@@ -57,6 +57,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-cta: var(--cta);
+  --color-cta-foreground: var(--cta-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -81,30 +83,43 @@
 :root {
   --radius: 0.5rem;
   --header-height: clamp(64px, 8.5svh, 88px);
+  /* TOLIV brand focus ring (dark teal). Internal panels re-pin this below. */
+  --focus-ring: #0f675c;
+  /* TOLIV brand coral — decorative/emphasis accents only, never destructive. */
+  --brand-coral: #e84425;
+  /* Conversion-CTA coral: darkened derivative so white text clears WCAG AA (4.70:1). */
+  --cta: #d43c1e;
+  --cta-foreground: #ffffff;
   --background: oklch(0.993 0.003 90);
   --foreground: oklch(0.24 0.015 260);
-  --brand-yellow: oklch(0.827 0.165 89);
-  --brand-soft: oklch(0.951 0.019 255);
-  --surface-inverse: oklch(0.25 0.03 260);
+  /* TOLIV brand gold */
+  --brand-yellow: #d4a025;
+  /* TOLIV soft teal */
+  --brand-soft: #e8f4f1;
+  /* TOLIV deep teal */
+  --surface-inverse: #123f3a;
   --on-inverse: oklch(0.99 0.003 90);
   --shadow-search: 0 6px 24px oklch(0.25 0.03 260 / 0.07);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.129 0.042 264.695);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.417 0.162 259);
-  --primary-foreground: oklch(0.984 0.003 247.858);
+  /* TOLIV primary teal */
+  --primary: #127a6b;
+  --primary-foreground: #ffffff;
   --secondary: oklch(0.975 0.006 90);
   --secondary-foreground: oklch(0.208 0.042 265.755);
   --muted: oklch(0.967 0.004 90);
   --muted-foreground: oklch(0.52 0.013 260);
-  --accent: oklch(0.951 0.019 255);
+  /* TOLIV soft teal */
+  --accent: #e8f4f1;
   --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(0.915 0.008 90);
   --input: oklch(0.915 0.008 90);
-  --ring: oklch(0.704 0.04 256.788);
+  /* TOLIV brand focus ring, dark teal */
+  --ring: #0f675c;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -121,9 +136,9 @@
 }
 
 .dark {
-  --brand-yellow: oklch(0.827 0.165 89);
-  --brand-soft: oklch(0.3 0.04 260);
-  --surface-inverse: oklch(0.19 0.03 260);
+  --brand-yellow: #d4a025;
+  --brand-soft: oklch(0.3 0.04 184);
+  --surface-inverse: oklch(0.25 0.04 185);
   --on-inverse: oklch(0.99 0.003 90);
   color-scheme: dark;
   --background: oklch(0.129 0.042 264.695);
@@ -132,8 +147,8 @@
   --card-foreground: oklch(0.984 0.003 247.858);
   --popover: oklch(0.208 0.042 265.755);
   --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
+  --primary: #127a6b;
+  --primary-foreground: #ffffff;
   --secondary: oklch(0.279 0.041 260.031);
   --secondary-foreground: oklch(0.984 0.003 247.858);
   --muted: oklch(0.279 0.041 260.031);
@@ -144,7 +159,7 @@
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
+  --ring: oklch(0.55 0.08 181);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -158,6 +173,30 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
+}
+
+/*
+ * Internal operations panels keep the pre-TOLIV-rebrand palette. The customer brand
+ * tokens above are re-pinned to their original values here, scoped to the admin shell
+ * (.ops-app), its portalled dialogs (.ops-dialog) and the portal/login shells that
+ * opt in via .ops-theme. This leaves staff, owner, corporate and admin surfaces, and
+ * the internal login screen, visually unchanged.
+ */
+.ops-app,
+.ops-dialog,
+.ops-theme {
+  --primary: oklch(0.417 0.162 259);
+  --primary-foreground: oklch(0.984 0.003 247.858);
+  --brand-yellow: oklch(0.827 0.165 89);
+  --brand-soft: oklch(0.951 0.019 255);
+  --surface-inverse: oklch(0.25 0.03 260);
+  --accent: oklch(0.951 0.019 255);
+  --accent-foreground: oklch(0.208 0.042 265.755);
+  --ring: oklch(0.704 0.04 256.788);
+  --focus-ring: #0b3fa0;
+  --brand-coral: oklch(0.417 0.162 259);
+  --cta: oklch(0.417 0.162 259);
+  --cta-foreground: oklch(0.984 0.003 247.858);
 }
 
 @layer base {
@@ -213,7 +252,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
-  outline: 2px solid #0b3fa0;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -346,7 +385,7 @@ select {
   position: absolute;
   bottom: -24px;
   height: 2px;
-  background: var(--primary);
+  background: var(--brand-coral);
   width: 32px;
 }
 .city-label {
@@ -483,7 +522,7 @@ select {
 }
 .destination-field input:focus-visible {
   box-shadow: none;
-  outline: 2px solid #0b3fa0;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -619,7 +658,7 @@ select {
   height: 18px;
 }
 .is-saved {
-  color: var(--primary);
+  color: var(--brand-coral);
 }
 .stay-type {
   position: absolute;
@@ -724,6 +763,8 @@ select {
 .card-request-link {
   min-height: 44px;
   font-size: 14px;
+  /* Coral conversion CTA on the property card (accessible coral, 4.70:1 on white). */
+  color: var(--cta);
 }
 .compare-button {
   width: 44px;
@@ -936,7 +977,8 @@ select {
 .active-filters > span {
   font-size: 11px;
   font-weight: 500;
-  color: var(--primary);
+  /* Dark teal on soft-teal chip keeps small text at WCAG AA (~5.2:1). */
+  color: var(--focus-ring);
   background: var(--brand-soft);
   padding: 4px 10px;
   border-radius: 999px;
@@ -2178,12 +2220,8 @@ select {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  background: linear-gradient(
-    135deg,
-    oklch(0.21 0.032 260) 0%,
-    var(--surface-inverse) 56%,
-    oklch(0.29 0.045 258) 100%
-  );
+  /* Neutral dark fallback behind the photos — no brand tint, so fades/loads never flash green. */
+  background: #121214;
 }
 .home-hero > img,
 .hero-slide {
@@ -2210,11 +2248,12 @@ select {
   inset: 0;
   z-index: 1;
   pointer-events: none;
+  /* Neutral black readability scrim — keeps the photographs' natural colours, no teal cast. */
   background: linear-gradient(
     90deg,
-    color-mix(in oklab, var(--surface-inverse) 88%, transparent) 0%,
-    color-mix(in oklab, var(--surface-inverse) 56%, transparent) 55%,
-    color-mix(in oklab, var(--surface-inverse) 24%, transparent) 100%
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(0, 0, 0, 0.42) 55%,
+    rgba(0, 0, 0, 0.18) 100%
   );
 }
 .home-hero .photo-label {
@@ -2402,7 +2441,7 @@ select {
   color: var(--brand-yellow);
 }
 .comparison-feature a {
-  color: #0b3fa0;
+  color: var(--primary);
 }
 .first-fourteen aside svg,
 .comparison-feature a svg {
@@ -3145,6 +3184,11 @@ select {
   }
   .persona-directory {
     grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .persona-directory-card {
+    gap: 5px;
+    padding: 14px 10px 12px;
   }
   .relocation-planner {
     padding: 20px;
@@ -4817,9 +4861,9 @@ select {
   --sr-header-h: 64px;
   --sr-gap: clamp(8px, 2svh, 24px);
   --sr-navy: var(--surface-inverse);
-  --sr-yellow: #ffd23f;
-  --sr-blue: #2f5bea;
-  --sr-blue-hover: #2b54d7;
+  --sr-yellow: #d4a025;
+  --sr-blue: #127a6b;
+  --sr-blue-hover: #0f675c;
   --sr-ink: #14193a;
   --sr-line: #e3e7f0;
   --sr-field: #f2f4f9;
@@ -4933,7 +4977,7 @@ select {
   background: rgba(255, 255, 255, 0.16);
 }
 .sr-steplist li[data-state="done"]::before {
-  background: #6c8cff;
+  background: #127a6b;
 }
 .sr-steplist li[data-state="current"] {
   color: #fff;
@@ -5103,7 +5147,7 @@ select {
   box-shadow: none;
 }
 .sr-form .sr-cal-btn:hover {
-  background: #e4e8f1;
+  background: #e8f4f1;
 }
 
 /* Nights pills */
@@ -5128,7 +5172,7 @@ select {
   transition: background-color 0.15s;
 }
 .sr-segmented button:hover {
-  background: #e4e8f1;
+  background: #e8f4f1;
 }
 .sr-segmented button[aria-pressed="true"] {
   background: var(--sr-blue);
@@ -5650,7 +5694,7 @@ select {
     display: block;
     width: 14px;
     height: 14px;
-    color: #6c8cff;
+    color: #127a6b;
     flex: none;
   }
 }
@@ -5914,11 +5958,11 @@ select {
 }
 .locality-grid > a:hover,
 .locality-grid > a:focus-visible {
-  color: #0b3fa0;
+  color: var(--primary);
 }
 .locality-grid > a:hover svg,
 .locality-grid > a:focus-visible svg {
-  color: #0b3fa0;
+  color: var(--primary);
   transform: translateX(3px);
 }
 
@@ -5975,14 +6019,14 @@ select {
   border-top: 1px solid var(--border);
 }
 .comparison-grid .comparison-feature {
-  border-color: color-mix(in oklab, #0b3fa0 22%, var(--border));
+  border-color: color-mix(in oklab, var(--primary) 22%, var(--border));
 }
 .comparison-grid h3 {
   margin: 14px 0 12px;
   line-height: 1.25;
 }
 .comparison-feature a {
-  color: #0b3fa0;
+  color: var(--primary);
   min-height: 44px;
   margin-top: auto;
   padding-top: 12px;
@@ -7143,6 +7187,16 @@ html[data-filter-open] .site-header {
 .zone-select-option[data-current] { background: var(--brand-soft); color: var(--primary); font-weight: 600; }
 .zone-select-option[data-current] svg { color: var(--primary); }
 .zone-select-check { margin-left: auto; }
+/* Property-details request form: soft-teal tinted dropdown fields (mirrors .modern-form),
+   reverting to white while open — scoped so other forms using OptionSelect are unaffected. */
+.booking-panel .zone-select-trigger {
+  background: color-mix(in oklab, var(--brand-soft) 40%, var(--card));
+  box-shadow: none;
+}
+.booking-panel .zone-select-trigger[aria-expanded="true"],
+.booking-panel .zone-select-trigger:focus-visible {
+  background: var(--card);
+}
 /* /relocate cards: compare hidden, single request action centred (StayCard compare={false}). */
 .card-actions.is-centered { justify-content: center; }
 /* /explore/for-owners: the fixed 1fr/420px columns left a tall empty band beside/below the shorter column,
@@ -7247,6 +7301,7 @@ html[data-filter-open] .site-header {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
   gap: 6px;
   padding: 18px 14px 14px;
@@ -7281,7 +7336,9 @@ html[data-filter-open] .site-header {
 .persona-directory-card > svg {
   position: static;
   width: 16px;
-  margin-top: auto;
+  /* No auto margin: keep the arrow with the content group instead of pushing it
+     to the card's bottom edge when grid stretches cards to equal row height. */
+  margin-top: 0;
   color: var(--primary);
 }
 @media (prefers-reduced-motion: reduce) { .persona-directory-card:hover { transform: none; } }
@@ -7312,3 +7369,150 @@ html[data-filter-open] .site-header {
 .detail-columns .booking-panel .guest-stepper{padding:10px 0}
 .detail-columns .booking-panel .mt-4{margin-top:12px}
 @media (max-width:360px){.detail-columns .booking-panel .duration-presets{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/*
+ * Request this stay — animated property-card CTA.
+ * Component: src/features/explore/request-stay-button.tsx
+ * Adapted from Uiverse.io by marcelodolza (fat-zebra-11), MIT License,
+ * Copyright (c) marcelodolza (Marcelo Dolza). Scoped to .toliv-request-btn;
+ * all keyframes prefixed toliv-request-. Uses approved TOLIV theme tokens.
+ */
+@property --toliv-request-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.toliv-request-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--cta); /* thin coral border #D43C1E */
+  border-radius: 12px;
+  background: #fff2ee; /* soft coral default surface */
+  color: #b83219; /* dark coral text/icon, 5.47:1 on soft coral */
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.07);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.12s ease,
+    box-shadow 0.2s ease;
+}
+/* Layered "paper" surface edge. */
+.toliv-request-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+/* Rotating gold outline highlight (ring mask). */
+.toliv-request-btn::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  padding: 2px;
+  border-radius: 14px;
+  background: conic-gradient(
+    from var(--toliv-request-angle),
+    transparent 58%,
+    var(--brand-yellow) /* #D4A025 */
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.toliv-request-btn:hover {
+  background: var(--cta); /* solid coral #D43C1E */
+  border-color: var(--cta);
+  color: #ffffff; /* white text/icon, 4.70:1 */
+}
+.toliv-request-btn:active {
+  transform: translateY(1px) scale(0.985);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+.toliv-request-btn:focus-visible {
+  outline: 2px solid var(--focus-ring); /* #0F675C dark teal */
+  outline-offset: 2px;
+}
+.toliv-request-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.toliv-request-plane {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: inherit; /* follows button text: dark coral default, white on hover */
+  transition: transform 0.25s ease;
+}
+.toliv-request-text {
+  display: inline-flex;
+  white-space: nowrap;
+}
+.toliv-request-text > span {
+  display: inline-block;
+  will-change: transform;
+}
+/* Paper-plane takeoff on real activation (click/tap/Enter), never on focus alone. */
+.toliv-request-btn.is-flying .toliv-request-plane {
+  animation: toliv-request-takeoff 0.7s ease forwards;
+}
+@keyframes toliv-request-takeoff {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  30% { transform: translate(-2px, 2px) rotate(-4deg); }
+  100% { transform: translate(26px, -22px) rotate(12deg); opacity: 0; }
+}
+/* Hover-only flourishes: no idle animation, hover-capable pointers only. */
+@media (hover: hover) {
+  .toliv-request-btn:hover .toliv-request-plane {
+    transform: translate(2px, -2px);
+  }
+  .toliv-request-btn:hover::after {
+    opacity: 1;
+    animation: toliv-request-spin 1.4s linear infinite;
+  }
+  .toliv-request-btn:hover .toliv-request-text > span {
+    animation: toliv-request-wave 0.5s ease;
+    animation-delay: calc(var(--toliv-request-i) * 0.03s);
+  }
+}
+@keyframes toliv-request-spin {
+  to { --toliv-request-angle: 360deg; }
+}
+@keyframes toliv-request-wave {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toliv-request-btn,
+  .toliv-request-plane,
+  .toliv-request-text > span {
+    transition: none;
+    animation: none !important;
+  }
+  .toliv-request-btn:hover::after {
+    animation: none;
+    opacity: 1;
+  }
+}

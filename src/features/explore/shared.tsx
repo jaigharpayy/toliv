@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { RequestStayButton } from "./request-stay-button";
 import {
   ArrowRight,
   Heart,
@@ -18,6 +19,7 @@ import {
   ShieldCheck,
   HousePlus,
   Route,
+  UsersRound,
   UserRound,
   LogOut,
   ChevronDown,
@@ -344,20 +346,20 @@ export function ExploreShell({ children }: { children: ReactNode }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Help & messages
+              <MessageCircle size={16} aria-hidden="true" /> Help & messages
             </a>
           </Button>
           <Button asChild variant="link">
-            <Link to="/relocate">Relocation</Link>
+            <Link to="/relocate"><Route size={16} aria-hidden="true" /> Relocation</Link>
           </Button>
           <Button asChild variant="link">
-            <Link to="/companies">For companies</Link>
+            <Link to="/companies"><Building2 size={16} aria-hidden="true" /> For companies</Link>
           </Button>
           <Button asChild variant="link">
-            <Link to="/explore/corporate">Project teams</Link>
+            <Link to="/explore/corporate"><UsersRound size={16} aria-hidden="true" /> Project teams</Link>
           </Button>
           <Button asChild variant="link">
-            <Link to="/explore/for-owners">For owners</Link>
+            <Link to="/explore/for-owners"><HousePlus size={16} aria-hidden="true" /> For owners</Link>
           </Button>
         </div>
         <p className="fine-print">
@@ -520,15 +522,9 @@ export function StayCard({ stay, search = searchDefaults, compare = false, onReq
         </div>
         <div className={compare ? "card-actions" : "card-actions is-centered"}>
           {onRequest ? (
-            <Button variant="link" className="card-request-link px-0" onClick={onRequest}>
-              Request this stay <ArrowRight />
-            </Button>
+            <RequestStayButton onClick={onRequest} />
           ) : (
-            <Button variant="link" asChild className="card-request-link px-0">
-              <a href={contactLink(stay, search)} target="_blank" rel="noopener noreferrer">
-                Request this stay <ArrowRight />
-              </a>
-            </Button>
+            <RequestStayButton href={contactLink(stay, search)} />
           )}
           {compare && <Button
             variant="outline"

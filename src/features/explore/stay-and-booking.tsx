@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useCanGoBack, useRouter } from '@tanstack/react-router';
-import { ArrowLeft, Heart, MapPin, Share2, ChevronLeft, ChevronRight, Building2, BedDouble, UsersRound, Check, House, FileText, ShieldCheck, WalletCards, Ban, Landmark } from 'lucide-react';
+import { ArrowLeft, Heart, MapPin, Share2, ChevronLeft, ChevronRight, Building2, BedDouble, UsersRound, Check, House, FileText, ShieldCheck, WalletCards, Ban, Landmark, Compass } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -10,6 +10,7 @@ import { allStays, type Stay, nights, iso, addNights, requestError, createDraft,
 import { BudgetFields } from './budget-fields';
 import { StayCard, PriceBreakdown, Terms, EmptyState, GuestSelector, PropertyPhoto } from './shared';
 import { RequestAction } from './request-action';
+import { OptionSelect } from './zone-select';
 import { useDemo } from './demo-state';
 import { personas } from './personas';
 import { formatPolicyTime } from '@/lib/format-policy-time';
@@ -97,10 +98,10 @@ function LoadedStayPage({id,search,properties}:{id:string;search:SearchValues;pr
   <label className="field-label mt-4">Duration (nights)<Input type="number" inputMode="numeric" aria-label="Duration (nights)" min={5} max={28} step={1} value={Number.isFinite(duration)?duration:''} onChange={e=>{setDuration(e.target.value===''?NaN:Number(e.target.value));setSavedPlan(false);}}/></label>
   <div className="duration-presets" aria-label="Duration presets">{stayConfig.presets.map(n=><Button key={n} variant={duration===n?'default':'outline'} size="sm" onClick={()=>{setDuration(n);setSavedPlan(false);}}>{n===28?'1 month':`${n} nights`}</Button>)}</div><p className="fine-print mt-2">1 month = 28 nights</p>
   <GuestSelector value={selected.guests} onChange={guests=>change({...selection,guests})}/>
-  <label className="field-label">Room type<select aria-label="Room type" value={selected.room} onChange={e=>change({...selection,room:e.target.value})}><option value="">Confirm with TOLIV</option>{stay.roomOptions.map(room=><option key={room}>{room}</option>)}</select></label>
+  <OptionSelect label="Room type" icon={BedDouble} options={['Confirm with TOLIV', ...stay.roomOptions]} value={selected.room || 'Confirm with TOLIV'} onChange={room=>change({...selection,room:room==='Confirm with TOLIV'?'':room})}/>
   <label className="field-label">Total budget (INR, optional)<Input aria-label="Total budget (INR, optional)" type="number" min="0" inputMode="numeric" value={selected.budget} onChange={e=>change({...selection,budget:e.target.value})}/></label>
-  <BudgetFields idPrefix="detail-budget" showTotal={false} nights={count||undefined} value={{band:selected.band,basis:selected.basis,custom:selected.daily,total:''}} onChange={b=>change({...selection,band:b.band,basis:b.band&&b.band!=='flexible'?b.basis||'per-unit':'',daily:b.custom})}/>
-  <label className="field-label">Purpose (optional)<select aria-label="Purpose (optional)" value={selected.purpose} onChange={e=>change({...selection,purpose:e.target.value})}><option value="">No preference</option>{personas.map(p=><option key={p.slug} value={p.slug}>{p.name}</option>)}</select></label>
+  <BudgetFields idPrefix="detail-budget" showTotal={false} modern nights={count||undefined} value={{band:selected.band,basis:selected.basis,custom:selected.daily,total:''}} onChange={b=>change({...selection,band:b.band,basis:b.band&&b.band!=='flexible'?b.basis||'per-unit':'',daily:b.custom})}/>
+  <OptionSelect label="Purpose (optional)" icon={Compass} options={['No preference', ...personas.map(p=>p.name)]} value={personas.find(p=>p.slug===selected.purpose)?.name || 'No preference'} onChange={name=>change({...selection,purpose:name==='No preference'?'':(personas.find(p=>p.name===name)?.slug ?? '')})}/>
   <PriceBreakdown stay={stay} count={count}/>{(attempt||selected.from)&&error&&<p className="validation-error" role="alert">{Number.isInteger(duration)?error:'Choose a whole-number duration between 5 and 28 nights.'}</p>}
   <RequestAction stay={stay} search={selected} error={Number.isInteger(duration)?error:'Invalid duration'} onInvalid={invalid} className="w-full mt-4"/>
   <Button variant="link" className="w-full" onClick={()=>{setAttempt(true);if(error||!Number.isInteger(duration)){invalid();return;}addTrip(createDraft(stay.id,selected));setSavedPlan(true);}} disabled={savedPlan}>{savedPlan?'Plan saved · request not sent':'Save local plan'}</Button><p className="fine-print text-center">No reservation or payment. You choose whether to send in WhatsApp.</p></aside></div>
