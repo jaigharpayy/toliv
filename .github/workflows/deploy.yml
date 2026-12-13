@@ -7,7 +7,6 @@ on:
       - completed
     branches:
       - main
-  workflow_dispatch:
 
 concurrency:
   group: toliv-deploy-main
@@ -17,15 +16,15 @@ jobs:
   deploy:
     name: Deploy to VPS
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_branch == 'main')
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_sha != ''
     runs-on: ubuntu-latest
 
     steps:
       - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
@@ -142,7 +141,14 @@ jobs:
             verify_frontend_identity
 
             echo "[deploy] Updating TOLIV checkout."
-            git fetch origin main || { echo "Deployment failed: git fetch origin main." >&2; exit 1; }
+            VALIDATED_SHA="${{ github.event.workflow_run.head_sha }}"
+            test -n "$VALIDATED_SHA" || { echo "Deployment failed: validated CI commit is unavailable." >&2; exit 1; }
+            git fetch origin main || { echo "Deployment failed: main branch fetch." >&2; exit 1; }
+            LATEST_MAIN_SHA="$(git rev-parse origin/main)"
+            test "$LATEST_MAIN_SHA" = "$VALIDATED_SHA" || {
+              echo "Deployment skipped: a newer main commit is available than the validated CI commit." >&2
+              exit 1
+            }
             ROLLBACK_DIR="$(mktemp -d /tmp/toliv-deploy.XXXXXX)"
             backup_dir() {
               local source="$1" archive="$2"
@@ -241,7 +247,9 @@ jobs:
             ROLLBACK_ENABLED=1
             trap 'deployment_status=$?; if [ "$ROLLBACK_ENABLED" -eq 1 ] && [ "$deployment_status" -ne 0 ]; then rollback_deployment "$deployment_status"; else exit "$deployment_status"; fi' EXIT
 
-            git reset --hard origin/main || { echo "Deployment failed: git reset origin/main." >&2; exit 1; }
+            git reset --hard "$VALIDATED_SHA" || { echo "Deployment failed: reset to validated commit." >&2; exit 1; }
+            CHECKED_OUT_SHA="$(git rev-parse HEAD)"
+            test "$CHECKED_OUT_SHA" = "$VALIDATED_SHA" || { echo "Deployment failed: checkout is not the validated CI commit." >&2; exit 1; }
             test -f "$APP_DIR/ecosystem.config.cjs" || { echo "Deployment failed: ecosystem.config.cjs missing after Git update." >&2; exit 1; }
 
             echo "[deploy] Installing dependencies and building TOLIV backend/frontend."
@@ -263,6 +271,13 @@ jobs:
               const metadata = JSON.parse(require("fs").readFileSync(process.env.NITRO_METADATA, "utf8"));
               if (metadata.preset !== "node-server") process.exit(1);
             ' || { echo "Deployment failed: generated Nitro preset is not node-server." >&2; exit 1; }
+
+            # Do not restart services if main advanced while this validated release was building.
+            git fetch origin main || { echo "Deployment failed: final main branch fetch." >&2; exit 1; }
+            test "$(git rev-parse origin/main)" = "$VALIDATED_SHA" || {
+              echo "Deployment skipped: main advanced during the validated release build." >&2
+              exit 1
+            }
 
             # Recheck immediately before touching the backend service.
             verify_pm2_identity 0

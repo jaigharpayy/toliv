@@ -5,12 +5,21 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "dev:server": "npm run dev --prefix backend",
     "build": "vite build",
+    "build:server": "npm run prisma:generate --prefix backend && npm run build --prefix backend",
+    "build:all": "npm run build:server && NITRO_PRESET=node-server npm run build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "vitest run",
+    "typecheck": "npm run prisma:generate --prefix backend && npx tsc --noEmit && npm run typecheck --prefix backend",
+    "test:frontend": "vitest run",
+    "test:backend": "npm run prisma:generate --prefix backend && npm run test:safe --prefix backend",
+    "test:all": "npm run test:frontend && npm run test:backend",
+    "test:integration": "test -n \"$TEST_DATABASE_URL\" || { echo 'TEST_DATABASE_URL is required for integration tests' >&2; exit 1; }; npm run test:integration --prefix backend",
+    "validate": "git diff --check && npm run typecheck && npm run test:frontend && npm run test:safe --prefix backend && npm run build --prefix backend && NITRO_PRESET=node-server npm run build",
+    "test": "npm run test:frontend",
     "test:watch": "vitest"
   },
   "overrides": {

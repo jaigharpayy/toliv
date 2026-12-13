@@ -8,9 +8,10 @@
 import bcrypt from "bcryptjs";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { requireSafeIntegrationDatabase } from "./integration-safety.js";
 
-const url = process.env["TEST_DATABASE_URL"] ?? "";
-const isLocal = /^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(url);
+const url = requireSafeIntegrationDatabase(process.env["TEST_DATABASE_URL"] ?? "", "rbac");
+const isLocal = Boolean(url);
 const suite = url && isLocal ? describe : describe.skip;
 
 if (url && !isLocal) {
