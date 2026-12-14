@@ -10,6 +10,15 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { BrandLogo } from '@/components/brand-logo';
 import { contactErrors, newSubmissionKey, submitEnquiry } from '@/features/enquiries/api';
@@ -48,6 +57,11 @@ const STEP_META: Record<Step, { title: string }> = {
   3: { title: 'Budget and extras' },
   4: { title: 'Review and send' },
 };
+
+/* Radix Select forbids an empty-string item value, so the optional "no preference"
+   choice (which maps to an empty string in form state) uses this sentinel at the UI
+   boundary only. Form state and the submission payload keep the original '' value. */
+const SR_OPTIONAL_NONE = '__sr_none';
 
 function parseHashStep(hash: string): Step | null {
   const m = hash.match(/^#step-([1-4])$/);
@@ -511,29 +525,31 @@ export function StayRequestPage({
                       <label className="field-label" htmlFor="sr-area">
                         Area or landmark{' '}<span className="sr-req">*</span>
                       </label>
-                      <select
-                        id="sr-area"
-                        data-field="area"
-                        aria-invalid={Boolean(attemptedSteps[1] && currentStepErrors['area'])}
-                        aria-describedby={describedBy('area')}
-                        value={r.area}
-                        onChange={e => set({ area: e.target.value })}
-                      >
-                        <option value="" disabled>
-                          Select one
-                        </option>
-                        <option value="Other / not sure">Other / not sure</option>
-                        {areaGroups.map(l => (
-                          <optgroup key={l.name} label={l.name}>
-                            <option value={l.name}>{l.name} (anywhere)</option>
-                            {l.landmarks.map(m => (
-                              <option key={m} value={`${l.name} · near ${m}`}>
-                                Near {m}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </select>
+                      <Select value={r.area} onValueChange={v => set({ area: v })}>
+                        <SelectTrigger
+                          id="sr-area"
+                          data-field="area"
+                          className="sr-select-trigger"
+                          aria-invalid={Boolean(attemptedSteps[1] && currentStepErrors['area'])}
+                          aria-describedby={describedBy('area')}
+                        >
+                          <SelectValue placeholder="Select one" />
+                        </SelectTrigger>
+                        <SelectContent className="cust-select-menu">
+                          <SelectItem value="Other / not sure">Other / not sure</SelectItem>
+                          {areaGroups.map(l => (
+                            <SelectGroup key={l.name}>
+                              <SelectLabel>{l.name}</SelectLabel>
+                              <SelectItem value={l.name}>{l.name} (anywhere)</SelectItem>
+                              {l.landmarks.map(m => (
+                                <SelectItem key={m} value={`${l.name} · near ${m}`}>
+                                  Near {m}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       {stepErr('area')}
                     </div>
 
@@ -694,23 +710,24 @@ export function StayRequestPage({
                       <label className="field-label" htmlFor="sr-purpose">
                         What brings you here?{' '}<span className="sr-req">*</span>
                       </label>
-                      <select
-                        id="sr-purpose"
-                        data-field="purpose"
-                        aria-invalid={Boolean(attemptedSteps[2] && currentStepErrors['purpose'])}
-                        aria-describedby={describedBy('purpose')}
-                        value={r.purpose}
-                        onChange={e => set({ purpose: e.target.value })}
-                      >
-                        <option value="" disabled>
-                          Select one
-                        </option>
-                        {requestPurposes.map(p => (
-                          <option key={p.slug} value={p.slug}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </select>
+                      <Select value={r.purpose} onValueChange={v => set({ purpose: v })}>
+                        <SelectTrigger
+                          id="sr-purpose"
+                          data-field="purpose"
+                          className="sr-select-trigger"
+                          aria-invalid={Boolean(attemptedSteps[2] && currentStepErrors['purpose'])}
+                          aria-describedby={describedBy('purpose')}
+                        >
+                          <SelectValue placeholder="Select one" />
+                        </SelectTrigger>
+                        <SelectContent className="cust-select-menu">
+                          {requestPurposes.map(p => (
+                            <SelectItem key={p.slug} value={p.slug}>
+                              {p.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       {stepErr('purpose')}
                     </div>
 
@@ -719,44 +736,46 @@ export function StayRequestPage({
                         <label className="field-label" htmlFor="sr-stay">
                           Stay type{' '}<span className="sr-req">*</span>
                         </label>
-                        <select
-                          id="sr-stay"
-                          data-field="stay"
-                          aria-invalid={Boolean(attemptedSteps[2] && currentStepErrors['stay'])}
-                          aria-describedby={describedBy('stay')}
-                          value={r.category}
-                          onChange={e => set({ category: e.target.value })}
-                        >
-                          <option value="" disabled>
-                            Select one
-                          </option>
-                          {stayCategories.map(c => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
+                        <Select value={r.category} onValueChange={v => set({ category: v })}>
+                          <SelectTrigger
+                            id="sr-stay"
+                            data-field="stay"
+                            className="sr-select-trigger"
+                            aria-invalid={Boolean(attemptedSteps[2] && currentStepErrors['stay'])}
+                            aria-describedby={describedBy('stay')}
+                          >
+                            <SelectValue placeholder="Select one" />
+                          </SelectTrigger>
+                          <SelectContent className="cust-select-menu">
+                            {stayCategories.map(c => (
+                              <SelectItem key={c} value={c}>
+                                {c}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
 
                       <div className="sr-field">
                         <label className="field-label" htmlFor="sr-accommodation">
                           Accommodation
                         </label>
-                        <select
-                          id="sr-accommodation"
-                          data-field="accommodation"
-                          value={r.accommodation}
-                          onChange={e => set({ accommodation: e.target.value })}
-                        >
-                          <option value="" disabled>
-                            Select one
-                          </option>
-                          {accommodationTypes.map(c => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
+                        <Select value={r.accommodation} onValueChange={v => set({ accommodation: v })}>
+                          <SelectTrigger
+                            id="sr-accommodation"
+                            data-field="accommodation"
+                            className="sr-select-trigger"
+                          >
+                            <SelectValue placeholder="Select one" />
+                          </SelectTrigger>
+                          <SelectContent className="cust-select-menu">
+                            {accommodationTypes.map(c => (
+                              <SelectItem key={c} value={c}>
+                                {c}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
                     {stepErr('stay')}
@@ -850,14 +869,22 @@ export function StayRequestPage({
                         <legend>Meals & other needs</legend>
                         <label className="field-label" htmlFor="sr-meal">
                           Meals
-                          <select id="sr-meal" value={r.meal} onChange={e => set({ meal: e.target.value })}>
-                            <option value="">No preference</option>
-                            {mealPreferences.map(x => (
-                              <option key={x} value={x}>
-                                {x}
-                              </option>
-                            ))}
-                          </select>
+                          <Select
+                            value={r.meal || SR_OPTIONAL_NONE}
+                            onValueChange={v => set({ meal: v === SR_OPTIONAL_NONE ? '' : v })}
+                          >
+                            <SelectTrigger id="sr-meal" className="sr-select-trigger">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="cust-select-menu">
+                              <SelectItem value={SR_OPTIONAL_NONE}>No preference</SelectItem>
+                              {mealPreferences.map(x => (
+                                <SelectItem key={x} value={x}>
+                                  {x}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </label>
                         <fieldset>
                           <legend className="field-label">Other needs</legend>
@@ -877,14 +904,22 @@ export function StayRequestPage({
                         <div className="sr-row">
                           <label className="field-label" htmlFor="sr-segment">
                             I am a
-                            <select id="sr-segment" value={r.segment} onChange={e => set({ segment: e.target.value })}>
-                              <option value="">Prefer not to say</option>
-                              {segments.map(s => (
-                                <option key={s} value={s}>
-                                  {s}
-                                </option>
-                              ))}
-                            </select>
+                            <Select
+                              value={r.segment || SR_OPTIONAL_NONE}
+                              onValueChange={v => set({ segment: v === SR_OPTIONAL_NONE ? '' : v })}
+                            >
+                              <SelectTrigger id="sr-segment" className="sr-select-trigger">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="cust-select-menu">
+                                <SelectItem value={SR_OPTIONAL_NONE}>Prefer not to say</SelectItem>
+                                {segments.map(s => (
+                                  <SelectItem key={s} value={s}>
+                                    {s}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </label>
                           <label className="field-label" htmlFor="sr-arrival-time">
                             Expected arrival time

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Building2, Check, Home, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SearchBar, FilterDrawer, SearchPanelWithFab } from './search-controls';
 import { StayCard, EmptyState } from './shared';
 import { searchDefaults, filterStays, dateError, nights, minimumNightsFor, type SearchValues } from './inventory';
@@ -10,93 +11,17 @@ import { PersonaStrip, WhyXplore } from './journeys';
 import { personaSearch, personas } from './personas';
 import { loadCatalogue, searchCatalogue, useCatalogue } from './catalogue';
 import { CatalogueStatus } from './catalogue-status';
-import type { Stay } from './inventory';
-
-interface HeroSlide { url: string; name: string; locality: string }
-
-function buildHeroSlides(properties: readonly Stay[]): HeroSlide[] {
-  const seen = new Set<string>();
-  const slides: HeroSlide[] = [];
-  for (const property of properties) {
-    for (const image of property.images) {
-      if (image.url && !seen.has(image.url)) {
-        seen.add(image.url);
-        slides.push({ url: image.url, name: property.name, locality: property.locality });
-      }
-    }
-  }
-  return slides;
-}
-
-function useHeroSlider(slides: HeroSlide[], interval = 5000) {
-  const [index, setIndex] = useState(0);
-  const failedRef = useRef(new Set<string>());
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  const validSlides = useMemo(
-    () => slides.filter(s => !failedRef.current.has(s.url)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slides, index],
-  );
-  const safeIndex = validSlides.length ? index % validSlides.length : 0;
-  const slide = validSlides[safeIndex] ?? null;
-
-  const advance = useCallback(() => {
-    if (validSlides.length < 2) return;
-    setIndex(prev => (prev + 1) % validSlides.length);
-  }, [validSlides.length]);
-
-  useEffect(() => { setIndex(0); failedRef.current.clear(); }, [slides]);
-
-  useEffect(() => {
-    if (validSlides.length < 2) return;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    const start = () => { timerRef.current = setTimeout(() => { advance(); start(); }, interval); };
-    const stop = () => clearTimeout(timerRef.current);
-    const onVisibility = () => { document.hidden ? stop() : start(); };
-
-    document.addEventListener('visibilitychange', onVisibility);
-    start();
-    return () => { stop(); document.removeEventListener('visibilitychange', onVisibility); };
-  }, [validSlides.length, interval, advance]);
-
-  const onError = useCallback((url: string) => { failedRef.current.add(url); advance(); }, [advance]);
-
-  const nextSlide = validSlides.length > 1 ? validSlides[(safeIndex + 1) % validSlides.length] : null;
-
-  return { slide, nextSlide, onError };
-}
+import { ReferenceHero } from './reference-hero';
 
 export function DiscoveryPage() {
   const navigate = useNavigate();
   const relocationPersona = personas.find(persona => persona.slug === 'relocating-employee');
   const relocationSearch = relocationPersona ? personaSearch(relocationPersona) : searchDefaults;
   const catalogue = useCatalogue();
-  const slides = useMemo(() => buildHeroSlides(catalogue.properties), [catalogue.properties]);
-  const { slide: heroSlide, nextSlide, onError: onHeroError } = useHeroSlider(slides);
   return (
     <>
-      <section className="home-hero page-width">
-        {heroSlide && (
-          <img
-            key={heroSlide.url}
-            className="hero-slide hero-slide-active"
-            src={heroSlide.url}
-            alt={`${heroSlide.name}, ${heroSlide.locality} — official TOLIV property photograph`}
-            onError={() => onHeroError(heroSlide.url)}
-          />
-        )}
-        {nextSlide && <link rel="preload" as="image" href={nextSlide.url} />}
-        <div className="home-hero-copy">
-          {heroSlide && <span className="photo-label">{heroSlide.name} · {heroSlide.locality}</span>}
-          <span className="hero-kicker">A HOME FOR EVERYTHING LIFE BRINGS NEXT.</span>
-          <h1>New city. New chapter.<br /><em>Somewhere to call home.</em></h1>
-          <p>Furnished longer stays for the moves, beginnings and in-between moments that bring you to Bengaluru.</p>
-        </div>
-      </section>
-      <div className="home-search page-width"><SearchBar /></div>
+      <ReferenceHero properties={catalogue.properties} status={catalogue.status} />
+      <div id="homepage-search" className="home-search page-width"><SearchBar /></div>
       <section className="persona-section page-width" aria-labelledby="persona-heading">
         <div className="section-heading"><div><span className="eyebrow">START WITH YOUR SITUATION</span><h2 id="persona-heading">What brings you here?</h2><p>Choose a chapter. We’ll suggest a useful duration, locality and everyday essentials.</p></div></div>
         <PersonaStrip />
@@ -150,7 +75,7 @@ export function SearchPage({ search }: { search: SearchValues }) {
     <>
       <SearchPanelWithFab search={search} />
       <section className="page-width search-results">
-        <div className="section-heading"><div><span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span><h1>{search.q || search.collection || activePurpose || 'Stays in Bengaluru'}</h1><p>{stays.length} catalogue options · availability on request{search.programme === 'first-14-days' ? ' · First 14 Days programme' : ''}</p></div><div className="flex gap-2 items-center"><label className="sr-only" htmlFor="sort">Sort stays</label><select id="sort" value={search.sort} onChange={(event) => apply({ ...search, sort: event.target.value })}><option value="match">Best match</option><option value="name">Name: A–Z</option></select><FilterDrawer value={search} onApply={apply} /></div></div>
+        <div className="section-heading"><div><span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span><h1>{search.q || search.collection || activePurpose || 'Stays in Bengaluru'}</h1><p>{stays.length} catalogue options · availability on request{search.programme === 'first-14-days' ? ' · First 14 Days programme' : ''}</p></div><div className="flex gap-2 items-center"><label className="sr-only" htmlFor="sort">Sort stays</label><Select value={search.sort} onValueChange={(sort) => apply({ ...search, sort })}><SelectTrigger id="sort" aria-label="Sort stays" className="h-10 w-auto gap-2 rounded-lg"><SelectValue /></SelectTrigger><SelectContent className="cust-select-menu"><SelectItem value="match">Best match</SelectItem><SelectItem value="name">Name: A–Z</SelectItem></SelectContent></Select><FilterDrawer value={search} onApply={apply} /></div></div>
         <div className="active-filters">{activeChips.map((filter) => <span key={filter}>{filter}</span>)}{activeChips.length > 0 && <Button variant="link" size="sm" onClick={() => apply({ ...searchDefaults, from: search.from, to: search.to })}>Clear filters</Button>}<Button variant="link" size="sm" onClick={async (event) => { const button=event.currentTarget; try { await navigator.clipboard.writeText(window.location.href); button.textContent = 'Link copied'; } catch { button.textContent = 'Use address bar'; } }}>Share search</Button></div>
         {error && <p className="validation-error" role="alert">{error}</p>}
         <CatalogueStatus status={remote.status === 'error' ? 'error' : remote.status === 'loading' ? 'loading' : catalogue.status} error={remote.error || catalogue.error} retry={() => void loadCatalogue(true)} />

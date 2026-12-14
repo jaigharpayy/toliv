@@ -7,6 +7,8 @@ import {
   BriefcaseBusiness,
   FileText,
   Settings,
+  MapPin,
+  Wallet,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { Portal, SessionUser } from "@/features/auth/api";
@@ -14,6 +16,7 @@ import { updateProfile } from "@/features/auth/api";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/features/explore/zone-select";
 import { PortalLoginForm } from "@/features/auth/portal-login";
 import { ProfilePanel } from "@/features/auth/profile-panel";
 import { PasswordPanel } from "@/features/auth/profile-panel";
@@ -137,17 +140,15 @@ function StayPreferences({
         <p>Additional daily budget preference: <strong>{budgetChoices.find((choice) => choice.id === band)?.label ?? "No preference"}</strong></p>
         <Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit Preferences</Button>
       </div> : <form className="framed-tool profile-form" onSubmit={(e) => void submit(e)}>
-        <label className="field-label">
-          Preferred area
-          <select value={area} onChange={(e) => setArea(e.target.value)}>
-            <option value="">No preference</option>
-            {localities.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
+        <OptionSelect
+          label="Preferred area"
+          icon={MapPin}
+          options={["No preference", ...localities]}
+          value={area || "No preference"}
+          onChange={(v) => setArea(v === "No preference" ? "" : v)}
+          searchPlaceholder="Search areas"
+          emptyText="No matching area."
+        />
         <label className="field-label">
           Monthly budget (₹)
           <Input
@@ -164,19 +165,26 @@ function StayPreferences({
           Calculated daily budget (₹)
           <Input type="text" value={calculatedDailyBudget} readOnly aria-readonly="true" placeholder="Enter a valid monthly budget" />
         </label>
-        <label className="field-label">
-          Additional daily budget preference (Optional)
-          <select value={band} onChange={(e) => setBand(e.target.value)}>
-            <option value="">No preference</option>
-            {budgetChoices
-              .filter((c) => c.id !== "custom")
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label} per night
-                </option>
-              ))}
-          </select>
-        </label>
+        <OptionSelect
+          label="Additional daily budget preference (Optional)"
+          icon={Wallet}
+          options={[
+            "No preference",
+            ...budgetChoices.filter((c) => c.id !== "custom").map((c) => `${c.label} per night`),
+          ]}
+          value={
+            budgetChoices.find((c) => c.id === band)
+              ? `${budgetChoices.find((c) => c.id === band)!.label} per night`
+              : "No preference"
+          }
+          onChange={(v) =>
+            setBand(
+              v === "No preference"
+                ? ""
+                : (budgetChoices.find((c) => `${c.label} per night` === v)?.id ?? ""),
+            )
+          }
+        />
         <div className="flex gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save Changes"}</Button><Button type="button" variant="outline" onClick={() => { setArea(user.preferredArea ?? ""); setBudget(user.monthlyBudget ?? ""); setBand(user.dailyBudgetBand ?? ""); setEditing(false); }}>Cancel</Button></div>
         {feedback && (
           <p className="notice mt-2" role="status">

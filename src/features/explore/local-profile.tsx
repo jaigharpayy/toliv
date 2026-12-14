@@ -8,9 +8,10 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, UserRound } from "lucide-react";
+import { ArrowRight, MapPin, UserRound, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { OptionSelect } from "./zone-select";
 import { localities } from "./inventory";
 
 export interface LocalProfile {
@@ -169,21 +170,15 @@ export function LocalProfilePage({ mode }: { mode: "login" | "account" | "prefer
               placeholder="Your phone number"
             />
           </label>
-          <label className="field-label">
-            Preferred area
-            <select
-              name="preferredArea"
-              value={draft.preferredArea}
-              onChange={(event) => update("preferredArea", event.target.value)}
-            >
-              <option value="">No preference</option>
-              {localities.map((locality) => (
-                <option key={locality} value={locality}>
-                  {locality}
-                </option>
-              ))}
-            </select>
-          </label>
+          <OptionSelect
+            label="Preferred area"
+            icon={MapPin}
+            options={["No preference", ...localities]}
+            value={draft.preferredArea || "No preference"}
+            onChange={(v) => update("preferredArea", v === "No preference" ? "" : v)}
+            searchPlaceholder="Search areas"
+            emptyText="No matching area."
+          />
           <label className="field-label">
             Monthly budget (₹)
             <Input
@@ -197,23 +192,27 @@ export function LocalProfilePage({ mode }: { mode: "login" | "account" | "prefer
               placeholder="Your monthly budget"
             />
           </label>
-          <label className="field-label">
-            Daily budget preference
-            <select
-              name="dailyBand"
-              value={draft.dailyBand ?? ""}
-              onChange={(event) => update("dailyBand", event.target.value)}
-            >
-              <option value="">No preference</option>
-              {budgetChoices
-                .filter((c) => c.id !== "custom")
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label} per night
-                  </option>
-                ))}
-            </select>
-          </label>
+          <OptionSelect
+            label="Daily budget preference"
+            icon={Wallet}
+            options={[
+              "No preference",
+              ...budgetChoices.filter((c) => c.id !== "custom").map((c) => `${c.label} per night`),
+            ]}
+            value={
+              budgetChoices.find((c) => c.id === (draft.dailyBand ?? ""))
+                ? `${budgetChoices.find((c) => c.id === draft.dailyBand)!.label} per night`
+                : "No preference"
+            }
+            onChange={(v) =>
+              update(
+                "dailyBand",
+                v === "No preference"
+                  ? ""
+                  : (budgetChoices.find((c) => `${c.label} per night` === v)?.id ?? ""),
+              )
+            }
+          />
           <div className="hero-actions">
             <Button type="submit">
               {mode === "login" ? "Save and open account" : "Save changes"} <ArrowRight />
