@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { RequestStayButton } from "./request-stay-button";
+import { CityTypingLabel } from "./city-typing-label";
 import {
   ArrowRight,
   Heart,
@@ -26,6 +27,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-logo";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Dialog,
   DialogContent,
@@ -70,45 +77,22 @@ export function ExploreShell({ children }: { children: ReactNode }) {
   const { user: sessionUser, checked: sessionChecked, logout } = useExploreSession();
   const [menu, setMenu] = useState(false);
   const [support, setSupport] = useState(false);
-  const menuTrigger = useRef<HTMLButtonElement>(null);
-  const siteHeader = useRef<HTMLElement>(null);
+  // Close the mobile navigation Sheet on route change. The Sheet itself handles
+  // focus-trapping, Escape, scroll-locking and focus restoration.
   useEffect(() => {
     setMenu(false);
   }, [path]);
+  // Also close it if the viewport grows to desktop while it is open.
   useEffect(() => {
-    if (!menu) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenu(false);
-        menuTrigger.current?.focus();
-      }
-    };
     const desktop = window.matchMedia("(min-width: 961px)");
-    const onDesktop = () => desktop.matches && setMenu(false);
-    const header = siteHeader.current;
-    const placeMenu = () =>
-      header?.style.setProperty(
-        "--menu-top",
-        `${Math.max(0, header.getBoundingClientRect().bottom)}px`,
-      );
-    placeMenu();
-    const root = document.documentElement;
-    const previousOverflow = root.style.overflow;
-    root.style.overflow = "hidden";
-    window.addEventListener("resize", placeMenu);
-    document.addEventListener("keydown", onKey);
+    const onDesktop = () => { if (desktop.matches) setMenu(false); };
     desktop.addEventListener("change", onDesktop);
-    return () => {
-      root.style.overflow = previousOverflow;
-      window.removeEventListener("resize", placeMenu);
-      document.removeEventListener("keydown", onKey);
-      desktop.removeEventListener("change", onDesktop);
-    };
-  }, [menu]);
+    return () => desktop.removeEventListener("change", onDesktop);
+  }, []);
   return (
     <>
       <div className="demo-banner">A home for everything life brings next.</div>
-      <header className="site-header" ref={siteHeader}>
+      <header className="site-header">
         <div className="page-width header-inner">
           <Link to="/" className="brand-link" aria-label="TOLIV home">
             <BrandLogo />
@@ -117,9 +101,9 @@ export function ExploreShell({ children }: { children: ReactNode }) {
             <Button
               asChild
               variant="ghost"
-              className={path === "/" || path === "/explore" ? "nav-active" : ""}
+              className={path === "/explore" ? "nav-active" : ""}
             >
-              <Link to="/"><Compass size={18} /> Discover stays</Link>
+              <Link to="/explore"><Compass size={18} /> Discover stays</Link>
             </Button>
             <Button asChild variant="ghost" className={path === "/relocate" ? "nav-active" : ""}>
               <Link to="/relocate"><CalendarDays size={18} /> Your first 14 days</Link>
@@ -135,7 +119,7 @@ export function ExploreShell({ children }: { children: ReactNode }) {
           </nav>
           <div className="header-actions">
             <span className="city-label">
-              <MapPin size={14} /> Bengaluru
+              <MapPin size={14} /> <CityTypingLabel />
             </span>
             <Button
               variant="ghost"
@@ -202,19 +186,21 @@ export function ExploreShell({ children }: { children: ReactNode }) {
               onClick={() => setMenu((open) => !open)}
               aria-label={menu ? "Close navigation" : "Open navigation"}
               aria-expanded={menu}
-              aria-controls="mobile-menu"
-              ref={menuTrigger}
             >
               {menu ? <X /> : <Menu />}
             </Button>
           </div>
-          {menu && (
-            <nav id="mobile-menu" className="mobile-menu-panel mobile-menu-links" aria-label="Menu">
+          <Sheet open={menu} onOpenChange={setMenu}>
+            <SheetContent side="right" className="site-menu-sheet">
+              <SheetHeader>
+                <SheetTitle className="sr-only">Menu</SheetTitle>
+              </SheetHeader>
+              <nav id="mobile-menu" className="mobile-menu-links" aria-label="Menu">
               <Link
-                to="/"
+                to="/explore"
                 className="mobile-menu-link"
-                data-active={path === "/" || path === "/explore"}
-                aria-current={path === "/" || path === "/explore" ? "page" : undefined}
+                data-active={path === "/explore"}
+                aria-current={path === "/explore" ? "page" : undefined}
                 onClick={() => setMenu(false)}
               >
                 <Compass aria-hidden="true" />
@@ -319,12 +305,10 @@ export function ExploreShell({ children }: { children: ReactNode }) {
                   <span>Sign in</span>
                 </Link>
               )}
-            </nav>
-          )}
+              </nav>
+            </SheetContent>
+          </Sheet>
         </div>
-        {menu && (
-          <div className="mobile-menu-backdrop" aria-hidden="true" onClick={() => setMenu(false)} />
-        )}
       </header>
       {storageError && (
         <p className="page-width notice" role="status">
@@ -368,7 +352,7 @@ export function ExploreShell({ children }: { children: ReactNode }) {
         </p>
       </footer>
       <nav className="bottom-nav" aria-label="Mobile navigation">
-        <Link to="/" data-active={path === "/" || path === "/explore"}>
+        <Link to="/explore" data-active={path === "/explore"}>
           <span className="nav-icon"><Search /></span>
           <span>TOLIV</span>
         </Link>
@@ -440,17 +424,20 @@ export function PropertyPhoto({
   useEffect(() => {
     setFailed(!photoUrl);
     const img = imgRef.current;
-    if (img && img.complete && img.naturalWidth === 0) {
-      setFailed(true);
+    if (img && img.complete) {
+      if (img.naturalWidth === 0) setFailed(true);
+      else img.classList.add("is-loaded"); // already cached/decoded: no fade needed
     }
   }, [photoUrl]);
   return photoUrl && !failed ? (
     <img
       ref={imgRef}
-      className={className}
+      className={`${className} tl-img-fade`.trim()}
       src={photoUrl}
       alt={`${stay.name} — photo published by TOLIV`}
       loading={loading}
+      decoding="async"
+      onLoad={(e) => e.currentTarget.classList.add("is-loaded")}
       onError={() => setFailed(true)}
     />
   ) : (

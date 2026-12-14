@@ -54,6 +54,7 @@ import {
 } from "./inventory";
 import { useCatalogueLocations } from "./catalogue";
 import { GuestSelector } from "./shared";
+import { OptionSelect } from "./zone-select";
 import { personas } from "./personas";
 import { BudgetFields } from "./budget-fields";
 import { accommodationTypes, segments } from "@/features/stay-request/requirement";
@@ -577,44 +578,33 @@ export function FilterDrawer({
               <SlidersHorizontal aria-hidden="true" />
               Filter catalogue
             </h3>
-            <label className="field-label">
-              <span className="filter-field-name">
-                <MapPin aria-hidden="true" />
-                Locality
-              </span>
-              <select
-                value={draft.q}
-                onChange={(event) => setDraft({ ...draft, q: event.target.value })}
-              >
-                <option value="">All published locations</option>
-                {customQuery && <option value={customQuery}>{customQuery}</option>}
-                {locations.status === 'loading' && <option disabled>Loading published locations…</option>}
-                {liveLocalities.map((locality) => (
-                  <option key={locality} value={locality}>
-                    {locality}
-                  </option>
-                ))}
-              </select>
-              {locations.status === 'error' && <span className="fine-print" role="alert">Published locations could not be loaded.</span>}
-              {locations.status === 'ready' && !liveLocalities.length && <span className="fine-print">No published locations are available.</span>}
-            </label>
-            <label className="field-label">
-              <span className="filter-field-name">
-                <BedDouble aria-hidden="true" />
-                Stay type
-              </span>
-              <select
-                value={draft.type}
-                onChange={(event) => setDraft({ ...draft, type: event.target.value })}
-              >
-                {propertyTypes.map((type) => (
-                  <option key={type}>{type}</option>
-                ))}
-              </select>
-              <span className="fine-print">
-                All current catalogue properties offer both Private and Shared rooms.
-              </span>
-            </label>
+            <OptionSelect
+              label="Locality"
+              icon={MapPin}
+              searchPlaceholder="Search localities"
+              emptyText="No matching locality."
+              options={[
+                "All published locations",
+                ...(customQuery ? [customQuery] : []),
+                ...liveLocalities,
+              ]}
+              value={draft.q || "All published locations"}
+              onChange={(v) =>
+                setDraft({ ...draft, q: v === "All published locations" ? "" : v })
+              }
+            />
+            {locations.status === 'error' && <span className="fine-print" role="alert">Published locations could not be loaded.</span>}
+            {locations.status === 'ready' && !liveLocalities.length && <span className="fine-print">No published locations are available.</span>}
+            <OptionSelect
+              label="Stay type"
+              icon={BedDouble}
+              options={propertyTypes}
+              value={draft.type}
+              onChange={(v) => setDraft({ ...draft, type: v })}
+            />
+            <span className="fine-print filter-field-hint">
+              All current catalogue properties offer both Private and Shared rooms.
+            </span>
             <h3 className="filter-section-title">
               <ClipboardList aria-hidden="true" />
               Request preferences
@@ -623,20 +613,17 @@ export function FilterDrawer({
               Carried into your stay requests and WhatsApp message. These never hide stays because
               capacity, amenities and rates are confirmed directly with TOLIV.
             </p>
-            <label className="field-label">
-              <span className="filter-field-name">
-                <Briefcase aria-hidden="true" />
-                Trip purpose
-              </span>
-              <select value={draft.purpose} onChange={(event) => choosePurpose(event.target.value)}>
-                <option value="">Any chapter</option>
-                {personas.map((persona) => (
-                  <option key={persona.slug} value={persona.slug}>
-                    {persona.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <OptionSelect
+              label="Trip purpose"
+              icon={Briefcase}
+              options={["Any chapter", ...personas.map((persona) => persona.name)]}
+              value={personas.find((p) => p.slug === draft.purpose)?.name ?? "Any chapter"}
+              onChange={(v) =>
+                choosePurpose(
+                  v === "Any chapter" ? "" : (personas.find((p) => p.name === v)?.slug ?? ""),
+                )
+              }
+            />
             <GuestSelector
               value={draft.guests}
               onChange={(guests) => setDraft({ ...draft, guests })}
@@ -659,35 +646,24 @@ export function FilterDrawer({
                 </label>
               ))}
             </div>
-            <label className="field-label mt-6">
-              <span className="filter-field-name">
-                <House aria-hidden="true" />
-                Accommodation preference
-              </span>
-              <select
-                value={draft.accommodation}
-                onChange={(event) => setDraft({ ...draft, accommodation: event.target.value })}
-              >
-                <option value="">No preference</option>
-                {accommodationTypes.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field-label">
-              <span className="filter-field-name">
-                <UserRound aria-hidden="true" />I am a
-              </span>
-              <select
-                value={draft.segment}
-                onChange={(event) => setDraft({ ...draft, segment: event.target.value })}
-              >
-                <option value="">Prefer not to say</option>
-                {segments.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
+            <div className="field-wrap mt-6">
+              <OptionSelect
+                label="Accommodation preference"
+                icon={House}
+                options={["No preference", ...accommodationTypes]}
+                value={draft.accommodation || "No preference"}
+                onChange={(v) =>
+                  setDraft({ ...draft, accommodation: v === "No preference" ? "" : v })
+                }
+              />
+            </div>
+            <OptionSelect
+              label="I am a"
+              icon={UserRound}
+              options={["Prefer not to say", ...segments]}
+              value={draft.segment || "Prefer not to say"}
+              onChange={(v) => setDraft({ ...draft, segment: v === "Prefer not to say" ? "" : v })}
+            />
             <BudgetFields
               icon={<Wallet aria-hidden="true" />}
               idPrefix="filter-budget"
@@ -702,20 +678,15 @@ export function FilterDrawer({
                 })
               }
             />
-            <label className="field-label mt-6">
-              <span className="filter-field-name">
-                <ShieldCheck aria-hidden="true" />
-                Guest policy preference
-              </span>
-              <select
-                value={draft.gender}
-                onChange={(event) => setDraft({ ...draft, gender: event.target.value })}
-              >
-                {["Any", "All guests", "Women only", "Men only"].map((gender) => (
-                  <option key={gender}>{gender}</option>
-                ))}
-              </select>
-            </label>
+            <div className="field-wrap mt-6">
+              <OptionSelect
+                label="Guest policy preference"
+                icon={ShieldCheck}
+                options={["Any", "All guests", "Women only", "Men only"]}
+                value={draft.gender || "Any"}
+                onChange={(v) => setDraft({ ...draft, gender: v })}
+              />
+            </div>
           </div>
           <div className="filter-footer">
             <Button
