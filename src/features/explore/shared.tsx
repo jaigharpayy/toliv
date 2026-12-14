@@ -7,7 +7,6 @@ import {
   Heart,
   Search,
   BriefcaseBusiness,
-  Menu,
   MapPin,
   MessageCircle,
   X,
@@ -187,11 +186,15 @@ export function ExploreShell({ children }: { children: ReactNode }) {
               aria-label={menu ? "Close navigation" : "Open navigation"}
               aria-expanded={menu}
             >
-              {menu ? <X /> : <Menu />}
+              <span className="menu-toggle" aria-hidden="true">
+                <span id="bar1" className="bars" />
+                <span id="bar2" className="bars" />
+                <span id="bar3" className="bars" />
+              </span>
             </Button>
           </div>
           <Sheet open={menu} onOpenChange={setMenu}>
-            <SheetContent side="right" className="site-menu-sheet">
+            <SheetContent side="right" className="site-menu-sheet" overlayClassName="site-menu-overlay">
               <SheetHeader>
                 <SheetTitle className="sr-only">Menu</SheetTitle>
               </SheetHeader>
