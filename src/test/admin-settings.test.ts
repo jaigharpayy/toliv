@@ -10,7 +10,9 @@ const p = (id: string, zone: string, locality: string) =>
 describe("settings zone model", () => {
   it("adapts paginated user responses for the settings account pickers", () => {
     const users = [{ id: "staff-1", email: "staff@example.test" }] as never[];
-    expect(normalizeUserList({ users: users as never, total: 1, page: 1, pages: 1 }).users).toHaveLength(1);
+    expect(
+      normalizeUserList({ users: users as never, total: 1, page: 1, pages: 1 }).users,
+    ).toHaveLength(1);
     expect(normalizeUserList(users as never).users).toHaveLength(1);
   });
   it("groups zones and localities ignoring case and spacing", () => {
@@ -95,8 +97,8 @@ describe("permission matrix dependency rules", () => {
       "properties.read",
       "inventory.read",
     ]);
-    expect(dependentsOf("properties.read", ["properties.read", "inventory.read"], "owner")).toEqual([
-      "inventory.read",
-    ]);
+    expect(dependentsOf("properties.read", ["properties.read", "inventory.read"], "owner")).toEqual(
+      ["inventory.read"],
+    );
   });
 });

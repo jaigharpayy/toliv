@@ -29,7 +29,14 @@ export interface PublicProperty {
   checkInOutPolicy?: string[];
   depositTerms?: string[];
   cancellationTerms?: string[];
-  roomPrices?: { name: string; roomOption: string; kind: string; capacity: number; monthlyRentPaise: number; dailyRatePaise: number }[];
+  roomPrices?: {
+    name: string;
+    roomOption: string;
+    kind: string;
+    capacity: number;
+    monthlyRentPaise: number;
+    dailyRatePaise: number;
+  }[];
 }
 
 export type CatalogueStatus = "idle" | "loading" | "ready" | "error";
@@ -84,7 +91,9 @@ export function propertyToStay(property: PublicProperty): Stay {
 }
 
 export async function fetchPropertyDetail(slug: string) {
-  const response = await apiJson<{ property: PublicProperty }>(`/api/properties/${encodeURIComponent(slug)}`);
+  const response = await apiJson<{ property: PublicProperty }>(
+    `/api/properties/${encodeURIComponent(slug)}`,
+  );
   return propertyToStay(response.property);
 }
 
@@ -127,21 +136,61 @@ export function loadCatalogue(force = false): Promise<void> {
   return inflight;
 }
 
-export interface CatalogueSearch { zone?: string | undefined; locality?: string | undefined; q?: string | undefined; checkIn?: string | undefined; checkOut?: string | undefined; guests?: number | undefined; roomOption?: string | undefined }
+export interface CatalogueSearch {
+  zone?: string | undefined;
+  locality?: string | undefined;
+  q?: string | undefined;
+  checkIn?: string | undefined;
+  checkOut?: string | undefined;
+  guests?: number | undefined;
+  roomOption?: string | undefined;
+}
 export async function searchCatalogue(input: CatalogueSearch) {
-  const query = new URLSearchParams(); Object.entries(input).forEach(([key, value]) => { if (value !== undefined && value !== "") query.set(key, String(value)); });
-  const response = await apiJson<{ properties: PublicProperty[]; availabilityChecked: boolean }>(`/api/properties/search?${query}`);
+  const query = new URLSearchParams();
+  Object.entries(input).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  });
+  const response = await apiJson<{ properties: PublicProperty[]; availabilityChecked: boolean }>(
+    `/api/properties/search?${query}`,
+  );
   return { ...response, properties: response.properties.map(propertyToStay) };
 }
 
-export interface CatalogueLocationsResponse { zones: string[]; localities: string[]; properties: { id: string; name: string; zone: string; locality: string }[] }
-export function normalizeCatalogueLocations(input: Partial<CatalogueLocationsResponse> | null | undefined): CatalogueLocationsResponse {
-  const clean = (values: unknown) => Array.isArray(values) ? [...new Set(values.filter((value): value is string => typeof value === 'string').map((value) => value.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)) : [];
-  const properties = Array.isArray(input?.properties) ? input.properties.filter((property): property is CatalogueLocationsResponse['properties'][number] => Boolean(property) && typeof property.id === 'string' && typeof property.name === 'string' && typeof property.zone === 'string' && typeof property.locality === 'string') : [];
+export interface CatalogueLocationsResponse {
+  zones: string[];
+  localities: string[];
+  properties: { id: string; name: string; zone: string; locality: string }[];
+}
+export function normalizeCatalogueLocations(
+  input: Partial<CatalogueLocationsResponse> | null | undefined,
+): CatalogueLocationsResponse {
+  const clean = (values: unknown) =>
+    Array.isArray(values)
+      ? [
+          ...new Set(
+            values
+              .filter((value): value is string => typeof value === "string")
+              .map((value) => value.trim())
+              .filter(Boolean),
+          ),
+        ].sort((a, b) => a.localeCompare(b))
+      : [];
+  const properties = Array.isArray(input?.properties)
+    ? input.properties.filter(
+        (property): property is CatalogueLocationsResponse["properties"][number] =>
+          Boolean(property) &&
+          typeof property.id === "string" &&
+          typeof property.name === "string" &&
+          typeof property.zone === "string" &&
+          typeof property.locality === "string",
+      )
+    : [];
   return { zones: clean(input?.zones), localities: clean(input?.localities), properties };
 }
 export async function loadCatalogueLocations() {
-  return normalizeCatalogueLocations(await apiJson<CatalogueLocationsResponse>("/api/properties/locations"));
+  return normalizeCatalogueLocations(
+    await apiJson<CatalogueLocationsResponse>("/api/properties/locations"),
+  );
 }
 
 export interface CatalogueLocationsState {
@@ -151,17 +200,49 @@ export interface CatalogueLocationsState {
   properties: { id: string; name: string; zone: string; locality: string }[];
   error: string;
 }
-let locationState: CatalogueLocationsState = { status: 'idle', zones: [], localities: [], properties: [], error: '' };
+let locationState: CatalogueLocationsState = {
+  status: "idle",
+  zones: [],
+  localities: [],
+  properties: [],
+  error: "",
+};
 const locationListeners = new Set<() => void>();
 let locationInflight: Promise<void> | null = null;
-function setLocationState(next: CatalogueLocationsState) { locationState = next; locationListeners.forEach((listener) => listener()); }
-function subscribeLocations(listener: () => void) { locationListeners.add(listener); return () => locationListeners.delete(listener); }
+function setLocationState(next: CatalogueLocationsState) {
+  locationState = next;
+  locationListeners.forEach((listener) => listener());
+}
+function subscribeLocations(listener: () => void) {
+  locationListeners.add(listener);
+  return () => locationListeners.delete(listener);
+}
 export function useCatalogueLocations(enabled = true) {
-  const snapshot = useSyncExternalStore(subscribeLocations, () => locationState, () => locationState);
+  const snapshot = useSyncExternalStore(
+    subscribeLocations,
+    () => locationState,
+    () => locationState,
+  );
   useEffect(() => {
-    if (!enabled || (snapshot.status === 'ready' && snapshot.properties.length > 0) || locationInflight) return;
-    setLocationState({ ...locationState, status: 'loading', error: '' });
-    locationInflight = loadCatalogueLocations().then((result) => setLocationState({ status: 'ready', ...result, error: '' })).catch((error: unknown) => setLocationState({ ...locationState, status: 'error', error: error instanceof Error ? error.message : 'Unable to load published locations.' })).finally(() => { locationInflight = null; });
+    if (
+      !enabled ||
+      (snapshot.status === "ready" && snapshot.properties.length > 0) ||
+      locationInflight
+    )
+      return;
+    setLocationState({ ...locationState, status: "loading", error: "" });
+    locationInflight = loadCatalogueLocations()
+      .then((result) => setLocationState({ status: "ready", ...result, error: "" }))
+      .catch((error: unknown) =>
+        setLocationState({
+          ...locationState,
+          status: "error",
+          error: error instanceof Error ? error.message : "Unable to load published locations.",
+        }),
+      )
+      .finally(() => {
+        locationInflight = null;
+      });
   }, [enabled, snapshot.status, snapshot.properties.length]);
   return snapshot;
 }

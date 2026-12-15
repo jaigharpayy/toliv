@@ -120,9 +120,22 @@ export function fetchRevenueReport(filters?: ReportFilters) {
   }>(reportQuery("/api/admin/reports/revenue", filters));
 }
 
-export function fetchQuoteReport(filters?: ReportFilters) { return apiJson<{ quotes: any[] }>(reportQuery("/api/admin/reports/quotes", filters)); }
-export function fetchOccupancyReport(filters?: ReportFilters) { return apiJson<{ units: any[]; capacity: number; held: number; available: number; from: string; to: string }>(reportQuery("/api/admin/reports/occupancy", filters)); }
-export function fetchCustomerReport(filters?: ReportFilters) { return apiJson<{ customers: any[] }>(reportQuery("/api/admin/reports/customers", filters)); }
+export function fetchQuoteReport(filters?: ReportFilters) {
+  return apiJson<{ quotes: unknown[] }>(reportQuery("/api/admin/reports/quotes", filters));
+}
+export function fetchOccupancyReport(filters?: ReportFilters) {
+  return apiJson<{
+    units: unknown[];
+    capacity: number;
+    held: number;
+    available: number;
+    from: string;
+    to: string;
+  }>(reportQuery("/api/admin/reports/occupancy", filters));
+}
+export function fetchCustomerReport(filters?: ReportFilters) {
+  return apiJson<{ customers: unknown[] }>(reportQuery("/api/admin/reports/customers", filters));
+}
 
 export function fetchEnquiryReport(filters?: ReportFilters) {
   return apiJson<{

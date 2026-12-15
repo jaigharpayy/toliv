@@ -49,7 +49,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
 
-  if (err instanceof SyntaxError && "status" in err && (err as { status?: number }).status === 400) {
+  if (
+    err instanceof SyntaxError &&
+    "status" in err &&
+    (err as { status?: number }).status === 400
+  ) {
     res.status(400).json({
       error: "Invalid JSON payload",
       code: "INVALID_JSON",

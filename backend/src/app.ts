@@ -15,8 +15,16 @@ import { authRouter } from "./routes/auth.routes.js";
 import { ownerRouter } from "./routes/owner.routes.js";
 import { adminUsersRouter } from "./routes/users.routes.js";
 import { adminQuotesRouter, customerQuotesRouter } from "./routes/quotes.routes.js";
-import { adminBookingsRouter, customerBookingsRouter, ownerBookingsRouter } from "./routes/bookings.routes.js";
-import { adminInvoicesRouter, customerInvoicesRouter, ownerInvoicesRouter } from "./routes/invoices.routes.js";
+import {
+  adminBookingsRouter,
+  customerBookingsRouter,
+  ownerBookingsRouter,
+} from "./routes/bookings.routes.js";
+import {
+  adminInvoicesRouter,
+  customerInvoicesRouter,
+  ownerInvoicesRouter,
+} from "./routes/invoices.routes.js";
 import { adminDashboardRouter, ownerDashboardRouter } from "./routes/dashboard.routes.js";
 import { adminReportsRouter } from "./routes/reports.routes.js";
 import { adminPricingRouter } from "./routes/pricing.routes.js";

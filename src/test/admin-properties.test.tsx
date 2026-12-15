@@ -206,7 +206,9 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
       target: { value: "  east " },
     });
     expect(screen.queryByRole("option", { name: /Add new zone/ })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText(/Search or add a/), { target: { value: "South" } });
+    fireEvent.change(screen.getByPlaceholderText(/Search or add a/), {
+      target: { value: "South" },
+    });
     fireEvent.click(await screen.findByRole("option", { name: /Add new zone “South”/ }));
     expect(modal.getByLabelText("Zone *")).toHaveTextContent("South");
     expect(modal.getByLabelText("Zone *")).toHaveTextContent("New");

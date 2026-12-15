@@ -425,7 +425,10 @@ export function enquiryError(w: Workspace, e: Enquiry) {
   if (!Number.isInteger(e.guests) || e.guests < 1) return "Enter a positive whole guest count.";
   if (e.budget !== null && (!Number.isFinite(e.budget) || e.budget < 0))
     return "Enter a valid total budget.";
-  if (e.budgetBand === "custom" && (e.dailyBudget === null || !Number.isInteger(e.dailyBudget) || e.dailyBudget < 100))
+  if (
+    e.budgetBand === "custom" &&
+    (e.dailyBudget === null || !Number.isInteger(e.dailyBudget) || e.dailyBudget < 100)
+  )
     return "Enter a whole custom daily budget of ₹100 or more.";
   if (e.stage !== "New" && e.stage !== "Lost") {
     const err = durationError(e.from, e.to);
@@ -448,16 +451,34 @@ export function duplicateEnquiry(w: Workspace, e: Enquiry) {
   );
 }
 /** Reads the "Daily budget" line of a structured request into band/basis/custom amount. */
-export function parseDailyBudget(text: string): Pick<Enquiry, "budgetBand" | "budgetBasis" | "dailyBudget"> {
+export function parseDailyBudget(
+  text: string,
+): Pick<Enquiry, "budgetBand" | "budgetBasis" | "dailyBudget"> {
   const t = text.trim();
   if (!t) return { budgetBand: "", budgetBasis: "", dailyBudget: null };
   const basis = /whole group/i.test(t) ? "group" : /room|bed/i.test(t) ? "per-unit" : "";
-  if (/flexible \/ not sure/i.test(t)) return { budgetBand: "flexible", budgetBasis: "", dailyBudget: null };
-  const nums = [...t.matchAll(/₹?([\d,]+)/g)].map((m) => Number((m[1] ?? "").replace(/,/g, ""))).filter((n) => n > 0);
-  const known: Record<string, string> = { "under 600": "below-600", "600-800": "600-800", "800-1000": "800-1000", "1000-1200": "1000-1200", "1200+": "above-1200" };
-  const key = /under/i.test(t) ? `under ${nums[0]}` : /\+/.test(t) ? `${nums[0]}+` : nums.length >= 2 ? `${nums[0]}-${nums[1]}` : "";
+  if (/flexible \/ not sure/i.test(t))
+    return { budgetBand: "flexible", budgetBasis: "", dailyBudget: null };
+  const nums = [...t.matchAll(/₹?([\d,]+)/g)]
+    .map((m) => Number((m[1] ?? "").replace(/,/g, "")))
+    .filter((n) => n > 0);
+  const known: Record<string, string> = {
+    "under 600": "below-600",
+    "600-800": "600-800",
+    "800-1000": "800-1000",
+    "1000-1200": "1000-1200",
+    "1200+": "above-1200",
+  };
+  const key = /under/i.test(t)
+    ? `under ${nums[0]}`
+    : /\+/.test(t)
+      ? `${nums[0]}+`
+      : nums.length >= 2
+        ? `${nums[0]}-${nums[1]}`
+        : "";
   if (known[key]) return { budgetBand: known[key], budgetBasis: basis, dailyBudget: null };
-  if (nums.length === 1) return { budgetBand: "custom", budgetBasis: basis, dailyBudget: nums[0] ?? null };
+  if (nums.length === 1)
+    return { budgetBand: "custom", budgetBasis: basis, dailyBudget: nums[0] ?? null };
   return { budgetBand: "", budgetBasis: "", dailyBudget: null };
 }
 export function parseEnquiry(text: string, w: Workspace): Partial<Enquiry> {
@@ -485,7 +506,14 @@ export function parseEnquiry(text: string, w: Workspace): Partial<Enquiry> {
     amenityMust: f["must-have amenities"] ?? "",
     amenityNice: f["nice-to-have amenities"] ?? "",
     depositPreference: f["deposit preference"] ?? "",
-    homePreferences: [["Meals", f["meals"]], ["Kitchen", f["kitchen"]], ["Laundry", f["laundry"]]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("; "),
+    homePreferences: [
+      ["Meals", f["meals"]],
+      ["Kitchen", f["kitchen"]],
+      ["Laundry", f["laundry"]],
+    ]
+      .filter(([, v]) => v)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join("; "),
     propertyLink: property?.catalogueId
       ? canonicalListingUrl(property.catalogueId)
       : cleanPropertyLink(f["property link"] ?? ""),

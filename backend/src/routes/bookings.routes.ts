@@ -1,3 +1,4 @@
+import { asPricing } from "../schemas/quote.schema.js";
 import { BookingStatus, EnquiryStage, Role } from "@prisma/client";
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
@@ -50,7 +51,9 @@ adminBookingsRouter.use(...requireOperations("bookings"));
 
 adminBookingsRouter.get("/", async (req, res) => {
   const propertyId =
-    typeof req.query["propertyId"] === "string" ? objectIdSchema.parse(req.query["propertyId"]) : undefined;
+    typeof req.query["propertyId"] === "string"
+      ? objectIdSchema.parse(req.query["propertyId"])
+      : undefined;
   const status =
     typeof req.query["status"] === "string" ? (req.query["status"] as BookingStatus) : undefined;
 
@@ -62,13 +65,23 @@ adminBookingsRouter.get("/", async (req, res) => {
     select: bookingSelect,
     orderBy: { createdAt: "desc" },
   });
-  const enriched = await Promise.all(bookings.map(async (booking) => {
-    const [property, unit] = await Promise.all([
-      prisma.property.findUnique({ where: { id: booking.propertyId }, select: { name: true } }),
-      prisma.unit.findUnique({ where: { id: booking.unitId }, select: { name: true, roomOption: true } }),
-    ]);
-    return { ...booking, propertyName: property?.name ?? "Property unavailable", unitName: unit?.name ?? "Room unavailable", accommodation: unit?.roomOption ?? null };
-  }));
+  const enriched = await Promise.all(
+    bookings.map(async (booking) => {
+      const [property, unit] = await Promise.all([
+        prisma.property.findUnique({ where: { id: booking.propertyId }, select: { name: true } }),
+        prisma.unit.findUnique({
+          where: { id: booking.unitId },
+          select: { name: true, roomOption: true },
+        }),
+      ]);
+      return {
+        ...booking,
+        propertyName: property?.name ?? "Property unavailable",
+        unitName: unit?.name ?? "Room unavailable",
+        accommodation: unit?.roomOption ?? null,
+      };
+    }),
+  );
   res.json({ bookings: enriched });
 });
 
@@ -85,10 +98,25 @@ adminBookingsRouter.post("/confirm", async (req, res) => {
   const quote = await prisma.quote.findUnique({ where: { id: quoteId } });
   if (!quote) throw new HttpError(404, "NOT_FOUND", "Quotation not found");
   if (quote.status !== "ACCEPTED") {
-    throw new HttpError(409, "NOT_ACCEPTED", "Only accepted quotations can be confirmed as bookings");
+    throw new HttpError(
+      409,
+      "NOT_ACCEPTED",
+      "Only accepted quotations can be confirmed as bookings",
+    );
   }
-  if (quote.statusReason !== "CUSTOMER_ACCEPTED" && !(quote.customerId != null && quote.updatedById === quote.customerId && quote.acceptedAt != null)) {
-    throw new HttpError(409, "CUSTOMER_ACCEPTANCE_UNVERIFIED", "Customer acceptance must be verified before booking confirmation");
+  if (
+    quote.statusReason !== "CUSTOMER_ACCEPTED" &&
+    !(
+      quote.customerId != null &&
+      quote.updatedById === quote.customerId &&
+      quote.acceptedAt != null
+    )
+  ) {
+    throw new HttpError(
+      409,
+      "CUSTOMER_ACCEPTANCE_UNVERIFIED",
+      "Customer acceptance must be verified before booking confirmation",
+    );
   }
 
   // Same validity rule as the eligible-quotation list (validUntil on or after today).
@@ -97,7 +125,8 @@ adminBookingsRouter.post("/confirm", async (req, res) => {
   }
 
   const existing = await prisma.booking.findFirst({ where: { quoteId } });
-  if (existing) throw new HttpError(409, "ALREADY_BOOKED", "A booking already exists for this quotation");
+  if (existing)
+    throw new HttpError(409, "ALREADY_BOOKED", "A booking already exists for this quotation");
 
   const enquiry = await prisma.enquiry.findUnique({
     where: { id: quote.enquiryId },
@@ -111,7 +140,10 @@ adminBookingsRouter.post("/confirm", async (req, res) => {
     // The preflight check above is only a fast failure. The authoritative check
     // must run after the unit lock so simultaneous confirmations of one quote
     // cannot both create bookings.
-    const bookingForQuote = await tx.booking.findFirst({ where: { quoteId }, select: { id: true } });
+    const bookingForQuote = await tx.booking.findFirst({
+      where: { quoteId },
+      select: { id: true },
+    });
     if (bookingForQuote) {
       throw new HttpError(409, "ALREADY_BOOKED", "A booking already exists for this quotation");
     }
@@ -137,7 +169,7 @@ adminBookingsRouter.post("/confirm", async (req, res) => {
         checkOut: quote.checkOut,
         guests: quote.guests,
         quantity: quote.quantity,
-        pricing: quote.pricing as any,
+        pricing: asPricing(quote.pricing),
         createdById: req.authUser!.id,
       },
       select: bookingSelect,
@@ -156,7 +188,10 @@ adminBookingsRouter.post("/confirm", async (req, res) => {
 
 adminBookingsRouter.post("/:id/check-in", async (req, res) => {
   const id = objectIdSchema.parse(req.params["id"]);
-  const booking = await prisma.booking.findUnique({ where: { id }, select: { status: true, enquiryId: true } });
+  const booking = await prisma.booking.findUnique({
+    where: { id },
+    select: { status: true, enquiryId: true },
+  });
   if (!booking) throw new HttpError(404, "NOT_FOUND", "Booking not found");
   if (!canTransitionBooking(booking.status, "CHECKED_IN")) {
     throw new HttpError(409, "INVALID_TRANSITION", `Cannot check in from ${booking.status}`);
@@ -178,7 +213,10 @@ adminBookingsRouter.post("/:id/check-in", async (req, res) => {
 
 adminBookingsRouter.post("/:id/check-out", async (req, res) => {
   const id = objectIdSchema.parse(req.params["id"]);
-  const booking = await prisma.booking.findUnique({ where: { id }, select: { status: true, enquiryId: true } });
+  const booking = await prisma.booking.findUnique({
+    where: { id },
+    select: { status: true, enquiryId: true },
+  });
   if (!booking) throw new HttpError(404, "NOT_FOUND", "Booking not found");
   if (!canTransitionBooking(booking.status, "CHECKED_OUT")) {
     throw new HttpError(409, "INVALID_TRANSITION", `Cannot check out from ${booking.status}`);
@@ -224,7 +262,11 @@ adminBookingsRouter.post("/:id/cancel", async (req, res) => {
 
   await prisma.enquiry.update({
     where: { id: booking.enquiryId },
-    data: { stage: EnquiryStage.LOST, statusReason: `Booking cancelled: ${reason}`, updatedById: req.authUser!.id },
+    data: {
+      stage: EnquiryStage.LOST,
+      statusReason: `Booking cancelled: ${reason}`,
+      updatedById: req.authUser!.id,
+    },
   });
 
   res.json({ booking: updated });
@@ -236,7 +278,11 @@ adminBookingsRouter.post("/:id/extend", async (req, res) => {
 
   const booking = await prisma.booking.findUnique({ where: { id } });
   if (!booking) throw new HttpError(404, "NOT_FOUND", "Booking not found");
-  if (booking.status !== "CONFIRMED" && booking.status !== "CHECKED_IN" && booking.status !== "EXTENDED") {
+  if (
+    booking.status !== "CONFIRMED" &&
+    booking.status !== "CHECKED_IN" &&
+    booking.status !== "EXTENDED"
+  ) {
     throw new HttpError(409, "INVALID_STATUS", "Booking cannot be extended in its current state");
   }
   if (booking.updatedAt.toISOString() !== expectedUpdatedAt) {
@@ -254,9 +300,9 @@ adminBookingsRouter.post("/:id/extend", async (req, res) => {
     });
 
     const extraNights = nightsBetween(booking.checkOut, newCheckOut);
-    const nightlyPaise = (booking.pricing as any).nightlyPaise ?? 0;
+    const nightlyPaise = asPricing(booking.pricing).nightlyPaise ?? 0;
     const extraRent = nightlyPaise * extraNights * booking.quantity;
-    const oldPricing = booking.pricing as any;
+    const oldPricing = asPricing(booking.pricing);
 
     return tx.booking.update({
       where: { id },

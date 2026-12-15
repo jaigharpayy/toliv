@@ -1,10 +1,25 @@
-import { useId, useRef, useState } from 'react';
-import { Check, ChevronDown, MapPin, type LucideIcon } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { useId, useRef, useState } from "react";
+import { Check, ChevronDown, MapPin, type LucideIcon } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 
 /** Custom dropdown built on the shared Popover + Command (cmdk) primitives. Options always come from the caller. */
-export function OptionSelect({ label, options, value, onChange, placeholder = '', icon: Icon = MapPin, searchPlaceholder, emptyText = '' }: {
+export function OptionSelect({
+  label,
+  options,
+  value,
+  onChange,
+  placeholder = "",
+  icon: Icon = MapPin,
+  searchPlaceholder,
+  emptyText = "",
+}: {
   label: string;
   options: readonly string[];
   value: string;
@@ -49,10 +64,23 @@ export function OptionSelect({ label, options, value, onChange, placeholder = ''
           className="zone-select-panel"
           collisionPadding={12}
           // Without a search box, focus the list itself so arrow keys and Enter reach cmdk's key handling.
-          onOpenAutoFocus={(event) => { if (!searchPlaceholder) { event.preventDefault(); commandRef.current?.focus(); } }}
+          onOpenAutoFocus={(event) => {
+            if (!searchPlaceholder) {
+              event.preventDefault();
+              commandRef.current?.focus();
+            }
+          }}
         >
-          <Command loop ref={commandRef} tabIndex={-1} className="zone-select-command" defaultValue={value}>
-            {searchPlaceholder && <CommandInput placeholder={searchPlaceholder} aria-label={searchPlaceholder} />}
+          <Command
+            loop
+            ref={commandRef}
+            tabIndex={-1}
+            className="zone-select-command"
+            defaultValue={value}
+          >
+            {searchPlaceholder && (
+              <CommandInput placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
+            )}
             <CommandList id={listId} aria-labelledby={labelId} className="zone-select-list">
               {searchPlaceholder && <CommandEmpty>{emptyText}</CommandEmpty>}
               {options.map((option) => {
@@ -63,11 +91,19 @@ export function OptionSelect({ label, options, value, onChange, placeholder = ''
                     value={option}
                     data-current={selected || undefined}
                     className="zone-select-option"
-                    onSelect={() => { onChange(option); setOpen(false); }}
+                    onSelect={() => {
+                      onChange(option);
+                      setOpen(false);
+                    }}
                   >
                     <Icon aria-hidden />
                     <span>{option}</span>
-                    {selected && <><Check aria-hidden className="zone-select-check" /><span className="sr-only">(selected)</span></>}
+                    {selected && (
+                      <>
+                        <Check aria-hidden className="zone-select-check" />
+                        <span className="sr-only">(selected)</span>
+                      </>
+                    )}
                   </CommandItem>
                 );
               })}
@@ -80,12 +116,28 @@ export function OptionSelect({ label, options, value, onChange, placeholder = ''
 }
 
 /** Searchable zone picker used on /relocate. */
-export function ZoneSelect({ label, zones, value, onChange, placeholder }: {
+export function ZoneSelect({
+  label,
+  zones,
+  value,
+  onChange,
+  placeholder,
+}: {
   label: string;
   zones: readonly string[];
   value: string;
   onChange: (zone: string) => void;
   placeholder: string;
 }) {
-  return <OptionSelect label={label} options={zones} value={value} onChange={onChange} placeholder={placeholder} searchPlaceholder="Search zones" emptyText="No matching zone." />;
+  return (
+    <OptionSelect
+      label={label}
+      options={zones}
+      value={value}
+      onChange={onChange}
+      placeholder={placeholder}
+      searchPlaceholder="Search zones"
+      emptyText="No matching zone."
+    />
+  );
 }

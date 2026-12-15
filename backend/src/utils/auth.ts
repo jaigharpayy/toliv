@@ -14,7 +14,10 @@ const tokenPayloadSchema = z.object({
 
 export type AuthTokenPayload = z.infer<typeof tokenPayloadSchema>;
 
-export function signAuthToken(user: Pick<AuthenticatedUser, "id" | "role">, tokenVersion = 0): string {
+export function signAuthToken(
+  user: Pick<AuthenticatedUser, "id" | "role">,
+  tokenVersion = 0,
+): string {
   const env = getEnv();
   const options: SignOptions = {
     expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"],

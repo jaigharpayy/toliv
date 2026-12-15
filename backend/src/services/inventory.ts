@@ -97,7 +97,16 @@ export async function loadInventory(where: Prisma.UnitWhereInput, from: string, 
     where: { archived: false, ...where },
     include: {
       property: {
-        select: { id: true, name: true, locality: true, zone: true, status: true, archived: true, monthlyMin: true, monthlyMax: true },
+        select: {
+          id: true,
+          name: true,
+          locality: true,
+          zone: true,
+          status: true,
+          archived: true,
+          monthlyMin: true,
+          monthlyMax: true,
+        },
       },
       blocks: {
         where: { archived: false, from: { lt: windowEnd }, to: { gt: from } },

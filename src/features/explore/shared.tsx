@@ -26,12 +26,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand-logo";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   Dialog,
   DialogContent,
@@ -84,7 +79,9 @@ export function ExploreShell({ children }: { children: ReactNode }) {
   // Also close it if the viewport grows to desktop while it is open.
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 961px)");
-    const onDesktop = () => { if (desktop.matches) setMenu(false); };
+    const onDesktop = () => {
+      if (desktop.matches) setMenu(false);
+    };
     desktop.addEventListener("change", onDesktop);
     return () => desktop.removeEventListener("change", onDesktop);
   }, []);
@@ -97,18 +94,20 @@ export function ExploreShell({ children }: { children: ReactNode }) {
             <BrandLogo />
           </Link>
           <nav className="desktop-nav" aria-label="Main navigation">
-            <Button
-              asChild
-              variant="ghost"
-              className={path === "/explore" ? "nav-active" : ""}
-            >
-              <Link to="/explore"><Compass size={18} /> Discover stays</Link>
+            <Button asChild variant="ghost" className={path === "/explore" ? "nav-active" : ""}>
+              <Link to="/explore">
+                <Compass size={18} /> Discover stays
+              </Link>
             </Button>
             <Button asChild variant="ghost" className={path === "/relocate" ? "nav-active" : ""}>
-              <Link to="/relocate"><CalendarDays size={18} /> Your first 14 days</Link>
+              <Link to="/relocate">
+                <CalendarDays size={18} /> Your first 14 days
+              </Link>
             </Button>
             <Button asChild variant="ghost" className={path === "/companies" ? "nav-active" : ""}>
-              <Link to="/companies"><Building2 size={18} /> For companies</Link>
+              <Link to="/companies">
+                <Building2 size={18} /> For companies
+              </Link>
             </Button>
             <Button asChild variant="ghost">
               <Link to="/explore/for-owners">
@@ -194,120 +193,124 @@ export function ExploreShell({ children }: { children: ReactNode }) {
             </Button>
           </div>
           <Sheet open={menu} onOpenChange={setMenu}>
-            <SheetContent side="right" className="site-menu-sheet" overlayClassName="site-menu-overlay">
+            <SheetContent
+              side="right"
+              className="site-menu-sheet"
+              overlayClassName="site-menu-overlay"
+            >
               <SheetHeader>
                 <SheetTitle className="sr-only">Menu</SheetTitle>
               </SheetHeader>
               <nav id="mobile-menu" className="mobile-menu-links" aria-label="Menu">
-              <Link
-                to="/explore"
-                className="mobile-menu-link"
-                data-active={path === "/explore"}
-                aria-current={path === "/explore" ? "page" : undefined}
-                onClick={() => setMenu(false)}
-              >
-                <Compass aria-hidden="true" />
-                <span>Discover stays</span>
-              </Link>
-              <Link
-                to="/explore/search"
-                search={searchDefaults}
-                className="mobile-menu-link"
-                data-active={path === "/explore/search"}
-                aria-current={path === "/explore/search" ? "page" : undefined}
-                onClick={() => setMenu(false)}
-              >
-                <Search aria-hidden="true" />
-                <span>Search stays</span>
-              </Link>
-              <Link
-                to="/journeys/$slug"
-                params={{ slug: "relocating-employee" }}
-                className="mobile-menu-link"
-                data-active={path.startsWith("/journeys/")}
-                aria-current={path.startsWith("/journeys/") ? "page" : undefined}
-                onClick={() => setMenu(false)}
-              >
-                <Route aria-hidden="true" />
-                <span>Relocation journey</span>
-              </Link>
-              <Link
-                to="/relocate"
-                className="mobile-menu-link"
-                data-active={path === "/relocate"}
-                aria-current={path === "/relocate" ? "page" : undefined}
-                onClick={() => setMenu(false)}
-              >
-                <CalendarDays aria-hidden="true" />
-                <span>Your first 14 days</span>
-              </Link>
-              <Link
-                to="/companies"
-                className="mobile-menu-link"
-                data-active={path === "/companies"}
-                aria-current={path === "/companies" ? "page" : undefined}
-                onClick={() => setMenu(false)}
-              >
-                <Building2 aria-hidden="true" />
-                <span>For companies</span>
-              </Link>
-              <Link
-                to="/explore/for-owners"
-                className="mobile-menu-link"
-                data-active={path === "/explore/for-owners"}
-                aria-current={path === "/explore/for-owners" ? "page" : undefined}
-                onClick={() => setMenu(false)}
-              >
-                <HousePlus aria-hidden="true" />
-                <span>List your space</span>
-              </Link>
-              {sessionUser ? (
-                <>
+                <Link
+                  to="/explore"
+                  className="mobile-menu-link"
+                  data-active={path === "/explore"}
+                  aria-current={path === "/explore" ? "page" : undefined}
+                  onClick={() => setMenu(false)}
+                >
+                  <Compass aria-hidden="true" />
+                  <span>Discover stays</span>
+                </Link>
+                <Link
+                  to="/explore/search"
+                  search={searchDefaults}
+                  className="mobile-menu-link"
+                  data-active={path === "/explore/search"}
+                  aria-current={path === "/explore/search" ? "page" : undefined}
+                  onClick={() => setMenu(false)}
+                >
+                  <Search aria-hidden="true" />
+                  <span>Search stays</span>
+                </Link>
+                <Link
+                  to="/journeys/$slug"
+                  params={{ slug: "relocating-employee" }}
+                  className="mobile-menu-link"
+                  data-active={path.startsWith("/journeys/")}
+                  aria-current={path.startsWith("/journeys/") ? "page" : undefined}
+                  onClick={() => setMenu(false)}
+                >
+                  <Route aria-hidden="true" />
+                  <span>Relocation journey</span>
+                </Link>
+                <Link
+                  to="/relocate"
+                  className="mobile-menu-link"
+                  data-active={path === "/relocate"}
+                  aria-current={path === "/relocate" ? "page" : undefined}
+                  onClick={() => setMenu(false)}
+                >
+                  <CalendarDays aria-hidden="true" />
+                  <span>Your first 14 days</span>
+                </Link>
+                <Link
+                  to="/companies"
+                  className="mobile-menu-link"
+                  data-active={path === "/companies"}
+                  aria-current={path === "/companies" ? "page" : undefined}
+                  onClick={() => setMenu(false)}
+                >
+                  <Building2 aria-hidden="true" />
+                  <span>For companies</span>
+                </Link>
+                <Link
+                  to="/explore/for-owners"
+                  className="mobile-menu-link"
+                  data-active={path === "/explore/for-owners"}
+                  aria-current={path === "/explore/for-owners" ? "page" : undefined}
+                  onClick={() => setMenu(false)}
+                >
+                  <HousePlus aria-hidden="true" />
+                  <span>List your space</span>
+                </Link>
+                {sessionUser ? (
+                  <>
+                    <Link
+                      to="/account"
+                      search={{ view: "profile" }}
+                      className="mobile-menu-link"
+                      data-active={path === "/account"}
+                      aria-current={path === "/account" ? "page" : undefined}
+                      onClick={() => setMenu(false)}
+                    >
+                      <UserRound aria-hidden="true" />
+                      <span>My account</span>
+                    </Link>
+                    <Link
+                      to="/explore/trips"
+                      className="mobile-menu-link"
+                      data-active={path.includes("/trips")}
+                      aria-current={path.includes("/trips") ? "page" : undefined}
+                      onClick={() => setMenu(false)}
+                    >
+                      <BriefcaseBusiness aria-hidden="true" />
+                      <span>My trips</span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="mobile-menu-link"
+                      onClick={() => {
+                        setMenu(false);
+                        void logout();
+                      }}
+                    >
+                      <LogOut aria-hidden="true" />
+                      <span>Sign out</span>
+                    </button>
+                  </>
+                ) : (
                   <Link
-                    to="/account"
-                    search={{ view: "profile" }}
+                    to="/login"
                     className="mobile-menu-link"
-                    data-active={path === "/account"}
-                    aria-current={path === "/account" ? "page" : undefined}
+                    data-active={path === "/login"}
+                    aria-current={path === "/login" ? "page" : undefined}
                     onClick={() => setMenu(false)}
                   >
                     <UserRound aria-hidden="true" />
-                    <span>My account</span>
+                    <span>Sign in</span>
                   </Link>
-                  <Link
-                    to="/explore/trips"
-                    className="mobile-menu-link"
-                    data-active={path.includes("/trips")}
-                    aria-current={path.includes("/trips") ? "page" : undefined}
-                    onClick={() => setMenu(false)}
-                  >
-                    <BriefcaseBusiness aria-hidden="true" />
-                    <span>My trips</span>
-                  </Link>
-                  <button
-                    type="button"
-                    className="mobile-menu-link"
-                    onClick={() => {
-                      setMenu(false);
-                      void logout();
-                    }}
-                  >
-                    <LogOut aria-hidden="true" />
-                    <span>Sign out</span>
-                  </button>
-                </>
-              ) : (
-                <Link
-                  to="/login"
-                  className="mobile-menu-link"
-                  data-active={path === "/login"}
-                  aria-current={path === "/login" ? "page" : undefined}
-                  onClick={() => setMenu(false)}
-                >
-                  <UserRound aria-hidden="true" />
-                  <span>Sign in</span>
-                </Link>
-              )}
+                )}
               </nav>
             </SheetContent>
           </Sheet>
@@ -337,16 +340,24 @@ export function ExploreShell({ children }: { children: ReactNode }) {
             </a>
           </Button>
           <Button asChild variant="link">
-            <Link to="/relocate"><Route size={16} aria-hidden="true" /> Relocation</Link>
+            <Link to="/relocate">
+              <Route size={16} aria-hidden="true" /> Relocation
+            </Link>
           </Button>
           <Button asChild variant="link">
-            <Link to="/companies"><Building2 size={16} aria-hidden="true" /> For companies</Link>
+            <Link to="/companies">
+              <Building2 size={16} aria-hidden="true" /> For companies
+            </Link>
           </Button>
           <Button asChild variant="link">
-            <Link to="/explore/corporate"><UsersRound size={16} aria-hidden="true" /> Project teams</Link>
+            <Link to="/explore/corporate">
+              <UsersRound size={16} aria-hidden="true" /> Project teams
+            </Link>
           </Button>
           <Button asChild variant="link">
-            <Link to="/explore/for-owners"><HousePlus size={16} aria-hidden="true" /> For owners</Link>
+            <Link to="/explore/for-owners">
+              <HousePlus size={16} aria-hidden="true" /> For owners
+            </Link>
           </Button>
         </div>
         <p className="fine-print">
@@ -356,16 +367,22 @@ export function ExploreShell({ children }: { children: ReactNode }) {
       </footer>
       <nav className="bottom-nav" aria-label="Mobile navigation">
         <Link to="/explore" data-active={path === "/explore"}>
-          <span className="nav-icon"><Search /></span>
+          <span className="nav-icon">
+            <Search />
+          </span>
           <span>TOLIV</span>
         </Link>
         <Link to="/explore/saved" data-active={path.includes("/saved")}>
-          <span className="nav-icon"><Heart /></span>
+          <span className="nav-icon">
+            <Heart />
+          </span>
           <span>Saved</span>
         </Link>
         {sessionUser ? (
           <Link to="/explore/trips" data-active={path.includes("/trips")}>
-            <span className="nav-icon"><BriefcaseBusiness /></span>
+            <span className="nav-icon">
+              <BriefcaseBusiness />
+            </span>
             <span>Trips</span>
           </Link>
         ) : null}
@@ -374,7 +391,9 @@ export function ExploreShell({ children }: { children: ReactNode }) {
           search={sessionUser ? { view: "profile" as const } : {}}
           data-active={path === "/account" || path === "/login"}
         >
-          <span className="nav-icon"><UserRound /></span>
+          <span className="nav-icon">
+            <UserRound />
+          </span>
           <span>{sessionUser ? "Account" : "Sign in"}</span>
         </Link>
       </nav>
@@ -450,7 +469,12 @@ export function PropertyPhoto({
     </div>
   );
 }
-export function StayCard({ stay, search = searchDefaults, compare = false, onRequest }: {
+export function StayCard({
+  stay,
+  search = searchDefaults,
+  compare = false,
+  onRequest,
+}: {
   stay: Stay;
   search?: SearchValues;
   /** Show the compare toggle. Hidden by default on customer cards; pass true to reactivate. */
@@ -461,10 +485,10 @@ export function StayCard({ stay, search = searchDefaults, compare = false, onReq
   const { state, toggleSaved, toggleCompare } = useDemo();
   const saved = state.saved.includes(stay.id),
     compared = state.compare.includes(stay.id);
-  const monthlyPrice = stay.monthlyBand &&
-    stay.monthlyBand.every((price) => Number.isFinite(price) && price >= 0)
-    ? { min: stay.monthlyBand[0], max: stay.monthlyBand[1] }
-    : null;
+  const monthlyPrice =
+    stay.monthlyBand && stay.monthlyBand.every((price) => Number.isFinite(price) && price >= 0)
+      ? { min: stay.monthlyBand[0], max: stay.monthlyBand[1] }
+      : null;
   return (
     <article className="stay-card">
       <div className="stay-photo">
@@ -488,7 +512,12 @@ export function StayCard({ stay, search = searchDefaults, compare = false, onReq
       </div>
       <div className="stay-card-body">
         <div className="stay-card-content">
-          <Link className="stay-title" to="/explore/stay/$id" params={{ id: stay.id }} search={search}>
+          <Link
+            className="stay-title"
+            to="/explore/stay/$id"
+            params={{ id: stay.id }}
+            search={search}
+          >
             {stay.name}
           </Link>
           <div className="stay-location">
@@ -516,17 +545,19 @@ export function StayCard({ stay, search = searchDefaults, compare = false, onReq
           ) : (
             <RequestStayButton href={contactLink(stay, search)} />
           )}
-          {compare && <Button
-            variant="outline"
-            size="icon"
-            aria-label={`${compared ? "Remove from" : "Add to"} compare ${stay.name}`}
-            title="Compare stay"
-            disabled={state.compare.length >= 3 && !compared}
-            onClick={() => toggleCompare(stay.id)}
-            className={`compare-button ${compared ? "text-primary border-primary" : ""}`}
-          >
-            <ArrowLeftRight />
-          </Button>}
+          {compare && (
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={`${compared ? "Remove from" : "Add to"} compare ${stay.name}`}
+              title="Compare stay"
+              disabled={state.compare.length >= 3 && !compared}
+              onClick={() => toggleCompare(stay.id)}
+              className={`compare-button ${compared ? "text-primary border-primary" : ""}`}
+            >
+              <ArrowLeftRight />
+            </Button>
+          )}
         </div>
       </div>
     </article>

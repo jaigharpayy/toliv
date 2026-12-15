@@ -31,7 +31,14 @@ export interface UnitBlock {
 export interface InventoryUnit {
   id: string;
   propertyId: string;
-  property: { id: string; name: string; locality: string; zone: string; monthlyMin?: number | null; monthlyMax?: number | null };
+  property: {
+    id: string;
+    name: string;
+    locality: string;
+    zone: string;
+    monthlyMin?: number | null;
+    monthlyMax?: number | null;
+  };
   name: string;
   roomOption: RoomOption;
   kind: UnitKind;

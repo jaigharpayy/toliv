@@ -121,18 +121,25 @@ adminUsersRouter.get("/", async (req, res) => {
     ...(invitation === "accepted" ? { invitation: { is: { acceptedAt: { not: null } } } } : {}),
     ...(invitation === "none" ? { invitation: { is: null } } : {}),
   };
-  const [total, rows] = await Promise.all([prisma.user.count({ where }), prisma.user.findMany({
-    where,
-    select: publicUserSelect,
-    orderBy: { createdAt: "desc" },
-    skip: (page - 1) * pageSize,
-    take: pageSize,
-  })]);
+  const [total, rows] = await Promise.all([
+    prisma.user.count({ where }),
+    prisma.user.findMany({
+      where,
+      select: publicUserSelect,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ]);
   const owners = await ownedPropertyIds(
     rows.filter((r) => r.role === Role.PROPERTY_OWNER).map((r) => r.id),
   );
   res.status(200).json({
-    users: rows.map((row) => ({ ...formatUser(row), propertyIds: owners.get(row.id) ?? [] })), total, page, pageSize, pages: Math.max(1, Math.ceil(total / pageSize)),
+    users: rows.map((row) => ({ ...formatUser(row), propertyIds: owners.get(row.id) ?? [] })),
+    total,
+    page,
+    pageSize,
+    pages: Math.max(1, Math.ceil(total / pageSize)),
   });
 });
 

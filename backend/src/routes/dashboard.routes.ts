@@ -1,10 +1,16 @@
+import { asPricing } from "../schemas/quote.schema.js";
 import { Role } from "@prisma/client";
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
 import { summarizeInvoice } from "../services/finance.js";
 import { requireAuth, requireOwnerPermission, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
-import { buildDrilldown, buildSummary, isMetricId, loadSnapshot } from "../services/admin-dashboard.js";
+import {
+  buildDrilldown,
+  buildSummary,
+  isMetricId,
+  loadSnapshot,
+} from "../services/admin-dashboard.js";
 import { z } from "zod";
 import { todayIso } from "../utils/dates.js";
 
@@ -46,24 +52,47 @@ ownerDashboardRouter.get("/", async (req, res) => {
   const [unitCount, totalCapacity, bookings, upcomingCheckIns, upcomingCheckOuts, invoices] =
     await Promise.all([
       prisma.unit.count({ where: { propertyId: { in: propertyIds }, archived: false } }),
-      prisma.unit.aggregate({ where: { propertyId: { in: propertyIds }, archived: false, isActive: true }, _sum: { capacity: true } }),
+      prisma.unit.aggregate({
+        where: { propertyId: { in: propertyIds }, archived: false, isActive: true },
+        _sum: { capacity: true },
+      }),
       prisma.booking.findMany({
-        where: { propertyId: { in: propertyIds }, status: { in: ["CONFIRMED", "CHECKED_IN", "EXTENDED"] } },
+        where: {
+          propertyId: { in: propertyIds },
+          status: { in: ["CONFIRMED", "CHECKED_IN", "EXTENDED"] },
+        },
         select: { quantity: true, checkIn: true, checkOut: true, status: true },
       }),
-      prisma.booking.count({ where: { propertyId: { in: propertyIds }, status: { in: ["CONFIRMED", "EXTENDED"] }, checkIn: today } }),
-      prisma.booking.count({ where: { propertyId: { in: propertyIds }, status: "CHECKED_IN", checkOut: today } }),
-      prisma.invoice.findMany({ where: { propertyId: { in: propertyIds }, status: { not: "CANCELLED" } }, select: { id: true, pricing: true, paidPaise: true, refundedPaise: true } }),
+      prisma.booking.count({
+        where: {
+          propertyId: { in: propertyIds },
+          status: { in: ["CONFIRMED", "EXTENDED"] },
+          checkIn: today,
+        },
+      }),
+      prisma.booking.count({
+        where: { propertyId: { in: propertyIds }, status: "CHECKED_IN", checkOut: today },
+      }),
+      prisma.invoice.findMany({
+        where: { propertyId: { in: propertyIds }, status: { not: "CANCELLED" } },
+        select: { id: true, pricing: true, paidPaise: true, refundedPaise: true },
+      }),
     ]);
 
   const capacity = totalCapacity._sum.capacity ?? 0;
   const occupied = bookings
     .filter((b) => b.checkIn <= today && b.checkOut > today)
     .reduce((s, b) => s + b.quantity, 0);
-  const ownerEntries = await prisma.ledgerEntry.findMany({ where: { invoiceId: { in: invoices.map((invoice) => invoice.id) } }, select: { invoiceId: true, type: true, amountPaise: true, notes: true } });
+  const ownerEntries = await prisma.ledgerEntry.findMany({
+    where: { invoiceId: { in: invoices.map((invoice) => invoice.id) } },
+    select: { invoiceId: true, type: true, amountPaise: true, notes: true },
+  });
   const ownerGrouped = new Map<string, typeof ownerEntries>();
-  for (const entry of ownerEntries) ownerGrouped.set(entry.invoiceId, [...(ownerGrouped.get(entry.invoiceId) ?? []), entry]);
-  const ownerSummaries = invoices.map((invoice) => summarizeInvoice(invoice, ownerGrouped.get(invoice.id) ?? []));
+  for (const entry of ownerEntries)
+    ownerGrouped.set(entry.invoiceId, [...(ownerGrouped.get(entry.invoiceId) ?? []), entry]);
+  const ownerSummaries = invoices.map((invoice) =>
+    summarizeInvoice(invoice, ownerGrouped.get(invoice.id) ?? []),
+  );
 
   // Booking and finance figures follow the owner's bookings/invoices permissions.
   const canBookings = req.authUser!.permissions.includes("bookings.read");
@@ -74,13 +103,25 @@ ownerDashboardRouter.get("/", async (req, res) => {
     totalCapacity: capacity,
     occupiedCapacity: canBookings ? occupied : null,
     availableCapacity: canBookings ? Math.max(0, capacity - occupied) : null,
-    occupancyPercent: canBookings ? (capacity > 0 ? Math.round((occupied / capacity) * 100) : 0) : null,
+    occupancyPercent: canBookings
+      ? capacity > 0
+        ? Math.round((occupied / capacity) * 100)
+        : 0
+      : null,
     activeBookings: canBookings ? bookings.length : null,
     upcomingCheckIns: canBookings ? upcomingCheckIns : null,
     upcomingCheckOuts: canBookings ? upcomingCheckOuts : null,
-    invoicedPaise: canFinance ? invoices.reduce((sum, invoice) => sum + ((invoice.pricing as any)?.grandTotal ?? 0), 0) : null,
-    collectedPaise: canFinance ? ownerSummaries.reduce((sum, summary) => sum + summary.grossCollectedPaise, 0) : null,
-    refundedPaise: canFinance ? ownerSummaries.reduce((sum, summary) => sum + summary.refundedPaise, 0) : null,
-    outstandingPaise: canFinance ? ownerSummaries.reduce((sum, summary) => sum + summary.outstandingPaise, 0) : null,
+    invoicedPaise: canFinance
+      ? invoices.reduce((sum, invoice) => sum + (asPricing(invoice.pricing).grandTotal ?? 0), 0)
+      : null,
+    collectedPaise: canFinance
+      ? ownerSummaries.reduce((sum, summary) => sum + summary.grossCollectedPaise, 0)
+      : null,
+    refundedPaise: canFinance
+      ? ownerSummaries.reduce((sum, summary) => sum + summary.refundedPaise, 0)
+      : null,
+    outstandingPaise: canFinance
+      ? ownerSummaries.reduce((sum, summary) => sum + summary.outstandingPaise, 0)
+      : null,
   });
 });

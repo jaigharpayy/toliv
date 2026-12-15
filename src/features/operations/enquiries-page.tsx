@@ -26,12 +26,7 @@ import {
   STAGE_LABELS,
   type EnquiryStage,
 } from "@/features/enquiries/api";
-import {
-  fetchAssignees,
-  fetchEnquiries,
-  updateEnquiry,
-  type AdminEnquiry,
-} from "./api";
+import { fetchAssignees, fetchEnquiries, updateEnquiry, type AdminEnquiry } from "./api";
 import {
   Chip,
   DetailSection,
@@ -68,7 +63,8 @@ const STAGE_TONE: Record<EnquiryStage, Tone> = {
 const FINISHED: EnquiryStage[] = ["LOST", "CHECKED_OUT"];
 const CONVERTED: EnquiryStage[] = ["CONFIRMED", "CHECKED_IN", "CHECKED_OUT"];
 const isOpen = (e: AdminEnquiry) => !FINISHED.includes(e.stage);
-const followUpDue = (e: AdminEnquiry, today: string) => isOpen(e) && !!e.followUpAt && e.followUpAt <= today;
+const followUpDue = (e: AdminEnquiry, today: string) =>
+  isOpen(e) && !!e.followUpAt && e.followUpAt <= today;
 const assigneeName = (e: AdminEnquiry) =>
   e.assignedTo ? (e.assignedTo.name ?? e.assignedTo.email) : "Unassigned";
 const placeOf = (e: AdminEnquiry) => e.property?.name ?? e.preferredArea ?? "No area given";
@@ -109,10 +105,16 @@ export function EnquiriesManager({
   const open = all.find((e) => e.id === openId) ?? null;
   const propertyOptions = useMemo(
     () => [
-      ...Array.from(new Map(all.filter((e) => e.property).map((e) => [e.property!.id, e.property!.name])).entries())
+      ...Array.from(
+        new Map(
+          all.filter((e) => e.property).map((e) => [e.property!.id, e.property!.name]),
+        ).entries(),
+      )
         .map(([value, label]) => ({ value, label }))
         .sort((a, b) => a.label.localeCompare(b.label)),
-      ...(all.some((e) => !e.property) ? [{ value: "__none__", label: "No specific property" }] : []),
+      ...(all.some((e) => !e.property)
+        ? [{ value: "__none__", label: "No specific property" }]
+        : []),
     ],
     [enquiries.data],
   );
@@ -125,27 +127,106 @@ export function EnquiriesManager({
   ];
   const text = (e: AdminEnquiry) =>
     `${e.guestName} ${e.guestPhone} ${e.guestEmail ?? ""} ${e.preferredArea ?? ""} ${e.property?.name ?? ""} ${e.purpose ?? ""}`.toLowerCase();
-  const filtered = all.filter((e) =>
-    (!stage || e.stage === stage) &&
-    (!assigned || (assigned === "unassigned" ? !e.assignedToId : e.assignedToId === assigned)) &&
-    (!followUp ||
-      (followUp === "due" && followUpDue(e, today)) ||
-      (followUp === "upcoming" && !!e.followUpAt && e.followUpAt > today) ||
-      (followUp === "none" && !e.followUpAt)) &&
-    (!property || (property === "__none__" ? !e.property : e.property?.id === property)) &&
-    (!search.trim() || text(e).includes(search.trim().toLowerCase())),
+  const filtered = all.filter(
+    (e) =>
+      (!stage || e.stage === stage) &&
+      (!assigned || (assigned === "unassigned" ? !e.assignedToId : e.assignedToId === assigned)) &&
+      (!followUp ||
+        (followUp === "due" && followUpDue(e, today)) ||
+        (followUp === "upcoming" && !!e.followUpAt && e.followUpAt > today) ||
+        (followUp === "none" && !e.followUpAt)) &&
+      (!property || (property === "__none__" ? !e.property : e.property?.id === property)) &&
+      (!search.trim() || text(e).includes(search.trim().toLowerCase())),
   );
   const filtersActive = Boolean(search.trim() || stage || assigned || followUp || property);
   const canQuote = (e: AdminEnquiry) => Boolean(quotePath) && isOpen(e);
 
   const columns: Column<AdminEnquiry>[] = [
-    { key: "customer", label: "Customer", text: (e) => e.guestName, render: (e) => <><strong>{e.guestName}</strong><small>{humanize(e.channel)}{e.customerId ? " · account" : ""}</small></> },
-    { key: "contact", label: "Contact", text: (e) => `${e.guestPhone} ${e.guestEmail ?? ""}`, render: (e) => <><strong>{e.guestPhone}</strong><small>{e.guestEmail ?? "No email"}</small></> },
-    { key: "property", label: "Property / area", text: placeOf, render: (e) => <><strong>{placeOf(e)}</strong><small>{e.property?.locality ?? (e.property ? "" : "Area preference")}</small></> },
-    { key: "stay", label: "Requirement", text: (e) => `${e.checkIn ?? ""} ${e.checkOut ?? ""}`, render: (e) => <><strong>{e.checkIn && e.checkOut ? `${fmtDate(e.checkIn)} → ${fmtDate(e.checkOut)}` : "Dates flexible"}</strong><small>{e.guests} guest(s){e.roomOption ? ` · ${ROOM_OPTION_LABELS[e.roomOption]}` : ""}</small></> },
-    { key: "assigned", label: "Assigned", text: assigneeName, render: (e) => e.assignedTo ? assigneeName(e) : <Chip tone="muted">Unassigned</Chip> },
-    { key: "followup", label: "Follow-up", text: (e) => e.followUpAt ?? "", render: (e) => e.followUpAt ? <><strong>{fmtDate(e.followUpAt)}</strong>{followUpDue(e, today) ? <Chip tone="warning">Due</Chip> : <small>{e.followUpAt > today ? "Scheduled" : e.followUpAt === today ? "Today" : "Past"}</small>}</> : "—" },
-    { key: "stage", label: "Stage", text: (e) => STAGE_LABELS[e.stage], render: (e) => <StageChip stage={e.stage} /> },
+    {
+      key: "customer",
+      label: "Customer",
+      text: (e) => e.guestName,
+      render: (e) => (
+        <>
+          <strong>{e.guestName}</strong>
+          <small>
+            {humanize(e.channel)}
+            {e.customerId ? " · account" : ""}
+          </small>
+        </>
+      ),
+    },
+    {
+      key: "contact",
+      label: "Contact",
+      text: (e) => `${e.guestPhone} ${e.guestEmail ?? ""}`,
+      render: (e) => (
+        <>
+          <strong>{e.guestPhone}</strong>
+          <small>{e.guestEmail ?? "No email"}</small>
+        </>
+      ),
+    },
+    {
+      key: "property",
+      label: "Property / area",
+      text: placeOf,
+      render: (e) => (
+        <>
+          <strong>{placeOf(e)}</strong>
+          <small>{e.property?.locality ?? (e.property ? "" : "Area preference")}</small>
+        </>
+      ),
+    },
+    {
+      key: "stay",
+      label: "Requirement",
+      text: (e) => `${e.checkIn ?? ""} ${e.checkOut ?? ""}`,
+      render: (e) => (
+        <>
+          <strong>
+            {e.checkIn && e.checkOut
+              ? `${fmtDate(e.checkIn)} → ${fmtDate(e.checkOut)}`
+              : "Dates flexible"}
+          </strong>
+          <small>
+            {e.guests} guest(s){e.roomOption ? ` · ${ROOM_OPTION_LABELS[e.roomOption]}` : ""}
+          </small>
+        </>
+      ),
+    },
+    {
+      key: "assigned",
+      label: "Assigned",
+      text: assigneeName,
+      render: (e) => (e.assignedTo ? assigneeName(e) : <Chip tone="muted">Unassigned</Chip>),
+    },
+    {
+      key: "followup",
+      label: "Follow-up",
+      text: (e) => e.followUpAt ?? "",
+      render: (e) =>
+        e.followUpAt ? (
+          <>
+            <strong>{fmtDate(e.followUpAt)}</strong>
+            {followUpDue(e, today) ? (
+              <Chip tone="warning">Due</Chip>
+            ) : (
+              <small>
+                {e.followUpAt > today ? "Scheduled" : e.followUpAt === today ? "Today" : "Past"}
+              </small>
+            )}
+          </>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      key: "stage",
+      label: "Stage",
+      text: (e) => STAGE_LABELS[e.stage],
+      render: (e) => <StageChip stage={e.stage} />,
+    },
   ];
   const tableColumns: Column<AdminEnquiry>[] = [
     ...columns,
@@ -154,12 +235,25 @@ export function EnquiriesManager({
       label: "Actions",
       render: (e) => (
         <RowActions>
-          <IconAction title={canWrite ? `Manage enquiry from ${e.guestName}` : `View enquiry from ${e.guestName}`} onClick={() => setOpenId(e.id)}>
+          <IconAction
+            title={
+              canWrite ? `Manage enquiry from ${e.guestName}` : `View enquiry from ${e.guestName}`
+            }
+            onClick={() => setOpenId(e.id)}
+          >
             {canWrite ? <Pencil /> : <Eye />}
           </IconAction>
           {canQuote(e) && (
-            <Button asChild variant="ghost" size="icon" title="Create quotation" aria-label={`Create quotation for ${e.guestName}`}>
-              <a href={`${quotePath}?enquiry=${e.id}`}><FilePlus2 /></a>
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              title="Create quotation"
+              aria-label={`Create quotation for ${e.guestName}`}
+            >
+              <a href={`${quotePath}?enquiry=${e.id}`}>
+                <FilePlus2 />
+              </a>
             </Button>
           )}
         </RowActions>
@@ -168,13 +262,55 @@ export function EnquiriesManager({
   ];
 
   const kpis: Kpi<AdminEnquiry>[] = [
-    { id: "all", label: "All enquiries", icon: Inbox, description: "Every non-archived enquiry.", rows: all },
-    { id: "new", label: "New", icon: Sparkles, description: "Enquiries in the New stage.", rows: all.filter((e) => e.stage === "NEW") },
-    { id: "due", label: "Follow-up due", icon: BellRing, description: "Open enquiries with a follow-up date today or earlier.", rows: all.filter((e) => followUpDue(e, today)) },
-    { id: "unassigned", label: "Unassigned", icon: UserX, description: "Open enquiries without an assigned team member.", rows: all.filter((e) => isOpen(e) && !e.assignedToId) },
-    { id: "quote", label: "Quote stage", icon: ClipboardList, description: "Enquiries with a quotation in progress.", rows: all.filter((e) => e.stage === "QUOTE") },
-    { id: "converted", label: "Converted", icon: BadgeCheck, description: "Enquiries that became bookings (confirmed, checked in or checked out).", rows: all.filter((e) => CONVERTED.includes(e.stage)) },
-    { id: "closed", label: "Closed", icon: CircleX, description: "Enquiries closed as lost.", rows: all.filter((e) => e.stage === "LOST") },
+    {
+      id: "all",
+      label: "All enquiries",
+      icon: Inbox,
+      description: "Every non-archived enquiry.",
+      rows: all,
+    },
+    {
+      id: "new",
+      label: "New",
+      icon: Sparkles,
+      description: "Enquiries in the New stage.",
+      rows: all.filter((e) => e.stage === "NEW"),
+    },
+    {
+      id: "due",
+      label: "Follow-up due",
+      icon: BellRing,
+      description: "Open enquiries with a follow-up date today or earlier.",
+      rows: all.filter((e) => followUpDue(e, today)),
+    },
+    {
+      id: "unassigned",
+      label: "Unassigned",
+      icon: UserX,
+      description: "Open enquiries without an assigned team member.",
+      rows: all.filter((e) => isOpen(e) && !e.assignedToId),
+    },
+    {
+      id: "quote",
+      label: "Quote stage",
+      icon: ClipboardList,
+      description: "Enquiries with a quotation in progress.",
+      rows: all.filter((e) => e.stage === "QUOTE"),
+    },
+    {
+      id: "converted",
+      label: "Converted",
+      icon: BadgeCheck,
+      description: "Enquiries that became bookings (confirmed, checked in or checked out).",
+      rows: all.filter((e) => CONVERTED.includes(e.stage)),
+    },
+    {
+      id: "closed",
+      label: "Closed",
+      icon: CircleX,
+      description: "Enquiries closed as lost.",
+      rows: all.filter((e) => e.stage === "LOST"),
+    },
   ];
 
   return (
@@ -197,19 +333,57 @@ export function EnquiriesManager({
             onSearch={setSearch}
             placeholder="Name, phone, email, area or property"
             active={filtersActive}
-            onClear={() => { setSearch(""); setStage(""); setAssigned(""); setFollowUp(""); setProperty(""); }}
+            onClear={() => {
+              setSearch("");
+              setStage("");
+              setAssigned("");
+              setFollowUp("");
+              setProperty("");
+            }}
             onRefresh={() => void enquiries.refetch()}
             refreshing={enquiries.isFetching}
             shown={filtered.length}
             total={all.length}
             noun="enquiries"
           >
-            <OpsSelect label="Stage" allLabel="All stages" value={stage} onChange={setStage} options={ENQUIRY_STAGES.map((s) => ({ value: s, label: STAGE_LABELS[s] }))} />
-            <OpsSelect label="Assigned" allLabel="Anyone" value={assigned} onChange={setAssigned} options={assigneeOptions} />
-            <OpsSelect label="Follow-up" allLabel="Any follow-up" value={followUp} onChange={setFollowUp} options={[{ value: "due", label: "Due (today or earlier)" }, { value: "upcoming", label: "Scheduled later" }, { value: "none", label: "Not scheduled" }]} />
-            <OpsSelect label="Property" allLabel="All properties" value={property} onChange={setProperty} options={propertyOptions} />
+            <OpsSelect
+              label="Stage"
+              allLabel="All stages"
+              value={stage}
+              onChange={setStage}
+              options={ENQUIRY_STAGES.map((s) => ({ value: s, label: STAGE_LABELS[s] }))}
+            />
+            <OpsSelect
+              label="Assigned"
+              allLabel="Anyone"
+              value={assigned}
+              onChange={setAssigned}
+              options={assigneeOptions}
+            />
+            <OpsSelect
+              label="Follow-up"
+              allLabel="Any follow-up"
+              value={followUp}
+              onChange={setFollowUp}
+              options={[
+                { value: "due", label: "Due (today or earlier)" },
+                { value: "upcoming", label: "Scheduled later" },
+                { value: "none", label: "Not scheduled" },
+              ]}
+            />
+            <OpsSelect
+              label="Property"
+              allLabel="All properties"
+              value={property}
+              onChange={setProperty}
+              options={propertyOptions}
+            />
           </FilterBar>
-          {enquiries.isError && <div className="ops-x-alert" role="alert"><span>Refresh failed: {enquiries.error.message}</span></div>}
+          {enquiries.isError && (
+            <div className="ops-x-alert" role="alert">
+              <span>Refresh failed: {enquiries.error.message}</span>
+            </div>
+          )}
           <OpsTable
             label="Enquiries"
             columns={tableColumns}
@@ -278,49 +452,105 @@ function EnquiryEditor({
       icon={MessageSquareText}
       title={`Enquiry · ${enquiry.guestName}`}
       description={`${humanize(enquiry.channel)} · received ${fmtDate(enquiry.createdAt, true)}`}
-      footer={<>
-        {mutation.isSuccess && <span role="status" className="ops-x-count">Saved.</span>}
-        {quoteHref && (
-          <Button asChild variant="outline">
-            <a href={quoteHref}><FilePlus2 size={16} /> Create quotation</a>
+      footer={
+        <>
+          {mutation.isSuccess && (
+            <span role="status" className="ops-x-count">
+              Saved.
+            </span>
+          )}
+          {quoteHref && (
+            <Button asChild variant="outline">
+              <a href={quoteHref}>
+                <FilePlus2 size={16} /> Create quotation
+              </a>
+            </Button>
+          )}
+          <Button variant="outline" onClick={onClose}>
+            Close
           </Button>
-        )}
-        <Button variant="outline" onClick={onClose}>Close</Button>
-        {canWrite && (
-          <Button type="submit" form={formId} disabled={mutation.isPending}>
-            {mutation.isPending ? "Saving…" : "Save changes"}
-          </Button>
-        )}
-      </>}
+          {canWrite && (
+            <Button type="submit" form={formId} disabled={mutation.isPending}>
+              {mutation.isPending ? "Saving…" : "Save changes"}
+            </Button>
+          )}
+        </>
+      }
     >
-      <SummaryCards items={[
-        { icon: ClipboardList, label: "Stage", value: <StageChip stage={enquiry.stage} />, text: true },
-        { icon: User, label: "Assigned", value: assigneeName(enquiry), text: true },
-        { icon: CalendarClock, label: "Follow-up", value: enquiry.followUpAt ? `${fmtDate(enquiry.followUpAt)}${followUpDue(enquiry, today) ? " · due" : ""}` : "Not scheduled", text: true },
-      ]} />
+      <SummaryCards
+        items={[
+          {
+            icon: ClipboardList,
+            label: "Stage",
+            value: <StageChip stage={enquiry.stage} />,
+            text: true,
+          },
+          { icon: User, label: "Assigned", value: assigneeName(enquiry), text: true },
+          {
+            icon: CalendarClock,
+            label: "Follow-up",
+            value: enquiry.followUpAt
+              ? `${fmtDate(enquiry.followUpAt)}${followUpDue(enquiry, today) ? " · due" : ""}`
+              : "Not scheduled",
+            text: true,
+          },
+        ]}
+      />
       <div className="ops-x-sections">
-        <DetailSection title="Customer" icon={User} rows={[
-          ["Name", enquiry.guestName],
-          ["Phone", enquiry.guestPhone],
-          ["Email", enquiry.guestEmail ?? "—"],
-          ["Customer account", enquiry.customerId ? "Linked" : "Not linked"],
-          ["Contact consent", humanize(enquiry.consent)],
-        ]} />
-        <DetailSection title="Stay requirement" icon={BedDouble} rows={[
-          ["Property", enquiry.property ? `${enquiry.property.name} · ${enquiry.property.locality}` : "No specific property"],
-          ["Preferred area", enquiry.preferredArea ?? "—"],
-          ["Dates", enquiry.checkIn && enquiry.checkOut ? `${fmtDate(enquiry.checkIn)} → ${fmtDate(enquiry.checkOut)}` : "Flexible"],
-          ["Guests", enquiry.guests],
-          ["Room preference", enquiry.roomOption ? ROOM_OPTION_LABELS[enquiry.roomOption] : "Any"],
-          enquiry.purpose ? ["Purpose", enquiry.purpose] : null,
-        ]} />
+        <DetailSection
+          title="Customer"
+          icon={User}
+          rows={[
+            ["Name", enquiry.guestName],
+            ["Phone", enquiry.guestPhone],
+            ["Email", enquiry.guestEmail ?? "—"],
+            ["Customer account", enquiry.customerId ? "Linked" : "Not linked"],
+            ["Contact consent", humanize(enquiry.consent)],
+          ]}
+        />
+        <DetailSection
+          title="Stay requirement"
+          icon={BedDouble}
+          rows={[
+            [
+              "Property",
+              enquiry.property
+                ? `${enquiry.property.name} · ${enquiry.property.locality}`
+                : "No specific property",
+            ],
+            ["Preferred area", enquiry.preferredArea ?? "—"],
+            [
+              "Dates",
+              enquiry.checkIn && enquiry.checkOut
+                ? `${fmtDate(enquiry.checkIn)} → ${fmtDate(enquiry.checkOut)}`
+                : "Flexible",
+            ],
+            ["Guests", enquiry.guests],
+            [
+              "Room preference",
+              enquiry.roomOption ? ROOM_OPTION_LABELS[enquiry.roomOption] : "Any",
+            ],
+            enquiry.purpose ? ["Purpose", enquiry.purpose] : null,
+          ]}
+        />
       </div>
       {(enquiry.notes || enquiry.followUpNote || enquiry.statusReason) && (
-        <DetailSection title="Notes" icon={MessageSquareText} rows={[
-          enquiry.notes ? ["Enquiry notes", <span key="n" className="whitespace-pre-line">{enquiry.notes}</span>] : null,
-          enquiry.followUpNote ? ["Follow-up note", enquiry.followUpNote] : null,
-          enquiry.statusReason ? ["Status reason", enquiry.statusReason] : null,
-        ]} />
+        <DetailSection
+          title="Notes"
+          icon={MessageSquareText}
+          rows={[
+            enquiry.notes
+              ? [
+                  "Enquiry notes",
+                  <span key="n" className="whitespace-pre-line">
+                    {enquiry.notes}
+                  </span>,
+                ]
+              : null,
+            enquiry.followUpNote ? ["Follow-up note", enquiry.followUpNote] : null,
+            enquiry.statusReason ? ["Status reason", enquiry.statusReason] : null,
+          ]}
+        />
       )}
       {canWrite ? (
         <form
@@ -344,7 +574,10 @@ function EnquiryEditor({
             label="Assigned to"
             value={assignedToId || "__none__"}
             onChange={(v) => setAssignedToId(v === "__none__" ? "" : v)}
-            options={[{ value: "__none__", label: "Unassigned" }, ...assignees.map((a) => ({ value: a.id, label: a.name ?? a.email }))]}
+            options={[
+              { value: "__none__", label: "Unassigned" },
+              ...assignees.map((a) => ({ value: a.id, label: a.name ?? a.email })),
+            ]}
           />
           <FormField label="Follow-up date">
             <Input type="date" value={followUpAt} onChange={(e) => setFollowUpAt(e.target.value)} />
@@ -354,10 +587,18 @@ function EnquiryEditor({
             label="Guest consent"
             value={consent}
             onChange={(v) => setConsent(v as typeof consent)}
-            options={[{ value: "UNKNOWN", label: "Unknown" }, { value: "RECORDED", label: "Recorded" }, { value: "DECLINED", label: "Declined" }]}
+            options={[
+              { value: "UNKNOWN", label: "Unknown" },
+              { value: "RECORDED", label: "Recorded" },
+              { value: "DECLINED", label: "Declined" },
+            ]}
           />
           <FormField label="Follow-up note" wide>
-            <Textarea rows={2} value={followUpNote} onChange={(e) => setFollowUpNote(e.target.value)} />
+            <Textarea
+              rows={2}
+              value={followUpNote}
+              onChange={(e) => setFollowUpNote(e.target.value)}
+            />
           </FormField>
           {(stage === "LOST" || enquiry.statusReason) && (
             <FormField label={`Reason${stage === "LOST" ? " (required to close)" : ""}`} wide>
@@ -365,10 +606,15 @@ function EnquiryEditor({
             </FormField>
           )}
           {next.length === 1 && (
-            <p className="ops-x-note is-wide">Stage {STAGE_LABELS[enquiry.stage]} is managed by quotations and bookings; it cannot be changed here.</p>
+            <p className="ops-x-note is-wide">
+              Stage {STAGE_LABELS[enquiry.stage]} is managed by quotations and bookings; it cannot
+              be changed here.
+            </p>
           )}
           {mutation.isError && (
-            <p role="alert" className="ops-x-alert is-wide">{mutation.error.message}</p>
+            <p role="alert" className="ops-x-alert is-wide">
+              {mutation.error.message}
+            </p>
           )}
         </form>
       ) : (

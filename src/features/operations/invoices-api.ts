@@ -26,7 +26,13 @@ export interface Invoice {
   unpaidDepositPaise?: number;
   depositLiabilityPaise?: number;
   collectedDepositPaise?: number;
-  entries?: Array<{ type: LedgerType; amountPaise: number; createdAt: string; refundType: "CHARGE" | "SECURITY_DEPOSIT" | null; reason: string | null }>;
+  entries?: Array<{
+    type: LedgerType;
+    amountPaise: number;
+    createdAt: string;
+    refundType: "CHARGE" | "SECURITY_DEPOSIT" | null;
+    reason: string | null;
+  }>;
   createdById: string;
   createdAt: string;
   updatedAt: string;
@@ -49,7 +55,11 @@ export function paymentIdempotencyKey() {
   return `manual-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-export function fetchInvoices(filters?: { bookingId?: string; propertyId?: string; status?: string }) {
+export function fetchInvoices(filters?: {
+  bookingId?: string;
+  propertyId?: string;
+  status?: string;
+}) {
   const query = new URLSearchParams();
   if (filters?.bookingId) query.set("bookingId", filters.bookingId);
   if (filters?.propertyId) query.set("propertyId", filters.propertyId);
@@ -114,5 +124,13 @@ export function fetchCustomerInvoices() {
 }
 
 export function fetchOwnerInvoices() {
-  return apiJson<{ invoices: Invoice[]; totals: { invoicedPaise: number; collectedPaise: number; refundedPaise: number; outstandingPaise: number } }>("/api/owner/invoices");
+  return apiJson<{
+    invoices: Invoice[];
+    totals: {
+      invoicedPaise: number;
+      collectedPaise: number;
+      refundedPaise: number;
+      outstandingPaise: number;
+    };
+  }>("/api/owner/invoices");
 }

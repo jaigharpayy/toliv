@@ -64,7 +64,12 @@ authRouter.get("/me", requireAuth, async (req, res) => {
 authRouter.patch("/me", requireAuth, async (req, res) => {
   const input = updateProfileSchema.parse(req.body);
   const monthly = input.monthlyBudget === undefined ? undefined : Number(input.monthlyBudget);
-  const dailyBudget = monthly === undefined ? undefined : Number.isFinite(monthly) && monthly >= 0 ? (monthly / 30).toFixed(2) : null;
+  const dailyBudget =
+    monthly === undefined
+      ? undefined
+      : Number.isFinite(monthly) && monthly >= 0
+        ? (monthly / 30).toFixed(2)
+        : null;
   const row = await prisma.user.update({
     where: { id: req.authUser!.id },
     data: {

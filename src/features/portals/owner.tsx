@@ -31,10 +31,26 @@ interface OwnerProperty {
 }
 
 const ownerNav: PortalNavItem[] = [
-  { to: "/owner", label: "My properties", icon: Building2, exact: true, permission: "properties.read" },
-  { to: "/owner/inventory", label: "Rooms & availability", icon: CalendarDays, permission: "inventory.read" },
+  {
+    to: "/owner",
+    label: "My properties",
+    icon: Building2,
+    exact: true,
+    permission: "properties.read",
+  },
+  {
+    to: "/owner/inventory",
+    label: "Rooms & availability",
+    icon: CalendarDays,
+    permission: "inventory.read",
+  },
   { to: "/owner/bookings", label: "Bookings", icon: CalendarDays, permission: "bookings.read" },
-  { to: "/owner/invoices", label: "Financial visibility", icon: FileText, permission: "invoices.read" },
+  {
+    to: "/owner/invoices",
+    label: "Financial visibility",
+    icon: FileText,
+    permission: "invoices.read",
+  },
   { to: "/owner/profile", label: "Profile", icon: UserRound },
 ];
 
@@ -187,7 +203,22 @@ export function OwnerBookingsPage() {
 
 function OwnerBookingsContent() {
   const query = useQuery({ queryKey: ["owner-bookings"], queryFn: fetchOwnerBookings });
-  return <><PortalHeading title="Bookings" description="Bookings for your properties." />{query.isPending ? <p>Loading…</p> : <ul>{query.data?.bookings.map((b) => <li key={b.id} className="framed-tool mb-2">{b.number} · {b.checkIn} → {b.checkOut} · {b.status}</li>)}</ul>}</>;
+  return (
+    <>
+      <PortalHeading title="Bookings" description="Bookings for your properties." />
+      {query.isPending ? (
+        <p>Loading…</p>
+      ) : (
+        <ul>
+          {query.data?.bookings.map((b) => (
+            <li key={b.id} className="framed-tool mb-2">
+              {b.number} · {b.checkIn} → {b.checkOut} · {b.status}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
 }
 
 export function OwnerInvoicesPage() {
@@ -200,5 +231,48 @@ export function OwnerInvoicesPage() {
 
 function OwnerInvoicesContent() {
   const query = useQuery({ queryKey: ["owner-invoices"], queryFn: fetchOwnerInvoices });
-  return <><PortalHeading title="Financial visibility" description="Issued invoices and collection totals for your properties." />{query.isPending ? <p>Loading…</p> : <><div className="ops-metrics">{Object.entries(query.data?.totals ?? {}).map(([key, value]) => <div key={key}><span>{key}</span><strong>₹{(value / 100).toLocaleString("en-IN")}</strong></div>)}</div><ul>{query.data?.invoices.map((i) => <li key={i.id} className="framed-tool mb-2"><div className="flex justify-between"><strong>{i.number}</strong><span>{i.status}</span></div><div className="grid grid-cols-2 text-sm"><span>Invoiced</span><span>₹{(i.pricing.grandTotal / 100).toLocaleString("en-IN")}</span><span>Gross collected</span><span>₹{((i.grossCollectedPaise ?? i.paidPaise) / 100).toLocaleString("en-IN")}</span><span>Refunded</span><span>₹{(i.refundedPaise / 100).toLocaleString("en-IN")}</span><span>Outstanding</span><span>₹{((i.outstandingPaise ?? 0) / 100).toLocaleString("en-IN")}</span></div></li>)}</ul></>}</>;
+  return (
+    <>
+      <PortalHeading
+        title="Financial visibility"
+        description="Issued invoices and collection totals for your properties."
+      />
+      {query.isPending ? (
+        <p>Loading…</p>
+      ) : (
+        <>
+          <div className="ops-metrics">
+            {Object.entries(query.data?.totals ?? {}).map(([key, value]) => (
+              <div key={key}>
+                <span>{key}</span>
+                <strong>₹{(value / 100).toLocaleString("en-IN")}</strong>
+              </div>
+            ))}
+          </div>
+          <ul>
+            {query.data?.invoices.map((i) => (
+              <li key={i.id} className="framed-tool mb-2">
+                <div className="flex justify-between">
+                  <strong>{i.number}</strong>
+                  <span>{i.status}</span>
+                </div>
+                <div className="grid grid-cols-2 text-sm">
+                  <span>Invoiced</span>
+                  <span>₹{(i.pricing.grandTotal / 100).toLocaleString("en-IN")}</span>
+                  <span>Gross collected</span>
+                  <span>
+                    ₹{((i.grossCollectedPaise ?? i.paidPaise) / 100).toLocaleString("en-IN")}
+                  </span>
+                  <span>Refunded</span>
+                  <span>₹{(i.refundedPaise / 100).toLocaleString("en-IN")}</span>
+                  <span>Outstanding</span>
+                  <span>₹{((i.outstandingPaise ?? 0) / 100).toLocaleString("en-IN")}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
 }

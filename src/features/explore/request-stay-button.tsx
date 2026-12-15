@@ -15,12 +15,7 @@ const LABEL = "Request this stay";
 
 function PaperPlane() {
   return (
-    <svg
-      className="toliv-request-plane"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <svg className="toliv-request-plane" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d="M2 21l21-9L2 3v7l15 2-15 2z" fill="currentColor" />
     </svg>
   );
@@ -75,11 +70,7 @@ export function RequestStayButton(props: RequestStayButtonProps) {
     timer.current = setTimeout(() => setFlying(false), 700);
   };
 
-  const className = [
-    "toliv-request-btn",
-    flying ? "is-flying" : "",
-    props.className ?? "",
-  ]
+  const className = ["toliv-request-btn", flying ? "is-flying" : "", props.className ?? ""]
     .filter(Boolean)
     .join(" ");
 
