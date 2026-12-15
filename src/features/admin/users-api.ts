@@ -25,7 +25,15 @@ export function normalizeUserList(value: UserListResponse | ManagedUser[]): User
   return value;
 }
 
-export async function listUsers(filters: { role?: Role | ""; q?: string; status?: "active" | "inactive"; invitation?: "pending" | "accepted" | "none"; page?: number } = {}) {
+export async function listUsers(
+  filters: {
+    role?: Role | "";
+    q?: string;
+    status?: "active" | "inactive";
+    invitation?: "pending" | "accepted" | "none";
+    page?: number;
+  } = {},
+) {
   const params = new URLSearchParams();
   if (filters.role) params.set("role", filters.role);
   if (filters.q?.trim()) params.set("q", filters.q.trim());
@@ -33,7 +41,9 @@ export async function listUsers(filters: { role?: Role | ""; q?: string; status?
   if (filters.invitation) params.set("invitation", filters.invitation);
   if (filters.page) params.set("page", String(filters.page));
   const query = params.toString();
-  return apiJson<UserListResponse | ManagedUser[]>(`/api/admin/users${query ? `?${query}` : ""}`).then(normalizeUserList);
+  return apiJson<UserListResponse | ManagedUser[]>(
+    `/api/admin/users${query ? `?${query}` : ""}`,
+  ).then(normalizeUserList);
 }
 
 export async function listPermissionDefinitions() {

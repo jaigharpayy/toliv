@@ -172,9 +172,7 @@ describe("Amenities API", () => {
       updatedAt: new Date("2026-12-07T00:00:00.000Z"),
     });
 
-    const okRes = await agent
-      .patch(`/api/admin/amenities/${AMENITY_ID}`)
-      .send({ isActive: false });
+    const okRes = await agent.patch(`/api/admin/amenities/${AMENITY_ID}`).send({ isActive: false });
     expect(okRes.status).toBe(200);
     expect(okRes.body.amenity.isActive).toBe(false);
   });

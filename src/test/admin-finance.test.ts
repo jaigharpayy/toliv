@@ -69,7 +69,7 @@ function quoted() {
   return w;
 }
 function approved() {
-  let w = quoted();
+  const w = quoted();
   return applyAction(w, { type: "approveQuote", id: first(w.quotes).id });
 }
 function invoiced() {

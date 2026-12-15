@@ -174,23 +174,46 @@ describe("Units & Inventory (UnitBlock) API", () => {
       roomOptions: ["PRIVATE", "SHARED"],
     });
     mockPrisma.unit.findMany.mockResolvedValueOnce([]);
-    mockPrisma.unit.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
-      ...data,
-      id: `${UNIT_ID}${String(mockPrisma.unit.create.mock.calls.length)}`,
-      property: { id: PROPERTY_ID, name: "Property", locality: "Area", zone: "East", roomOptions: ["SHARED"], archived: false },
-    }));
+    mockPrisma.unit.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        ...data,
+        id: `${UNIT_ID}${String(mockPrisma.unit.create.mock.calls.length)}`,
+        property: {
+          id: PROPERTY_ID,
+          name: "Property",
+          locality: "Area",
+          zone: "East",
+          roomOptions: ["SHARED"],
+          archived: false,
+        },
+      }),
+    );
     const created = await agent.post("/api/admin/units/bulk").send({
-      propertyId: PROPERTY_ID, namePrefix: "Room ", startNumber: 101, count: 3,
-      roomOption: "SHARED", kind: "ROOM", capacity: 2, monthlyRent: 3000000,
+      propertyId: PROPERTY_ID,
+      namePrefix: "Room ",
+      startNumber: 101,
+      count: 3,
+      roomOption: "SHARED",
+      kind: "ROOM",
+      capacity: 2,
+      monthlyRent: 3000000,
     });
     expect(created.status).toBe(201);
     expect(created.body.units).toHaveLength(3);
-    expect(mockPrisma.unit.create.mock.calls[0]![0].data).toEqual(expect.objectContaining({ name: "Room 101", dailyRate: 100000 }));
+    expect(mockPrisma.unit.create.mock.calls[0]![0].data).toEqual(
+      expect.objectContaining({ name: "Room 101", dailyRate: 100000 }),
+    );
 
     mockPrisma.unit.findMany.mockResolvedValueOnce([{ name: "Room 101" }]);
     const duplicate = await agent.post("/api/admin/units/bulk").send({
-      propertyId: PROPERTY_ID, namePrefix: "Room ", startNumber: 101, count: 2,
-      roomOption: "SHARED", kind: "ROOM", capacity: 2, monthlyRent: 3000000,
+      propertyId: PROPERTY_ID,
+      namePrefix: "Room ",
+      startNumber: 101,
+      count: 2,
+      roomOption: "SHARED",
+      kind: "ROOM",
+      capacity: 2,
+      monthlyRent: 3000000,
     });
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.code).toBe("DUPLICATE_UNIT_NAMES");
@@ -290,26 +313,43 @@ describe("Units & Inventory (UnitBlock) API", () => {
 
   it("subtracts active booking allocations from inventory capacity", async () => {
     const agent = await loginAsAdmin();
-    mockPrisma.unit.findMany.mockResolvedValueOnce([{
-      id: UNIT_ID,
-      propertyId: PROPERTY_ID,
-      name: "Dorm 101",
-      roomOption: "SHARED",
-      kind: "BED",
-      capacity: 4,
-      isActive: true,
-      revision: 1,
-      property: { id: PROPERTY_ID, name: "Bellavent", locality: "Bellandur", zone: "East", status: "PUBLISHED", archived: false },
-      blocks: [],
-    }]);
+    mockPrisma.unit.findMany.mockResolvedValueOnce([
+      {
+        id: UNIT_ID,
+        propertyId: PROPERTY_ID,
+        name: "Dorm 101",
+        roomOption: "SHARED",
+        kind: "BED",
+        capacity: 4,
+        isActive: true,
+        revision: 1,
+        property: {
+          id: PROPERTY_ID,
+          name: "Bellavent",
+          locality: "Bellandur",
+          zone: "East",
+          status: "PUBLISHED",
+          archived: false,
+        },
+        blocks: [],
+      },
+    ]);
     mockPrisma.booking.findMany.mockResolvedValueOnce([
       { unitId: UNIT_ID, checkIn: "2026-12-11", checkOut: "2026-12-13", quantity: 3 },
     ]);
 
     const res = await agent.get("/api/admin/inventory?from=2026-12-10&days=4");
     expect(res.status).toBe(200);
-    expect(res.body.units[0].calendar.map((cell: { status: string; availableQuantity: number }) => [cell.status, cell.availableQuantity])).toEqual([
-      ["AVAILABLE", 4], ["PARTIAL", 1], ["PARTIAL", 1], ["AVAILABLE", 4],
+    expect(
+      res.body.units[0].calendar.map((cell: { status: string; availableQuantity: number }) => [
+        cell.status,
+        cell.availableQuantity,
+      ]),
+    ).toEqual([
+      ["AVAILABLE", 4],
+      ["PARTIAL", 1],
+      ["PARTIAL", 1],
+      ["AVAILABLE", 4],
     ]);
   });
 
@@ -510,7 +550,12 @@ describe("Units & Inventory (UnitBlock) API", () => {
   it("protects a room referenced by a booking from permanent deletion", async () => {
     const agent = await loginAsAdmin();
     mockPrisma.unit.findUnique.mockResolvedValueOnce({ id: UNIT_ID });
-    mockPrisma.unit.update.mockResolvedValueOnce({ id: UNIT_ID, capacity: 2, archived: false, revision: 1 });
+    mockPrisma.unit.update.mockResolvedValueOnce({
+      id: UNIT_ID,
+      capacity: 2,
+      archived: false,
+      revision: 1,
+    });
     mockPrisma.unitBlock.count.mockResolvedValueOnce(0);
     mockPrisma.booking.count.mockResolvedValueOnce(1);
 

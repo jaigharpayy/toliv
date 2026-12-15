@@ -27,6 +27,15 @@ export const pricingSnapshotSchema = z.object({
 
 export type PricingSnapshotInput = z.infer<typeof pricingSnapshotSchema>;
 
+/**
+ * Prisma returns embedded types as JsonValue. This helper casts a stored pricing
+ * snapshot to its known type so callers avoid scattering "as any" at every read site.
+ * The cast is safe because the value was validated against pricingSnapshotSchema on write.
+ */
+export function asPricing(value: unknown): PricingSnapshotInput {
+  return value as PricingSnapshotInput;
+}
+
 export const createQuoteSchema = z
   .object({
     enquiryId: objectIdSchema,
@@ -47,11 +56,20 @@ export const createQuoteSchema = z
 export const updateQuoteSchema = z.object({
   pricing: pricingSnapshotSchema.optional(),
   terms: z.string().max(2000).nullable().optional(),
-  validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  validUntil: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   guests: z.number().int().min(1).optional(),
   quantity: z.number().int().min(1).optional(),
-  checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  checkIn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  checkOut: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 
 export const QUOTE_TRANSITIONS: Record<string, string[]> = {

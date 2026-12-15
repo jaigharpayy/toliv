@@ -358,12 +358,11 @@ describe("enquiry management", () => {
     stage.focus();
     fireEvent.keyDown(stage, { key: "Enter" });
     const listbox = await screen.findByRole("listbox");
-    expect(within(listbox).getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "New",
-      "Qualified",
-      "Follow-up",
-      "Closed",
-    ]);
+    expect(
+      within(listbox)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["New", "Qualified", "Follow-up", "Closed"]);
     fireEvent.keyDown(listbox, { key: "Escape" });
     const assigned = within(dialog).getByRole("combobox", { name: "Assigned to" });
     await waitFor(() => {

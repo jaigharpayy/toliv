@@ -249,13 +249,16 @@ export function UsersPage() {
 
   const users = useQuery({
     queryKey: ["admin", "users", roleFilter, q],
-    queryFn: async () => normalizeUserList(await listUsers({
-      ...(roleFilter ? { role: roleFilter } : {}),
-      ...(q ? { q } : {}),
-      ...(status ? { status } : {}),
-      ...(invitation ? { invitation } : {}),
-      page,
-    })),
+    queryFn: async () =>
+      normalizeUserList(
+        await listUsers({
+          ...(roleFilter ? { role: roleFilter } : {}),
+          ...(q ? { q } : {}),
+          ...(status ? { status } : {}),
+          ...(invitation ? { invitation } : {}),
+          page,
+        }),
+      ),
   });
   const definitions = useQuery({
     queryKey: ["admin", "users", "permissions"],
@@ -282,7 +285,7 @@ export function UsersPage() {
         name: d.name.trim(),
         phone,
         ...(d.role === "CORPORATE_EMPLOYEE" &&
-          users.data?.users.find((u) => u.id === d.id)?.invitationPending
+        users.data?.users.find((u) => u.id === d.id)?.invitationPending
           ? {}
           : { isActive: d.isActive }),
         ...(d.password ? { password: d.password } : {}),
@@ -426,9 +429,43 @@ export function UsersPage() {
             </option>
           ))}
         </select>
-        <select aria-label="Filter by account status" value={status} onChange={(e) => { setStatus(e.target.value as typeof status); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
-        <select aria-label="Filter by invitation" value={invitation} onChange={(e) => { setInvitation(e.target.value as typeof invitation); setPage(1); }}><option value="">All invitations</option><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="none">No invitation</option></select>
-        <Button variant="ghost" onClick={() => { setRoleFilter(""); setQ(""); setStatus(""); setInvitation(""); setPage(1); }}>Clear filters</Button>
+        <select
+          aria-label="Filter by account status"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value as typeof status);
+            setPage(1);
+          }}
+        >
+          <option value="">All statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+        <select
+          aria-label="Filter by invitation"
+          value={invitation}
+          onChange={(e) => {
+            setInvitation(e.target.value as typeof invitation);
+            setPage(1);
+          }}
+        >
+          <option value="">All invitations</option>
+          <option value="pending">Pending</option>
+          <option value="accepted">Accepted</option>
+          <option value="none">No invitation</option>
+        </select>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setRoleFilter("");
+            setQ("");
+            setStatus("");
+            setInvitation("");
+            setPage(1);
+          }}
+        >
+          Clear filters
+        </Button>
       </div>
 
       {notice && (
@@ -454,54 +491,105 @@ export function UsersPage() {
       ) : users.data.users.length === 0 ? (
         <Empty title="No matching users" />
       ) : (
-        <><div className="grid gap-3 sm:grid-cols-4 mb-4">{[["Managed accounts", users.data.total], ["Active", users.data.users.filter((u) => u.isActive).length], ["Inactive", users.data.users.filter((u) => !u.isActive).length], ["Pending invitations", users.data.users.filter((u) => u.invitationPending).length]].map(([label, value]) => <button type="button" className="rounded-lg border p-3 text-center" key={String(label)} onClick={() => label === "Active" ? setStatus("active") : label === "Inactive" ? setStatus("inactive") : label === "Pending invitations" ? setInvitation("pending") : undefined}><span className="block text-xs text-muted-foreground">{label}</span><strong className="text-xl">{value}</strong></button>)}</div><Table headers={["Account", "Role", "Status", "Access", "Last sign-in", "Actions"]}>
-          {users.data.users.map((u) => (
-            <tr key={u.id}>
-              <td>
-                <strong>{u.name || "—"}</strong>
-                <small>{u.email}</small>
-              </td>
-              <td>{ROLE_LABELS[u.role]}</td>
-              <td>
-                <Status>{statusLabel(u)}</Status>
-              </td>
-              <td>{accessSummary(u)}</td>
-              <td>{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "Never"}</td>
-              <td>
-                {editable(u) ? (
-                  <div className="ops-row-actions">
-                    <ActionIcon
-                      title={`Edit ${u.email}`}
-                      onClick={() => {
-                        setFormError("");
-                        setDraft(toDraft(u));
-                      }}
-                    >
-                      <Pencil />
-                    </ActionIcon>
-                    {u.invitationPending ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-4 mb-4">
+            {[
+              ["Managed accounts", users.data.total],
+              ["Active", users.data.users.filter((u) => u.isActive).length],
+              ["Inactive", users.data.users.filter((u) => !u.isActive).length],
+              ["Pending invitations", users.data.users.filter((u) => u.invitationPending).length],
+            ].map(([label, value]) => (
+              <button
+                type="button"
+                className="rounded-lg border p-3 text-center"
+                key={String(label)}
+                onClick={() =>
+                  label === "Active"
+                    ? setStatus("active")
+                    : label === "Inactive"
+                      ? setStatus("inactive")
+                      : label === "Pending invitations"
+                        ? setInvitation("pending")
+                        : undefined
+                }
+              >
+                <span className="block text-xs text-muted-foreground">{label}</span>
+                <strong className="text-xl">{value}</strong>
+              </button>
+            ))}
+          </div>
+          <Table headers={["Account", "Role", "Status", "Access", "Last sign-in", "Actions"]}>
+            {users.data.users.map((u) => (
+              <tr key={u.id}>
+                <td>
+                  <strong>{u.name || "—"}</strong>
+                  <small>{u.email}</small>
+                </td>
+                <td>{ROLE_LABELS[u.role]}</td>
+                <td>
+                  <Status>{statusLabel(u)}</Status>
+                </td>
+                <td>{accessSummary(u)}</td>
+                <td>{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "Never"}</td>
+                <td>
+                  {editable(u) ? (
+                    <div className="ops-row-actions">
                       <ActionIcon
-                        title={`New invitation link for ${u.email}`}
-                        onClick={() => reinvite.mutate(u)}
+                        title={`Edit ${u.email}`}
+                        onClick={() => {
+                          setFormError("");
+                          setDraft(toDraft(u));
+                        }}
                       >
-                        <Send />
+                        <Pencil />
                       </ActionIcon>
-                    ) : (
-                      <ActionIcon
-                        title={`Sign ${u.email} out everywhere`}
-                        onClick={() => revoke.mutate(u)}
-                      >
-                        <LogOut />
-                      </ActionIcon>
-                    )}
-                  </div>
-                ) : (
-                  <small>Read-only</small>
-                )}
-              </td>
-            </tr>
-          ))}
-        </Table><div className="flex items-center justify-between py-3 text-sm"><span>{users.data.total} managed accounts · Page {users.data.page} of {users.data.pages}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button><Button variant="outline" size="sm" disabled={page >= users.data.pages} onClick={() => setPage(page + 1)}>Next</Button></div></div></>
+                      {u.invitationPending ? (
+                        <ActionIcon
+                          title={`New invitation link for ${u.email}`}
+                          onClick={() => reinvite.mutate(u)}
+                        >
+                          <Send />
+                        </ActionIcon>
+                      ) : (
+                        <ActionIcon
+                          title={`Sign ${u.email} out everywhere`}
+                          onClick={() => revoke.mutate(u)}
+                        >
+                          <LogOut />
+                        </ActionIcon>
+                      )}
+                    </div>
+                  ) : (
+                    <small>Read-only</small>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </Table>
+          <div className="flex items-center justify-between py-3 text-sm">
+            <span>
+              {users.data.total} managed accounts · Page {users.data.page} of {users.data.pages}
+            </span>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= users.data.pages}
+                onClick={() => setPage(page + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        </>
       )}
 
       <Dialog open={Boolean(draft)} onOpenChange={(open) => !open && setDraft(null)}>

@@ -243,18 +243,30 @@ export function SearchBar({
   /** Called after a valid search navigates — e.g. to close the search sheet. */
   onSubmitted?: () => void;
 }) {
-  const [search, setSearch] = useState<SearchValues>(() => ({ ...searchDefaults, ...initial, q: initial.q ?? '' }));
+  const [search, setSearch] = useState<SearchValues>(() => ({
+    ...searchDefaults,
+    ...initial,
+    q: initial.q ?? "",
+  }));
   const [destinationOpen, setDestinationOpen] = useState(false);
   const [guestOpen, setGuestOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const destInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const locations = useCatalogueLocations(destinationOpen);
-  const liveLocations = Array.from(new Map([
-    ...locations.localities.map((name) => [name, { name, locality: name, kind: 'Locality' as const }] as const),
-    ...locations.zones.map((name) => [name, { name, locality: name, kind: 'Zone' as const }] as const),
-  ].map(([key, value]) => [key.toLocaleLowerCase(), value] as const)).values());
-  const query = (search.q ?? '').trim().toLowerCase();
+  const liveLocations = Array.from(
+    new Map(
+      [
+        ...locations.localities.map(
+          (name) => [name, { name, locality: name, kind: "Locality" as const }] as const,
+        ),
+        ...locations.zones.map(
+          (name) => [name, { name, locality: name, kind: "Zone" as const }] as const,
+        ),
+      ].map(([key, value]) => [key.toLocaleLowerCase(), value] as const),
+    ).values(),
+  );
+  const query = (search.q ?? "").trim().toLowerCase();
   const matches = query
     ? liveLocations
         .filter(
@@ -321,8 +333,14 @@ export function SearchBar({
           >
             <p className="fine-print px-3 py-2">PUBLISHED LOCATIONS</p>
             <div className="dest-popover-list">
-              {locations.status === 'loading' && <p className="p-3 text-sm">Loading published locations…</p>}
-              {locations.status === 'error' && <p className="p-3 text-sm" role="alert">Unable to load published locations. Try again.</p>}
+              {locations.status === "loading" && (
+                <p className="p-3 text-sm">Loading published locations…</p>
+              )}
+              {locations.status === "error" && (
+                <p className="p-3 text-sm" role="alert">
+                  Unable to load published locations. Try again.
+                </p>
+              )}
               {matches.map((destination) => (
                 <Button
                   key={destination.name}
@@ -343,7 +361,9 @@ export function SearchBar({
                   </span>
                 </Button>
               ))}
-              {locations.status === 'ready' && !matches.length && <p className="p-3 text-sm">No published locations match this search.</p>}
+              {locations.status === "ready" && !matches.length && (
+                <p className="p-3 text-sm">No published locations match this search.</p>
+              )}
             </div>
           </PopoverContent>
         </Popover>
@@ -589,12 +609,16 @@ export function FilterDrawer({
                 ...liveLocalities,
               ]}
               value={draft.q || "All published locations"}
-              onChange={(v) =>
-                setDraft({ ...draft, q: v === "All published locations" ? "" : v })
-              }
+              onChange={(v) => setDraft({ ...draft, q: v === "All published locations" ? "" : v })}
             />
-            {locations.status === 'error' && <span className="fine-print" role="alert">Published locations could not be loaded.</span>}
-            {locations.status === 'ready' && !liveLocalities.length && <span className="fine-print">No published locations are available.</span>}
+            {locations.status === "error" && (
+              <span className="fine-print" role="alert">
+                Published locations could not be loaded.
+              </span>
+            )}
+            {locations.status === "ready" && !liveLocalities.length && (
+              <span className="fine-print">No published locations are available.</span>
+            )}
             <OptionSelect
               label="Stay type"
               icon={BedDouble}

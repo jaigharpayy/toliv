@@ -61,7 +61,12 @@ export function fmtDate(value: string | null | undefined, withTime = false) {
 }
 
 export const nightsBetween = (from: string, to: string) =>
-  Math.max(0, Math.round((new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86400000));
+  Math.max(
+    0,
+    Math.round(
+      (new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86400000,
+    ),
+  );
 
 export const humanize = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
@@ -70,7 +75,15 @@ export const humanize = (value: string) =>
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger" | "muted";
 
-export function Chip({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) {
+export function Chip({
+  tone,
+  children,
+  title,
+}: {
+  tone: Tone;
+  children: ReactNode;
+  title?: string;
+}) {
   return (
     <span className={`ops-chip ops-chip-${tone}`} title={title}>
       {children}
@@ -258,9 +271,15 @@ function KpiDialog<T>({
   const allColumns = useMemo<Column<T>[]>(() => {
     if (!kpi) return columns;
     if (kpi.amount)
-      return [...columns, { key: "__amount", label: "Contribution", render: (r) => inr(kpi.amount!(r)) }];
+      return [
+        ...columns,
+        { key: "__amount", label: "Contribution", render: (r) => inr(kpi.amount!(r)) },
+      ];
     if (kpi.quantity)
-      return [...columns, { key: "__qty", label: kpi.quantity.label, render: (r) => kpi.quantity!.of(r) }];
+      return [
+        ...columns,
+        { key: "__qty", label: kpi.quantity.label, render: (r) => kpi.quantity!.of(r) },
+      ];
     return columns;
   }, [kpi, columns]);
   const rows = useMemo(() => {
@@ -292,7 +311,11 @@ function KpiDialog<T>({
               : kpi?.quantity
                 ? [{ icon: Hash, label: kpi.quantity.label, value: value.toLocaleString("en-IN") }]
                 : []),
-            { icon: ListChecks, label: "Records", value: (kpi?.rows.length ?? 0).toLocaleString("en-IN") },
+            {
+              icon: ListChecks,
+              label: "Records",
+              value: (kpi?.rows.length ?? 0).toLocaleString("en-IN"),
+            },
           ]}
         />
         {kpi && kpi.rows.length > 0 && (
@@ -356,10 +379,7 @@ export function SummaryCards({
   items: Array<{ icon: LucideIcon; label: string; value: ReactNode; text?: boolean }>;
 }) {
   return (
-    <div
-      className="admin-kpi-summary ops-x-summary"
-      style={{ ["--cols" as string]: items.length }}
-    >
+    <div className="admin-kpi-summary ops-x-summary" style={{ ["--cols" as string]: items.length }}>
       {items.map((item) => (
         <div key={item.label} className="admin-kpi-summary-card">
           <item.icon size={18} aria-hidden />
@@ -627,8 +647,21 @@ export function FormField({
   );
 }
 
-export function LoadState({ error, onRetry, label }: { error?: string | undefined; onRetry: () => void; label: string }) {
-  if (!error) return <p className="ops-x-state" role="status">Loading {label}…</p>;
+export function LoadState({
+  error,
+  onRetry,
+  label,
+}: {
+  error?: string | undefined;
+  onRetry: () => void;
+  label: string;
+}) {
+  if (!error)
+    return (
+      <p className="ops-x-state" role="status">
+        Loading {label}…
+      </p>
+    );
   return (
     <div className="ops-x-state ops-x-state-error" role="alert">
       <p>
@@ -671,18 +704,29 @@ export function SelectTable<T>({
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const q = query.trim().toLowerCase();
-  const matched = q ? rows.filter((r) => columns.some((c) => (c.text?.(r) ?? "").toLowerCase().includes(q))) : rows;
+  const matched = q
+    ? rows.filter((r) => columns.some((c) => (c.text?.(r) ?? "").toLowerCase().includes(q)))
+    : rows;
   const pages = Math.max(1, Math.ceil(matched.length / pageSize));
   const current = Math.min(page, pages);
   const visible = matched.slice((current - 1) * pageSize, current * pageSize);
   useEffect(() => setPage(1), [q]);
 
-  if (loading) return <p className="ops-x-state" role="status">Loading eligible {noun}…</p>;
+  if (loading)
+    return (
+      <p className="ops-x-state" role="status">
+        Loading eligible {noun}…
+      </p>
+    );
   if (error)
     return (
       <div className="ops-x-state ops-x-state-error" role="alert">
-        <p>Couldn’t load eligible {noun}: {error}</p>
-        <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>
+        <p>
+          Couldn’t load eligible {noun}: {error}
+        </p>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
       </div>
     );
   if (!rows.length) return <p className="ops-x-state">{emptyText}</p>;
@@ -690,17 +734,34 @@ export function SelectTable<T>({
     <div className="ops-x-select">
       <label className="admin-kpi-dialog-search">
         <Search size={16} aria-hidden />
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${noun} (optional)`} aria-label={`Search ${noun}`} />
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={`Search ${noun} (optional)`}
+          aria-label={`Search ${noun}`}
+        />
       </label>
       {matched.length === 0 ? (
-        <p className="ops-x-state">No {noun} match “{query.trim()}”.</p>
+        <p className="ops-x-state">
+          No {noun} match “{query.trim()}”.
+        </p>
       ) : (
-        <div className="admin-kpi-table-scroll ops-x-select-table" role="radiogroup" aria-label={`Eligible ${noun}`}>
+        <div
+          className="admin-kpi-table-scroll ops-x-select-table"
+          role="radiogroup"
+          aria-label={`Eligible ${noun}`}
+        >
           <table className="admin-kpi-table">
             <thead>
               <tr>
-                <th scope="col"><span className="sr-only">Select</span></th>
-                {columns.map((c) => <th key={c.key} scope="col">{c.label}</th>)}
+                <th scope="col">
+                  <span className="sr-only">Select</span>
+                </th>
+                {columns.map((c) => (
+                  <th key={c.key} scope="col">
+                    {c.label}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -708,7 +769,11 @@ export function SelectTable<T>({
                 const id = rowKey(r);
                 const checked = id === selectedId;
                 return (
-                  <tr key={id} className={checked ? "is-selected" : undefined} onClick={() => onSelect(id)}>
+                  <tr
+                    key={id}
+                    className={checked ? "is-selected" : undefined}
+                    onClick={() => onSelect(id)}
+                  >
                     <td>
                       <input
                         type="radio"
@@ -718,7 +783,9 @@ export function SelectTable<T>({
                         aria-label={`Select ${columns[0]?.text?.(r) ?? id}`}
                       />
                     </td>
-                    {columns.map((c) => <td key={c.key}>{c.render(r)}</td>)}
+                    {columns.map((c) => (
+                      <td key={c.key}>{c.render(r)}</td>
+                    ))}
                   </tr>
                 );
               })}
@@ -728,14 +795,34 @@ export function SelectTable<T>({
       )}
       <div className="admin-kpi-dialog-foot">
         <span>
-          {matched.length ? `Showing ${(current - 1) * pageSize + 1}–${Math.min(current * pageSize, matched.length)} of ${matched.length}` : "Showing 0"}
+          {matched.length
+            ? `Showing ${(current - 1) * pageSize + 1}–${Math.min(current * pageSize, matched.length)} of ${matched.length}`
+            : "Showing 0"}
           {q ? ` (filtered from ${rows.length})` : ""}
         </span>
         {pages > 1 && (
           <div>
-            <Button variant="outline" size="sm" disabled={current <= 1} onClick={() => setPage(current - 1)} aria-label="Previous page"><ChevronLeft size={16} /></Button>
-            <span>{current} / {pages}</span>
-            <Button variant="outline" size="sm" disabled={current >= pages} onClick={() => setPage(current + 1)} aria-label="Next page"><ChevronRight size={16} /></Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={current <= 1}
+              onClick={() => setPage(current - 1)}
+              aria-label="Previous page"
+            >
+              <ChevronLeft size={16} />
+            </Button>
+            <span>
+              {current} / {pages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={current >= pages}
+              onClick={() => setPage(current + 1)}
+              aria-label="Next page"
+            >
+              <ChevronRight size={16} />
+            </Button>
           </div>
         )}
       </div>

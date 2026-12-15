@@ -68,7 +68,11 @@ export const adminLinks = [
  * Admin pages temporarily switched off: shown locked in the sidebar and redirected to the
  * overview when opened directly. Remove a path here to re-enable it; routes and pages are kept.
  */
-export const DISABLED_ADMIN_PATHS = new Set<string>(["/admin/relocation", "/admin/owners", "/admin/tasks"]);
+export const DISABLED_ADMIN_PATHS = new Set<string>([
+  "/admin/relocation",
+  "/admin/owners",
+  "/admin/tasks",
+]);
 
 /** Pages backed by the server API. */
 const LIVE_ADMIN_PATHS = new Set<string>([
@@ -173,24 +177,24 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
             <Lock className="ops-nav-lock" aria-hidden />
           </span>
         ) : (
-        <Button
-          key={item.path}
-          asChild
-          variant="ghost"
-          title={item.label}
-          className={path === item.path ? "ops-nav-item active" : "ops-nav-item"}
-        >
-          <Link
-            to={item.path}
-            // Exact matching: "/admin" must not stay highlighted on every sub-page.
-            activeOptions={{ exact: true }}
-            aria-current={path === item.path ? "page" : undefined}
-            onClick={() => setDrawer(false)}
+          <Button
+            key={item.path}
+            asChild
+            variant="ghost"
+            title={item.label}
+            className={path === item.path ? "ops-nav-item active" : "ops-nav-item"}
           >
-            <item.icon />
-            {!mini && <span>{item.label}</span>}
-          </Link>
-        </Button>
+            <Link
+              to={item.path}
+              // Exact matching: "/admin" must not stay highlighted on every sub-page.
+              activeOptions={{ exact: true }}
+              aria-current={path === item.path ? "page" : undefined}
+              onClick={() => setDrawer(false)}
+            >
+              <item.icon />
+              {!mini && <span>{item.label}</span>}
+            </Link>
+          </Button>
         ),
       )}
     </nav>
@@ -311,7 +315,11 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
               </Button>
             </div>
           )}
-          {!ready ? <p role="status">Loading local training workspace…</p> : blocked ? null : <Outlet />}
+          {!ready ? (
+            <p role="status">Loading local training workspace…</p>
+          ) : blocked ? null : (
+            <Outlet />
+          )}
         </main>
         <footer className="ops-footer">
           {training && <span>{w.audit.length} local audit events</span>}

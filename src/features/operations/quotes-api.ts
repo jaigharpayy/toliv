@@ -7,7 +7,13 @@ export interface PricingSnapshot {
   quantity: number;
   basis: string;
   rentPaise: number;
-  lines: { label: string; unitPaise: number; quantity: number; taxBps: number; inclusive: boolean }[];
+  lines: {
+    label: string;
+    unitPaise: number;
+    quantity: number;
+    taxBps: number;
+    inclusive: boolean;
+  }[];
   discountPaise: number;
   netPaise: number;
   taxPaise: number;
@@ -16,7 +22,8 @@ export interface PricingSnapshot {
   grandTotal: number;
 }
 
-export type QuoteStatus = "DRAFT" | "ISSUED" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "SUPERSEDED";
+export type QuoteStatus =
+  "DRAFT" | "ISSUED" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "SUPERSEDED";
 
 export interface Quote {
   id: string;
@@ -59,14 +66,23 @@ export interface PriceCalcResult {
   depositTotal: number;
 }
 
-export function calculatePrice(input: { unitId: string; checkIn: string; checkOut: string; quantity?: number }) {
+export function calculatePrice(input: {
+  unitId: string;
+  checkIn: string;
+  checkOut: string;
+  quantity?: number;
+}) {
   return apiJson<PriceCalcResult>("/api/admin/pricing/calculate", {
     method: "POST",
     body: JSON.stringify(input),
   });
 }
 
-export function fetchQuotes(filters?: { enquiryId?: string; status?: string; propertyId?: string }) {
+export function fetchQuotes(filters?: {
+  enquiryId?: string;
+  status?: string;
+  propertyId?: string;
+}) {
   const query = new URLSearchParams();
   if (filters?.enquiryId) query.set("enquiryId", filters.enquiryId);
   if (filters?.status) query.set("status", filters.status);
@@ -103,5 +119,8 @@ export function fetchCustomerQuotes() {
   return apiJson<{ quotes: Quote[] }>("/api/customer/quotes");
 }
 export function transitionCustomerQuote(id: string, status: "ACCEPTED" | "REJECTED") {
-  return apiJson<{ quote: Quote }>(`/api/customer/quotes/${id}/transition`, { method: "POST", body: JSON.stringify({ status }) });
+  return apiJson<{ quote: Quote }>(`/api/customer/quotes/${id}/transition`, {
+    method: "POST",
+    body: JSON.stringify({ status }),
+  });
 }

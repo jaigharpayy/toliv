@@ -1,24 +1,174 @@
-# TOLIV — P0 Release
+# TOLIV
 
-Create a NEW standalone project TOLIV, premium Airbnb-inspired Bengaluru extended stays marketplace. Stay longer. Live better. Minimum 8 nights configurable; weekly, fortnightly, monthly and longer. Use TOLIV brand colors from public website if accessible, centralized tokens, photo-first premium editorial responsive mobile-first design. Build /explore home, /explore/search, /explore/stay/:id, /explore/saved, /explore/booking, /explore/trips, /explore/corporate, /explore/for-owners; root redirects to explore. Search destination dates guests, duration chips 8–14,15–29,30+, property categories studios, serviced apartments, private rooms, entire homes, coliving. Bengaluru locality discovery Koramangala, HSR, Whitefield, Brookfield, Bellandur, Mahadevapura, Manyata, Yeshwanthpur, BTM, Indiranagar; internship, relocation, corporate, temporary home collections. 12 clearly labeled demo properties with illustrative photos, no fabricated real reviews or verification. Real search filters all-in budget, dates, type, amenities, kitchen, WiFi, food, laundry, workspace, gender policy; sorting, favorites, compare 3, recently viewed. Detail gallery, approximate locality landmarks only, calendar availability, total stay cost and refundable deposit separately, fees, rules, cancellation and extension terms. Four-step flow Discover → Shortlist and validate fit → Confirm dates and virtual/in-person tour or request stay → Review terms and demo booking confirmation. Payment never earlier, no actual payments or real PII. In-app communication demo, trip management, extension request, help, no mandatory WhatsApp. Owner page: launch/manage or booking growth, stay potential review, stay passport, owner-approved rate floor, calendar blocks, written terms, no guaranteed income. Corporate enquiry demo. Working navigation, typed data, date validation, real pricing calculation, accessible forms, empty states, mobile responsive, no dead buttons. Demo data only, no backend provisioning, paid integrations or public deployment. Test build and core journeys. Prioritize polished customer discovery, listings and booking; modular for future StayOS integration. Do not modify any existing project.
+Premium extended-stay marketplace for Bengaluru. The platform covers property discovery, search, stay detail, enquiry submission, and a full back-office Operations Console (admin, staff, owner, corporate portals) with quotations, bookings, invoices and financial reporting.
 
-This project was built with [Lovable](https://lovable.dev).
+Built with [Lovable](https://lovable.dev) and extended with a custom backend.
 
-## Build with Lovable
+---
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/a089512d-1ddf-43cd-a0a2-5bea92218334).
+## Architecture
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, TanStack Start (SSR), TanStack Router, Tailwind CSS v4 |
+| UI components | shadcn/ui (Radix primitives) |
+| Backend | Node.js, Express, Prisma ORM |
+| Database | MongoDB Atlas (Replica Set required) |
+| Auth | JWT, HTTP-only cookies, role + permission RBAC |
+| Build | Vite + Nitro (node-server preset) |
+| Testing | Vitest (frontend unit + backend unit + backend integration) |
 
-## Development
+### Frontend structure
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+```
+src/
+  features/
+    admin/        # Operations Console — admin portal
+    explore/      # Customer-facing property discovery and stay pages
+    operations/   # Shared operations UI (bookings, invoices, quotes, reports)
+    portals/      # Portal shells (corporate, owner, staff, customer)
+    enquiries/    # Enquiry submission API
+    auth/         # Auth API and hooks
+    stay-request/ # Acquisition landing page (/stay-request)
+  routes/         # TanStack Router file-based routes
+  components/ui/  # shadcn/ui components
+  lib/            # Utilities, error capture, metadata helpers
+  assets/         # Catalogue seed asset JSON files
+```
+
+### Backend structure
+
+```
+backend/src/
+  routes/       # Express routers (one file per resource)
+  services/     # Business logic extracted from routes (dashboard, finance, inventory)
+  schemas/      # Zod validation schemas
+  auth/         # Session handling, permissions, RBAC
+  middleware/   # requireAuth, requireRole, requireOperations, error handler
+  config/       # Env validation (Zod)
+  db/           # Prisma client singleton
+  utils/        # Auth token helpers, slug utilities
+```
+
+---
+
+## Local development
+
+### Prerequisites
+
+- Node.js 20+ and npm (or Bun)
+- MongoDB replica set (local or Atlas). A local replica set is required for Prisma transactions.
+
+### 1. Frontend
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+# Install dependencies
+npm install
+
+# Start dev server (SSR mode)
 npm run dev
 ```
+
+The frontend runs at **http://localhost:5173** by default.
+
+### 2. Backend
+
+```sh
+# Install backend dependencies
+npm install --prefix backend
+
+# Copy and configure environment
+cp backend/.env.example backend/.env
+# Edit backend/.env — set DATABASE_URL and JWT_SECRET at minimum
+
+# Generate Prisma client
+npm run prisma:generate --prefix backend
+
+# Seed the database (creates the initial admin account)
+npm run seed --prefix backend
+
+# Start the backend in dev mode
+npm run dev:server
+```
+
+The backend API runs at **http://localhost:4000** by default.
+
+### Environment variables (backend)
+
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | ✅ | MongoDB connection string (replica set) |
+| `JWT_SECRET` | ✅ | Signing key, minimum 16 characters |
+| `FRONTEND_ORIGIN` | ✅ | Allowed CORS origin, e.g. `http://localhost:5173` |
+| `PORT` | — | Defaults to `4000` |
+| `HOST` | — | Defaults to `127.0.0.1` |
+| `JWT_EXPIRES_IN` | — | Defaults to `7d` |
+| `COOKIE_NAME` | — | Defaults to `toliv_admin_token` |
+
+---
+
+## Testing
+
+```sh
+# Frontend unit tests
+npm run test:frontend
+
+# Backend unit tests (no DB required)
+npm run test:backend
+
+# All tests
+npm run test:all
+
+# Backend integration tests (requires TEST_DATABASE_URL pointing to a local replica set)
+npm run test:integration
+```
+
+> Integration tests require a local MongoDB replica set database named `toliv_<suite>_test`. See `backend/tests/integration-safety.ts` for the enforced naming convention.
+
+---
+
+## Build
+
+```sh
+# Build backend
+npm run build:server
+
+# Build frontend (SSR, Nitro node-server)
+npm run build:all
+
+# Full validation (typecheck + tests + build)
+npm run validate
+```
+
+---
+
+## Production deployment
+
+The backend is managed with PM2 (`ecosystem.config.cjs`). The frontend is a Nitro SSR server.
+
+```sh
+# Start backend with PM2
+pm2 start ecosystem.config.cjs
+
+# Start frontend (after build)
+node .output/server/index.mjs
+```
+
+---
+
+## Portals and routes
+
+| Path | Portal |
+|---|---|
+| `/explore` | Customer — property discovery |
+| `/stay-request` | Acquisition landing page |
+| `/admin` | Admin portal (operations console) |
+| `/staff` | Staff portal |
+| `/owner` | Owner portal |
+| `/corporate` | Corporate employee portal |
+
+---
+
+## Docs
+
+Release notes and audit reports are in `docs/`.

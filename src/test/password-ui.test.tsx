@@ -49,11 +49,7 @@ describe("password fields", () => {
 
   it("removes self-service password change for staff and owners", () => {
     render(
-      <ProfilePanel
-        user={user("COMPANY_STAFF")}
-        onUpdated={() => {}}
-        passwordMode="managed"
-      />,
+      <ProfilePanel user={user("COMPANY_STAFF")} onUpdated={() => {}} passwordMode="managed" />,
     );
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change password" })).not.toBeInTheDocument();

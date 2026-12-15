@@ -109,30 +109,63 @@ adminUnitsRouter.post("/bulk", async (req, res) => {
     where: { id: input.propertyId },
     select: { id: true, archived: true, roomOptions: true },
   });
-  if (!property || property.archived) throw new HttpError(400, "INVALID_PROPERTY", "Select an active, non-archived property");
-  if (!property.roomOptions.includes(input.roomOption)) throw new HttpError(400, "INVALID_ROOM_OPTION", `Property does not support room option ${input.roomOption}`);
+  if (!property || property.archived)
+    throw new HttpError(400, "INVALID_PROPERTY", "Select an active, non-archived property");
+  if (!property.roomOptions.includes(input.roomOption))
+    throw new HttpError(
+      400,
+      "INVALID_ROOM_OPTION",
+      `Property does not support room option ${input.roomOption}`,
+    );
 
   const prefix = input.namePrefix.trim();
   const separator = /\s$/.test(input.namePrefix) ? "" : " ";
-  const names = Array.from({ length: input.count }, (_, i) => `${prefix}${separator}${input.startNumber + i}`);
-  if (new Set(names).size !== names.length) throw new HttpError(400, "DUPLICATE_UNIT_NAMES", "Generated room names must be unique");
+  const names = Array.from(
+    { length: input.count },
+    (_, i) => `${prefix}${separator}${input.startNumber + i}`,
+  );
+  if (new Set(names).size !== names.length)
+    throw new HttpError(400, "DUPLICATE_UNIT_NAMES", "Generated room names must be unique");
   try {
     const units = await prisma.$transaction(async (tx) => {
-      const existing = await tx.unit.findMany({ where: { propertyId: input.propertyId, name: { in: names } }, select: { name: true } });
-      if (existing.length) throw new HttpError(409, "DUPLICATE_UNIT_NAMES", `Room already exists: ${existing[0]!.name}`);
-      return Promise.all(names.map((name) => tx.unit.create({
-        data: {
-          propertyId: input.propertyId, name, roomOption: input.roomOption, kind: input.kind,
-          capacity: input.capacity, isActive: input.isActive,
-          ...(input.monthlyRent !== undefined ? { monthlyRent: input.monthlyRent, dailyRate: derivedDailyRate(input.monthlyRent) } : {}),
-          createdById: req.authUser!.id,
-        }, include: unitInclude,
-      })));
+      const existing = await tx.unit.findMany({
+        where: { propertyId: input.propertyId, name: { in: names } },
+        select: { name: true },
+      });
+      if (existing.length)
+        throw new HttpError(
+          409,
+          "DUPLICATE_UNIT_NAMES",
+          `Room already exists: ${existing[0]!.name}`,
+        );
+      return Promise.all(
+        names.map((name) =>
+          tx.unit.create({
+            data: {
+              propertyId: input.propertyId,
+              name,
+              roomOption: input.roomOption,
+              kind: input.kind,
+              capacity: input.capacity,
+              isActive: input.isActive,
+              ...(input.monthlyRent !== undefined
+                ? { monthlyRent: input.monthlyRent, dailyRate: derivedDailyRate(input.monthlyRent) }
+                : {}),
+              createdById: req.authUser!.id,
+            },
+            include: unitInclude,
+          }),
+        ),
+      );
     });
     res.status(201).json({ units });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      throw new HttpError(409, "DUPLICATE_UNIT_NAMES", "One or more generated room names already exist");
+      throw new HttpError(
+        409,
+        "DUPLICATE_UNIT_NAMES",
+        "One or more generated room names already exist",
+      );
     }
     throw err;
   }

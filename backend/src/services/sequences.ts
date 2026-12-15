@@ -10,7 +10,7 @@ async function nextCount(prefix: string): Promise<number> {
   };
   const delegate = delegates[prefix];
   if (delegate) {
-    const count = await (prisma as any)[delegate].count() as number;
+    const count = (await (prisma as any)[delegate].count()) as number;
     const next = (counters[prefix] ?? count) + 1;
     counters[prefix] = next;
     return next;

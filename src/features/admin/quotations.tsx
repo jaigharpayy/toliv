@@ -117,7 +117,9 @@ export function QuotesPage() {
             ),
           ],
         };
-      } catch {}
+      } catch {
+        /* ignore parse errors */
+      }
     }
     setDraft(next);
   };
@@ -297,8 +299,19 @@ export function QuotesPage() {
                 </select>
                 {(() => {
                   const e = w.enquiries.find((x) => x.id === draft.enquiryId);
-                  const text = e ? dailyBudgetText({ band: e.budgetBand, basis: e.budgetBasis, custom: e.dailyBudget === null ? "" : String(e.dailyBudget), total: "" }) : "";
-                  return text ? <small className="fine-print">Customer daily budget preference: {text}. Preference only — not a rate.</small> : null;
+                  const text = e
+                    ? dailyBudgetText({
+                        band: e.budgetBand,
+                        basis: e.budgetBasis,
+                        custom: e.dailyBudget === null ? "" : String(e.dailyBudget),
+                        total: "",
+                      })
+                    : "";
+                  return text ? (
+                    <small className="fine-print">
+                      Customer daily budget preference: {text}. Preference only — not a rate.
+                    </small>
+                  ) : null;
                 })()}
               </Field>
               <Field label="Synthetic customer alias">
