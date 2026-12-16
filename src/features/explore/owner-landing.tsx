@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   BadgeIndianRupee,
@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/accordion";
 import { OptionSelect } from "./zone-select";
 import { buildWhatsAppUrl, stayConfig } from "./inventory";
+import { submitOwnerEnquiry } from "./owner-enquiries-api";
 
 const propertyTypes = [
   "PG / co-living",
@@ -135,10 +136,19 @@ export function OwnersPage() {
     units: "1",
     rate: "",
     name: "",
+    phone: "",
     notes: "",
   });
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
+  const [submissionKey] = useState(() =>
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
+  const [saved, setSaved] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [mode, setMode] = useState<"pg" | "flat">("pg");
   const [rate, setRate] = useState("");
   const [units, setUnits] = useState("1");
@@ -155,13 +165,15 @@ export function OwnersPage() {
       Math.max(0, Number(nights) || 0),
   );
   const whatsapp = buildWhatsAppUrl({
+    ownerEnquiry: true,
     area: enquiry.locality,
     room: enquiry.type,
-    guests: Number(enquiry.units) || 1,
+    capacity: Number(enquiry.units) || 1,
+    nightlyRate: enquiry.rate,
+    ownerName: enquiry.name,
+    ownerPhone: enquiry.phone,
     journey: "Owner listing enquiry",
-    request: [enquiry.name ? `Name: ${enquiry.name}` : "", enquiry.notes]
-      .filter(Boolean)
-      .join(" · "),
+    request: enquiry.notes,
   });
   const continueStep = () => {
     setError("");
@@ -174,6 +186,22 @@ export function OwnersPage() {
     )
       return setError("Use a whole-number capacity from 1 to 500.");
     if (step < 4) setStep(step + 1);
+  };
+  const submit = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    setError("");
+    if (!enquiry.name.trim() || !enquiry.phone.trim()) { setError("Add your name and phone number."); return; }
+    if (saved) { window.open(whatsapp, "_blank", "noopener,noreferrer"); return; }
+    if (submitLock.current) return;
+    submitLock.current = true;
+    setSubmitting(true);
+    const popup = window.open("about:blank", "_blank");
+    try {
+      await submitOwnerEnquiry({ submissionKey, spaceType: enquiry.type, locality: enquiry.locality.trim(), capacity: Number(enquiry.units), nightlyRatePaise: enquiry.rate ? Math.round(Number(enquiry.rate) * 100) : null, ownerName: enquiry.name.trim(), ownerPhone: enquiry.phone.trim(), notes: enquiry.notes.trim() || null });
+      setSaved(true);
+      if (popup) popup.location.href = whatsapp; else window.location.href = whatsapp;
+    } catch (e) { popup?.close(); submitLock.current = false; setError(e instanceof Error ? e.message : "Unable to save your enquiry. Try again."); }
+    finally { setSubmitting(false); }
   };
   return (
     <section className="page-width owner-landing">
@@ -469,8 +497,7 @@ export function OwnersPage() {
         <span className="eyebrow">START A CONVERSATION</span>
         <h2>Tell us what you have.</h2>
         <p className="muted-copy">
-          This prepares a WhatsApp message. Nothing is saved or sent until you explicitly open the
-          handoff.
+          Your enquiry is saved securely before the WhatsApp handoff. Opening WhatsApp does not confirm that a message was sent.
         </p>
         <div className="owner-steps">
           {["Space", "Locality", "Capacity", "Rate", "Contact"].map((label, i) => (
@@ -538,11 +565,15 @@ export function OwnersPage() {
           {step === 4 && (
             <>
               <label>
-                Your name (optional)
+                Your name
                 <Input
                   value={enquiry.name}
                   onChange={(e) => setEnquiry({ ...enquiry, name: e.target.value })}
                 />
+              </label>
+              <label>
+                Owner phone number
+                <Input required type="tel" value={enquiry.phone} onChange={(e) => setEnquiry({ ...enquiry, phone: e.target.value })} />
               </label>
               <label>
                 Anything useful to discuss?{" "}
@@ -577,8 +608,8 @@ export function OwnersPage() {
               </Button>
             ) : (
               <Button variant="cta" asChild>
-                <a href={whatsapp} target="_blank" rel="noopener noreferrer">
-                  Open WhatsApp <ArrowRight />
+                <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-disabled={submitting} onClick={(e) => void submit(e)}>
+                  {submitting ? "Saving…" : saved ? "Continue to WhatsApp" : "Open WhatsApp"} <ArrowRight />
                 </a>
               </Button>
             )}

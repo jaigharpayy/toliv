@@ -49,6 +49,7 @@ import { useAdmin, AdminProvider } from "./state";
 import { emptyFilters, type Property } from "./model";
 export const adminLinks = [
   { path: "/admin", label: "Overview", icon: Activity },
+  { path: "/admin/owner-enquiries", label: "Owner Enquiries", icon: Inbox },
   { path: "/admin/properties", label: "Properties", icon: Building2 },
   { path: "/admin/inventory", label: "Inventory", icon: CalendarDays },
   { path: "/admin/enquiries", label: "Enquiries", icon: Inbox },
@@ -77,6 +78,7 @@ export const DISABLED_ADMIN_PATHS = new Set<string>([
 /** Pages backed by the server API. */
 const LIVE_ADMIN_PATHS = new Set<string>([
   "/admin",
+  "/admin/owner-enquiries",
   "/admin/properties",
   "/admin/inventory",
   "/admin/enquiries",

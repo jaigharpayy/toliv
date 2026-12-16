@@ -28,7 +28,7 @@ export interface Column {
 export type Row = Record<string, string | number | null>;
 
 export type SectionId =
-  "today" | "inventory" | "users" | "enquiries" | "quotes" | "bookings" | "finance";
+  "today" | "inventory" | "users" | "enquiries" | "ownerEnquiries" | "quotes" | "bookings" | "finance";
 export type ValueKind = "count" | "capacity" | "percent" | "money";
 
 export interface MetricResult {
@@ -53,7 +53,7 @@ interface MetricDef {
 
 export async function loadSnapshot(now = new Date()) {
   const day = istDay(now);
-  const [properties, units, blocks, users, enquiries, quotes, bookings, invoices, ledger] =
+  const [properties, units, blocks, users, enquiries, ownerEnquiries, quotes, bookings, invoices, ledger] =
     await Promise.all([
       prisma.property.findMany({
         where: { archived: false },
@@ -108,6 +108,7 @@ export async function loadSnapshot(now = new Date()) {
           createdAt: true,
         },
       }),
+      prisma.ownerEnquiry.findMany({ orderBy: { createdAt: "desc" } }),
       prisma.quote.findMany({
         select: {
           id: true,
@@ -168,7 +169,7 @@ export async function loadSnapshot(now = new Date()) {
         },
       }),
     ]);
-  return { day, properties, units, blocks, users, enquiries, quotes, bookings, invoices, ledger };
+  return { day, properties, units, blocks, users, enquiries, ownerEnquiries, quotes, bookings, invoices, ledger };
 }
 
 export type Snapshot = Awaited<ReturnType<typeof loadSnapshot>>;
@@ -517,7 +518,17 @@ const BOOKING_STATUSES: Array<[string, string, string]> = [
   ["CANCELLED", "Cancelled", "CalendarX"],
 ];
 
+const OWNER_ENQUIRY_STATUSES: Array<[string | null, string, string]> = [
+  [null, "All Enquiries", "Inbox"], ["NEW", "New", "Inbox"], ["CONTACTED", "Contacted", "PhoneCall"],
+  ["UNDER_DISCUSSION", "Under Discussion", "MessagesSquare"], ["CONVERTED", "Converted", "BadgeCheck"], ["CLOSED", "Closed", "CircleSlash"],
+];
+function ownerEnquiryMetric(s: Snapshot, status: string | null): MetricResult {
+  const rows = (s.ownerEnquiries ?? []).filter((e) => !status || e.status === status).map((e) => ({ id: e.id.slice(-8), owner: e.ownerName, phone: e.ownerPhone, locality: e.locality, space: e.spaceType, capacity: e.capacity, status: e.status, createdAt: e.createdAt.toISOString() }));
+  return count([{ key: "id", label: "ID", kind: "text" }, { key: "owner", label: "Owner", kind: "text" }, { key: "phone", label: "Phone", kind: "text" }, { key: "locality", label: "Locality", kind: "text" }, { key: "space", label: "Space", kind: "text" }, { key: "capacity", label: "Capacity", kind: "number" }, { key: "status", label: "Status", kind: "status" }, { key: "createdAt", label: "Created", kind: "datetime" }], rows);
+}
+
 export const METRICS: MetricDef[] = [
+  ...OWNER_ENQUIRY_STATUSES.map(([status, label, icon]): MetricDef => ({ id: `ownerEnquiries.${status ?? "all"}`, section: "ownerEnquiries", label, icon, kind: "count", description: `Owner enquiries${status ? ` with ${label.toLowerCase()} status` : " in the database"}.`, build: (s) => ownerEnquiryMetric(s, status) })),
   // Today's operations
   {
     id: "today.arrivals.scheduled",

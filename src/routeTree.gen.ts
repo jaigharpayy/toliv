@@ -25,6 +25,7 @@ import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
 import { Route as AdminEnquiriesRouteImport } from './routes/admin.enquiries'
 import { Route as AdminInventoryRouteImport } from './routes/admin.inventory'
 import { Route as AdminInvoicesRouteImport } from './routes/admin.invoices'
+import { Route as AdminOwnerEnquiriesRouteImport } from './routes/admin.owner-enquiries'
 import { Route as AdminOwnersRouteImport } from './routes/admin.owners'
 import { Route as AdminProfileRouteImport } from './routes/admin.profile'
 import { Route as AdminPropertiesRouteImport } from './routes/admin.properties'
@@ -58,6 +59,7 @@ import { Route as StaffBookingsRouteImport } from './routes/staff.bookings'
 import { Route as StaffEnquiriesRouteImport } from './routes/staff.enquiries'
 import { Route as StaffInventoryRouteImport } from './routes/staff.inventory'
 import { Route as StaffInvoicesRouteImport } from './routes/staff.invoices'
+import { Route as StaffOwnerEnquiriesRouteImport } from './routes/staff.owner-enquiries'
 import { Route as StaffProfileRouteImport } from './routes/staff.profile'
 import { Route as StaffPropertiesRouteImport } from './routes/staff.properties'
 import { Route as StaffQuotesRouteImport } from './routes/staff.quotes'
@@ -143,6 +145,11 @@ const AdminInventoryRoute = AdminInventoryRouteImport.update({
 const AdminInvoicesRoute = AdminInvoicesRouteImport.update({
   id: '/invoices',
   path: '/invoices',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOwnerEnquiriesRoute = AdminOwnerEnquiriesRouteImport.update({
+  id: '/owner-enquiries',
+  path: '/owner-enquiries',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminOwnersRoute = AdminOwnersRouteImport.update({
@@ -310,6 +317,11 @@ const StaffInvoicesRoute = StaffInvoicesRouteImport.update({
   path: '/invoices',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffOwnerEnquiriesRoute = StaffOwnerEnquiriesRouteImport.update({
+  id: '/owner-enquiries',
+  path: '/owner-enquiries',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffProfileRoute = StaffProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -357,6 +369,7 @@ export interface FileRoutesByFullPath {
   '/admin/enquiries': typeof AdminEnquiriesRoute
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/invoices': typeof AdminInvoicesRoute
+  '/admin/owner-enquiries': typeof AdminOwnerEnquiriesRoute
   '/admin/owners': typeof AdminOwnersRoute
   '/admin/profile': typeof AdminProfileRoute
   '/admin/properties': typeof AdminPropertiesRoute
@@ -386,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/staff/enquiries': typeof StaffEnquiriesRoute
   '/staff/inventory': typeof StaffInventoryRoute
   '/staff/invoices': typeof StaffInvoicesRoute
+  '/staff/owner-enquiries': typeof StaffOwnerEnquiriesRoute
   '/staff/profile': typeof StaffProfileRoute
   '/staff/properties': typeof StaffPropertiesRoute
   '/staff/quotes': typeof StaffQuotesRoute
@@ -409,6 +423,7 @@ export interface FileRoutesByTo {
   '/admin/enquiries': typeof AdminEnquiriesRoute
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/invoices': typeof AdminInvoicesRoute
+  '/admin/owner-enquiries': typeof AdminOwnerEnquiriesRoute
   '/admin/owners': typeof AdminOwnersRoute
   '/admin/profile': typeof AdminProfileRoute
   '/admin/properties': typeof AdminPropertiesRoute
@@ -438,6 +453,7 @@ export interface FileRoutesByTo {
   '/staff/enquiries': typeof StaffEnquiriesRoute
   '/staff/inventory': typeof StaffInventoryRoute
   '/staff/invoices': typeof StaffInvoicesRoute
+  '/staff/owner-enquiries': typeof StaffOwnerEnquiriesRoute
   '/staff/profile': typeof StaffProfileRoute
   '/staff/properties': typeof StaffPropertiesRoute
   '/staff/quotes': typeof StaffQuotesRoute
@@ -467,6 +483,7 @@ export interface FileRoutesById {
   '/admin/enquiries': typeof AdminEnquiriesRoute
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/invoices': typeof AdminInvoicesRoute
+  '/admin/owner-enquiries': typeof AdminOwnerEnquiriesRoute
   '/admin/owners': typeof AdminOwnersRoute
   '/admin/profile': typeof AdminProfileRoute
   '/admin/properties': typeof AdminPropertiesRoute
@@ -496,6 +513,7 @@ export interface FileRoutesById {
   '/staff/enquiries': typeof StaffEnquiriesRoute
   '/staff/inventory': typeof StaffInventoryRoute
   '/staff/invoices': typeof StaffInvoicesRoute
+  '/staff/owner-enquiries': typeof StaffOwnerEnquiriesRoute
   '/staff/profile': typeof StaffProfileRoute
   '/staff/properties': typeof StaffPropertiesRoute
   '/staff/quotes': typeof StaffQuotesRoute
@@ -526,6 +544,7 @@ export interface FileRouteTypes {
     | '/admin/enquiries'
     | '/admin/inventory'
     | '/admin/invoices'
+    | '/admin/owner-enquiries'
     | '/admin/owners'
     | '/admin/profile'
     | '/admin/properties'
@@ -555,6 +574,7 @@ export interface FileRouteTypes {
     | '/staff/enquiries'
     | '/staff/inventory'
     | '/staff/invoices'
+    | '/staff/owner-enquiries'
     | '/staff/profile'
     | '/staff/properties'
     | '/staff/quotes'
@@ -578,6 +598,7 @@ export interface FileRouteTypes {
     | '/admin/enquiries'
     | '/admin/inventory'
     | '/admin/invoices'
+    | '/admin/owner-enquiries'
     | '/admin/owners'
     | '/admin/profile'
     | '/admin/properties'
@@ -607,6 +628,7 @@ export interface FileRouteTypes {
     | '/staff/enquiries'
     | '/staff/inventory'
     | '/staff/invoices'
+    | '/staff/owner-enquiries'
     | '/staff/profile'
     | '/staff/properties'
     | '/staff/quotes'
@@ -635,6 +657,7 @@ export interface FileRouteTypes {
     | '/admin/enquiries'
     | '/admin/inventory'
     | '/admin/invoices'
+    | '/admin/owner-enquiries'
     | '/admin/owners'
     | '/admin/profile'
     | '/admin/properties'
@@ -664,6 +687,7 @@ export interface FileRouteTypes {
     | '/staff/enquiries'
     | '/staff/inventory'
     | '/staff/invoices'
+    | '/staff/owner-enquiries'
     | '/staff/profile'
     | '/staff/properties'
     | '/staff/quotes'
@@ -809,6 +833,13 @@ declare module '@tanstack/react-router' {
       path: '/invoices'
       fullPath: '/admin/invoices'
       preLoaderRoute: typeof AdminInvoicesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/owner-enquiries': {
+      id: '/admin/owner-enquiries'
+      path: '/owner-enquiries'
+      fullPath: '/admin/owner-enquiries'
+      preLoaderRoute: typeof AdminOwnerEnquiriesRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/owners': {
@@ -1042,6 +1073,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffInvoicesRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/owner-enquiries': {
+      id: '/staff/owner-enquiries'
+      path: '/owner-enquiries'
+      fullPath: '/staff/owner-enquiries'
+      preLoaderRoute: typeof StaffOwnerEnquiriesRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/profile': {
       id: '/staff/profile'
       path: '/profile'
@@ -1092,6 +1130,7 @@ interface AdminRouteChildren {
   AdminEnquiriesRoute: typeof AdminEnquiriesRoute
   AdminInventoryRoute: typeof AdminInventoryRoute
   AdminInvoicesRoute: typeof AdminInvoicesRoute
+  AdminOwnerEnquiriesRoute: typeof AdminOwnerEnquiriesRoute
   AdminOwnersRoute: typeof AdminOwnersRoute
   AdminProfileRoute: typeof AdminProfileRoute
   AdminPropertiesRoute: typeof AdminPropertiesRoute
@@ -1109,6 +1148,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminEnquiriesRoute: AdminEnquiriesRoute,
   AdminInventoryRoute: AdminInventoryRoute,
   AdminInvoicesRoute: AdminInvoicesRoute,
+  AdminOwnerEnquiriesRoute: AdminOwnerEnquiriesRoute,
   AdminOwnersRoute: AdminOwnersRoute,
   AdminProfileRoute: AdminProfileRoute,
   AdminPropertiesRoute: AdminPropertiesRoute,
@@ -1187,6 +1227,7 @@ interface StaffRouteChildren {
   StaffEnquiriesRoute: typeof StaffEnquiriesRoute
   StaffInventoryRoute: typeof StaffInventoryRoute
   StaffInvoicesRoute: typeof StaffInvoicesRoute
+  StaffOwnerEnquiriesRoute: typeof StaffOwnerEnquiriesRoute
   StaffProfileRoute: typeof StaffProfileRoute
   StaffPropertiesRoute: typeof StaffPropertiesRoute
   StaffQuotesRoute: typeof StaffQuotesRoute
@@ -1198,6 +1239,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffEnquiriesRoute: StaffEnquiriesRoute,
   StaffInventoryRoute: StaffInventoryRoute,
   StaffInvoicesRoute: StaffInvoicesRoute,
+  StaffOwnerEnquiriesRoute: StaffOwnerEnquiriesRoute,
   StaffProfileRoute: StaffProfileRoute,
   StaffPropertiesRoute: StaffPropertiesRoute,
   StaffQuotesRoute: StaffQuotesRoute,
