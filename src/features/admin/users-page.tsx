@@ -1,7 +1,16 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { PasswordInput } from "@/components/password-input";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BriefcaseBusiness, Copy, KeyRound, LogOut, Pencil, Plus, Send } from "lucide-react";
+import {
+  BriefcaseBusiness,
+  Copy,
+  KeyRound,
+  LogOut,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Send,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,17 +28,52 @@ import {
   createUser,
   inviteCorporateEmployee,
   invitationLink,
-  listPermissionDefinitions,
   listUsers,
   normalizeUserList,
   reissueInvitation,
   revokeUserSessions,
   updateUser,
   type ManagedUser,
-  type PermissionDefinition,
 } from "./users-api";
 
 type ManagedRole = "COMPANY_STAFF" | "PROPERTY_OWNER";
+
+const PASSWORD_LENGTH = 16;
+const PASSWORD_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const PASSWORD_DIGITS = "0123456789";
+const PASSWORD_CHARACTERS = `${PASSWORD_LETTERS}${PASSWORD_DIGITS}`;
+
+function secureRandomInt(maxExclusive: number): number {
+  const limit = Math.floor(0x1_0000_0000 / maxExclusive) * maxExclusive;
+  const values = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(values);
+  } while (values[0]! >= limit);
+  return values[0]! % maxExclusive;
+}
+
+function securePassword(
+  current: string,
+  generatedPasswords: Set<string>,
+): string {
+  while (true) {
+    const characters = [
+      PASSWORD_LETTERS[secureRandomInt(PASSWORD_LETTERS.length)]!,
+      PASSWORD_DIGITS[secureRandomInt(PASSWORD_DIGITS.length)]!,
+    ];
+    while (characters.length < PASSWORD_LENGTH) {
+      characters.push(PASSWORD_CHARACTERS[secureRandomInt(PASSWORD_CHARACTERS.length)]!);
+    }
+    for (let index = characters.length - 1; index > 0; index -= 1) {
+      const swapIndex = secureRandomInt(index + 1);
+      const currentCharacter = characters[index]!;
+      characters[index] = characters[swapIndex]!;
+      characters[swapIndex] = currentCharacter;
+    }
+    const candidate = characters.join("");
+    if (candidate !== current && !generatedPasswords.has(candidate)) return candidate;
+  }
+}
 
 /** Roles shown in User Management; customers manage their own accounts and are not listed. */
 const LISTED_ROLES: Role[] = ["ADMIN", "COMPANY_STAFF", "PROPERTY_OWNER", "CORPORATE_EMPLOYEE"];
@@ -42,7 +86,6 @@ interface Draft {
   phone: string;
   password: string;
   isActive: boolean;
-  permissions: string[];
   propertyIds: string[];
 }
 
@@ -54,7 +97,6 @@ const emptyDraft = (role: ManagedRole): Draft => ({
   phone: "",
   password: "",
   isActive: true,
-  permissions: [],
   propertyIds: [],
 });
 
@@ -66,7 +108,6 @@ const toDraft = (u: ManagedUser): Draft => ({
   phone: u.phone ?? "",
   password: "",
   isActive: u.isActive,
-  permissions: [...u.permissions],
   propertyIds: [...u.propertyIds],
 });
 
@@ -90,61 +131,6 @@ function accessSummary(u: ManagedUser) {
     default:
       return "—";
   }
-}
-
-/** Toggles a permission; write implies read and removing read removes write. */
-function togglePermission(current: string[], key: string, checked: boolean): string[] {
-  const set = new Set(current);
-  const [resource, action] = key.split(".");
-  if (checked) {
-    set.add(key);
-    if (action === "write") set.add(`${resource}.read`);
-    if (key === "properties.write") set.add("amenities.read");
-  } else {
-    set.delete(key);
-    if (action === "read") set.delete(`${resource}.write`);
-  }
-  return [...set];
-}
-
-function PermissionChecklist({
-  definitions,
-  value,
-  onChange,
-  disabled,
-}: {
-  definitions: PermissionDefinition[];
-  value: string[];
-  onChange: (next: string[]) => void;
-  disabled?: boolean;
-}) {
-  const groups = Array.from(new Set(definitions.map((d) => d.group)));
-  return (
-    <fieldset className="space-y-3" disabled={disabled}>
-      <legend className="text-sm font-medium">Permissions</legend>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {groups.map((group) => (
-          <div key={group} className="rounded-md border p-3">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {group}
-            </p>
-            {definitions
-              .filter((d) => d.group === group)
-              .map((d) => (
-                <label key={d.key} className="flex items-center gap-2 py-1 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={value.includes(d.key)}
-                    onChange={(e) => onChange(togglePermission(value, d.key, e.target.checked))}
-                  />
-                  {d.label}
-                </label>
-              ))}
-          </div>
-        ))}
-      </div>
-    </fieldset>
-  );
 }
 
 function PropertyChecklist({
@@ -240,6 +226,7 @@ export function UsersPage() {
   const [invitation, setInvitation] = useState<"" | "pending" | "accepted" | "none">("");
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const generatedPasswords = useRef<Set<string>>(new Set());
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
   const [invite, setInvite] = useState({ name: "", email: "", companyName: "", companyDomain: "" });
@@ -260,11 +247,6 @@ export function UsersPage() {
         }),
       ),
   });
-  const definitions = useQuery({
-    queryKey: ["admin", "users", "permissions"],
-    queryFn: listPermissionDefinitions,
-  });
-
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
 
   const save = useMutation({
@@ -277,7 +259,7 @@ export function UsersPage() {
           name: d.name.trim(),
           phone,
           password: d.password,
-          permissions: d.role === "COMPANY_STAFF" ? d.permissions : [],
+          permissions: [],
           propertyIds: d.role === "PROPERTY_OWNER" ? d.propertyIds : [],
         });
       }
@@ -289,11 +271,11 @@ export function UsersPage() {
           ? {}
           : { isActive: d.isActive }),
         ...(d.password ? { password: d.password } : {}),
-        ...(d.role === "COMPANY_STAFF" ? { permissions: d.permissions } : {}),
         ...(d.role === "PROPERTY_OWNER" ? { propertyIds: d.propertyIds } : {}),
       });
     },
     onSuccess: (saved, d) => {
+      generatedPasswords.current.clear();
       setDraft(null);
       setNotice(
         d.id
@@ -369,6 +351,17 @@ export function UsersPage() {
     setInviteOpen(true);
   };
 
+  const discardDraft = () => {
+    generatedPasswords.current.clear();
+    setDraft(null);
+  };
+
+  const openDraft = (next: Draft) => {
+    generatedPasswords.current.clear();
+    setFormError("");
+    setDraft(next);
+  };
+
   const editable = (u: ManagedUser) => u.role !== "ADMIN";
 
   return (
@@ -376,15 +369,12 @@ export function UsersPage() {
       <PageHeading
         eyebrow="ACCESS CONTROL"
         title="Users"
-        description="Create staff and owner accounts, grant permissions and invite corporate employees. Customers register themselves."
+        description="Create staff and owner accounts, manage property access and invite corporate employees. Customers register themselves."
         action={
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={() => {
-                setFormError("");
-                const d = emptyDraft("COMPANY_STAFF");
-                if (definitions.data) d.permissions = definitions.data.map((p) => p.key);
-                setDraft(d);
+                openDraft(emptyDraft("COMPANY_STAFF"));
               }}
             >
               <Plus />
@@ -393,8 +383,7 @@ export function UsersPage() {
             <Button
               variant="outline"
               onClick={() => {
-                setFormError("");
-                setDraft(emptyDraft("PROPERTY_OWNER"));
+                openDraft(emptyDraft("PROPERTY_OWNER"));
               }}
             >
               <Plus />
@@ -537,8 +526,7 @@ export function UsersPage() {
                       <ActionIcon
                         title={`Edit ${u.email}`}
                         onClick={() => {
-                          setFormError("");
-                          setDraft(toDraft(u));
+                          openDraft(toDraft(u));
                         }}
                       >
                         <Pencil />
@@ -592,7 +580,7 @@ export function UsersPage() {
         </>
       )}
 
-      <Dialog open={Boolean(draft)} onOpenChange={(open) => !open && setDraft(null)}>
+      <Dialog open={Boolean(draft)} onOpenChange={(open) => !open && discardDraft()}>
         <DialogContent className="ops-dialog ops-dialog-wide">
           <DialogHeader>
             <DialogTitle>
@@ -637,15 +625,38 @@ export function UsersPage() {
                     />
                   </Field>
                   <Field label={draft.id ? "New password (optional)" : "Temporary password"}>
-                    <PasswordInput
-                      autoComplete="new-password"
-                      value={draft.password}
-                      onChange={(e) => setDraft({ ...draft, password: e.target.value })}
-                    />
+                    <div className="flex w-full min-w-0 overflow-hidden rounded-md border border-input bg-background focus-within:ring-1 focus-within:ring-ring">
+                      <div className="min-w-0 flex-1">
+                        <PasswordInput
+                          className="rounded-none border-0 pr-11 shadow-none focus-visible:ring-0"
+                          autoComplete="new-password"
+                          value={draft.password}
+                          onChange={(e) => setDraft({ ...draft, password: e.target.value })}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-11 shrink-0 rounded-none border-0 border-l border-input p-0 shadow-none"
+                        aria-label="Generate secure password"
+                        title="Generate secure password"
+                        onClick={() => {
+                          const password = securePassword(draft.password, generatedPasswords.current);
+                          generatedPasswords.current.add(password);
+                          setDraft({ ...draft, password });
+                        }}
+                      >
+                        <RefreshCw aria-hidden="true" />
+                      </Button>
+                    </div>
                   </Field>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Passwords need 10+ characters with a letter and a number.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Permissions are managed from Settings &gt; Roles &amp; permissions.
                 </p>
                 {draft.id &&
                   !(
@@ -661,22 +672,6 @@ export function UsersPage() {
                       Account active
                     </label>
                   )}
-                {draft.role === "COMPANY_STAFF" &&
-                  (definitions.isPending ? (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      Loading permissions…
-                    </p>
-                  ) : definitions.isError ? (
-                    <p role="alert" className="text-sm text-destructive">
-                      Unable to load permissions.
-                    </p>
-                  ) : (
-                    <PermissionChecklist
-                      definitions={definitions.data}
-                      value={draft.permissions}
-                      onChange={(permissions) => setDraft({ ...draft, permissions })}
-                    />
-                  ))}
                 {draft.role === "PROPERTY_OWNER" && (
                   <PropertyChecklist
                     value={draft.propertyIds}
@@ -685,7 +680,7 @@ export function UsersPage() {
                 )}
               </div>
               <div className="ops-editor-footer flex-wrap">
-                <Button type="button" variant="outline" onClick={() => setDraft(null)}>
+                <Button type="button" variant="outline" onClick={discardDraft}>
                   Cancel
                 </Button>
                 <Button type="submit" disabled={save.isPending}>

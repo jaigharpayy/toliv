@@ -8,6 +8,7 @@ import { EnquiriesManager } from "./enquiries-page";
 import { ActualInvoicesPage } from "./invoices-page";
 import { QuotesPage } from "./quotes-page";
 import { InventoryManager } from "./inventory-page";
+import { OwnerEnquiriesPage } from "@/features/admin/owner-enquiries-page";
 
 /** Admin: full inventory access including permanent deletion. */
 export function AdminInventoryPage() {
@@ -63,6 +64,14 @@ export function StaffEnquiriesPage() {
       {...(user.permissions.includes("quotes.write") ? { quotePath: "/staff/quotes" } : {})}
     />
   );
+}
+
+export function StaffOwnerEnquiriesPage() {
+  const { user } = useSessionUser();
+  if (!user.permissions.includes("owner-enquiries.read")) {
+    return <NoAccess title="No access to owner enquiries" permission="View owner enquiries" />;
+  }
+  return <OwnerEnquiriesPage canWrite={user.permissions.includes("owner-enquiries.write")} canAssign={false} currentUserLabel={user.name || user.email} />;
 }
 
 /** Owners: read-only rooms and availability for their own properties. */

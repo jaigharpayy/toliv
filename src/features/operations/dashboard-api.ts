@@ -1,7 +1,7 @@
 import { apiJson } from "@/features/admin/auth-api";
 
 export type DashboardSectionId =
-  "today" | "inventory" | "users" | "enquiries" | "quotes" | "bookings" | "finance";
+  "today" | "inventory" | "users" | "enquiries" | "ownerEnquiries" | "quotes" | "bookings" | "finance";
 export type DashboardValueKind = "count" | "capacity" | "percent" | "money";
 
 export interface DashboardMetric {

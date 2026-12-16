@@ -92,6 +92,14 @@ enum ConsentStatus {
   DECLINED
 }
 
+enum OwnerEnquiryStatus {
+  NEW
+  CONTACTED
+  UNDER_DISCUSSION
+  CONVERTED
+  CLOSED
+}
+
 // Pending invitation for a corporate employee account. Only a SHA-256 hash of the
 // one-time token is stored; the raw token is shown once to the inviting admin.
 type UserInvitation {
@@ -286,6 +294,28 @@ model Enquiry {
   @@index([assignedToId, archived])
   @@index([customerId, createdAt])
   @@map("enquiries")
+}
+
+model OwnerEnquiry {
+  id               String             @id @default(auto()) @map("_id") @db.ObjectId
+  spaceType        String
+  locality         String
+  capacity         Int
+  nightlyRatePaise Int?
+  ownerName        String
+  ownerPhone       String
+  notes            String?
+  status           OwnerEnquiryStatus @default(NEW)
+  assignedToId     String?            @db.ObjectId
+  submissionKey    String             @unique
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([status])
+  @@index([assignedToId])
+  @@index([createdAt])
+  @@index([locality])
+  @@map("owner_enquiries")
 }
 
 // --- Phase 3/4 models ---

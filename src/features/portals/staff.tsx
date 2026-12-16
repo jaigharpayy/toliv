@@ -18,6 +18,7 @@ import { useSessionUser } from "@/features/auth/session";
 
 const staffNav: PortalNavItem[] = [
   { to: "/staff", label: "Overview", icon: LayoutDashboard, exact: true },
+  { to: "/staff/owner-enquiries", label: "Owner Enquiries", icon: Inbox, permission: "owner-enquiries.read" },
   { to: "/staff/properties", label: "Properties", icon: Building2, permission: "properties.read" },
   { to: "/staff/inventory", label: "Inventory", icon: CalendarDays, permission: "inventory.read" },
   { to: "/staff/enquiries", label: "Enquiries", icon: Inbox, permission: "enquiries.read" },
@@ -96,6 +97,10 @@ export function StaffOverviewPage() {
                 </Link>
               </Button>
             )}
+            {user.permissions.includes("owner-enquiries.read") && <Button asChild variant="outline"><Link to="/staff/owner-enquiries"><Inbox className="h-4 w-4" />Owner Enquiries</Link></Button>}
+            {user.permissions.includes("quotes.read") && <Button asChild variant="outline"><Link to="/staff/quotes"><FileText className="h-4 w-4" />Quotations</Link></Button>}
+            {user.permissions.includes("bookings.read") && <Button asChild variant="outline"><Link to="/staff/bookings"><CalendarDays className="h-4 w-4" />Bookings</Link></Button>}
+            {user.permissions.includes("invoices.read") && <Button asChild variant="outline"><Link to="/staff/invoices"><FileText className="h-4 w-4" />Finance</Link></Button>}
             {user.permissions.includes("enquiries.read") && (
               <Button asChild variant="outline">
                 <Link to="/staff/enquiries">
@@ -106,7 +111,7 @@ export function StaffOverviewPage() {
             )}
             {!["properties.read", "inventory.read", "enquiries.read"].some((p) =>
               user.permissions.includes(p),
-            ) && (
+            ) && !["owner-enquiries.read", "quotes.read", "bookings.read", "invoices.read"].some((p) => user.permissions.includes(p)) && (
               <p className="text-sm text-muted-foreground">No workspace is available to you yet.</p>
             )}
           </CardContent>

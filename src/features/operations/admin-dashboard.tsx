@@ -132,6 +132,7 @@ const SECTIONS: Array<{ id: DashboardSectionId; title: string; icon: Icon }> = [
   { id: "inventory", title: "Properties & Inventory", icon: Building2 },
   { id: "users", title: "Users & Accounts", icon: Users },
   { id: "enquiries", title: "Enquiries", icon: Inbox },
+  { id: "ownerEnquiries", title: "Owner Enquiries", icon: MessagesSquare },
   { id: "quotes", title: "Quotations", icon: FileText },
   { id: "bookings", title: "Bookings", icon: CalendarCheck },
   { id: "finance", title: "Finance", icon: CircleDollarSign },

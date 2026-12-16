@@ -10,6 +10,14 @@ export const PERMISSION_LABELS: Record<string, { label: string; group: string }>
   "inventory.write": { label: "Manage inventory blocks", group: "Inventory" },
   "enquiries.read": { label: "View enquiries", group: "Enquiries" },
   "enquiries.write": { label: "Create and edit enquiries", group: "Enquiries" },
+  "owner-enquiries.read": { label: "View owner enquiries", group: "Owner enquiries" },
+  "owner-enquiries.write": { label: "Manage owner enquiries", group: "Owner enquiries" },
+  "quotes.read": { label: "View quotations", group: "Quotations" },
+  "quotes.write": { label: "Create and manage quotations", group: "Quotations" },
+  "bookings.read": { label: "View bookings", group: "Bookings" },
+  "bookings.write": { label: "Create and manage bookings", group: "Bookings" },
+  "invoices.read": { label: "View invoices and payments", group: "Finance" },
+  "invoices.write": { label: "Create invoices and record payments", group: "Finance" },
 };
 
 export function permissionLabel(key: string) {

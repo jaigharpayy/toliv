@@ -129,12 +129,14 @@ export function OpsTable<T>({
   rowKey,
   empty,
   label,
+  onRowClick,
 }: {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
   empty: ReactNode;
   label: string;
+  onRowClick?: (row: T) => void;
 }) {
   if (!rows.length) return <div className="ops-x-empty">{empty}</div>;
   return (
@@ -151,7 +153,7 @@ export function OpsTable<T>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)}>
+            <tr key={rowKey(row)} onClick={onRowClick ? () => onRowClick(row) : undefined} className={onRowClick ? "cursor-pointer" : undefined}>
               {columns.map((c) => (
                 <td key={c.key}>{c.render(row)}</td>
               ))}

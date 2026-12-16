@@ -299,6 +299,11 @@ export function createDraft(
   };
 }
 export interface WhatsAppFields {
+  ownerEnquiry?: boolean;
+  capacity?: number;
+  ownerName?: string;
+  ownerPhone?: string;
+  nightlyRate?: string | number;
   property?: string;
   area?: string;
   room?: string;
@@ -317,6 +322,19 @@ export interface WhatsAppFields {
   propertyLink?: string;
 }
 export function buildWhatsAppUrl(fields: WhatsAppFields = {}) {
+  if (fields.ownerEnquiry) {
+    const lines = ["Hi TOLIV!", "", "PROPERTY OWNER ENQUIRY"];
+    const addOwner = (label: string, value: string | number | undefined) => { const text = String(value ?? "").trim(); if (text) lines.push(`${label}: ${text}`); };
+    addOwner("Space type", fields.room);
+    addOwner("Locality", fields.area);
+    addOwner("Capacity", fields.capacity);
+    if (fields.nightlyRate !== undefined && String(fields.nightlyRate).trim()) addOwner("Nightly rate", `₹${fields.nightlyRate}`);
+    addOwner("Owner name", fields.ownerName);
+    addOwner("Owner phone", fields.ownerPhone);
+    addOwner("Remarks", fields.request);
+    lines.push("Please contact me to discuss this property.");
+    return `${officialContactUrl}${encodeURIComponent(lines.join("\n"))}`;
+  }
   const lines = ["Hi TOLIV! I’m interested in a TOLIV stay.", "", "STAY REQUEST"];
   const add = (label: string, value: string | number | undefined) => {
     const text = String(value ?? "").trim();

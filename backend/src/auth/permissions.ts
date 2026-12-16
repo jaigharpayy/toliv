@@ -16,6 +16,8 @@ export const PERMISSIONS = [
   { key: "inventory.write", label: "Manage inventory blocks", group: "Inventory" },
   { key: "enquiries.read", label: "View enquiries", group: "Enquiries" },
   { key: "enquiries.write", label: "Create and edit enquiries", group: "Enquiries" },
+  { key: "owner-enquiries.read", label: "View owner enquiries", group: "Owner enquiries" },
+  { key: "owner-enquiries.write", label: "Manage owner enquiries", group: "Owner enquiries" },
   { key: "quotes.read", label: "View quotations", group: "Quotations" },
   { key: "quotes.write", label: "Create and manage quotations", group: "Quotations" },
   { key: "bookings.read", label: "View bookings", group: "Bookings" },

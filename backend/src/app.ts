@@ -28,6 +28,7 @@ import {
 import { adminDashboardRouter, ownerDashboardRouter } from "./routes/dashboard.routes.js";
 import { adminReportsRouter } from "./routes/reports.routes.js";
 import { adminPricingRouter } from "./routes/pricing.routes.js";
+import { adminOwnerEnquiriesRouter, publicOwnerEnquiriesRouter } from "./routes/owner-enquiries.routes.js";
 
 export function createApp() {
   const env = getEnv();
@@ -48,6 +49,7 @@ export function createApp() {
   app.use("/api/amenities", publicAmenitiesRouter);
   app.use("/api/properties", publicPropertiesRouter);
   app.use("/api/enquiries", publicEnquiriesRouter);
+  app.use("/api/owner-enquiries", publicOwnerEnquiriesRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/owner", ownerRouter);
   app.use("/api/admin/auth", adminAuthRouter);
@@ -57,6 +59,7 @@ export function createApp() {
   app.use("/api/admin/units", adminUnitsRouter);
   app.use("/api/admin/inventory", adminInventoryRouter);
   app.use("/api/admin/enquiries", adminEnquiriesRouter);
+  app.use("/api/admin/owner-enquiries", adminOwnerEnquiriesRouter);
   app.use("/api/admin/quotes", adminQuotesRouter);
   app.use("/api/admin/bookings", adminBookingsRouter);
   app.use("/api/admin/invoices", adminInvoicesRouter);

@@ -4,6 +4,7 @@ import { Router } from "express";
 import { prisma } from "../db/prisma.js";
 import { summarizeInvoice } from "../services/finance.js";
 import { requireAuth, requireOwnerPermission, requireRole } from "../middleware/auth.js";
+import { hasPermission } from "../auth/permissions.js";
 import { HttpError } from "../middleware/error.js";
 import {
   buildDrilldown,
@@ -18,7 +19,15 @@ export const adminDashboardRouter = Router();
 adminDashboardRouter.use(requireAuth, requireRole(Role.ADMIN, Role.COMPANY_STAFF));
 
 adminDashboardRouter.get("/", async (_req, res) => {
-  res.json(buildSummary(await loadSnapshot()));
+  const snapshot = await loadSnapshot();
+  if (_req.authUser?.role === Role.COMPANY_STAFF) {
+    snapshot.ownerEnquiries = snapshot.ownerEnquiries.filter((e) => e.assignedToId === _req.authUser!.id);
+  }
+  const summary = buildSummary(snapshot);
+  if (_req.authUser?.role !== Role.ADMIN && !hasPermission(_req.authUser!, "owner-enquiries.read")) {
+    summary.metrics = summary.metrics.filter((metric) => metric.section !== "ownerEnquiries");
+  }
+  res.json(summary);
 });
 
 const drilldownQuery = z.object({
@@ -29,8 +38,15 @@ const drilldownQuery = z.object({
 
 adminDashboardRouter.get("/metrics/:metricId", async (req, res) => {
   const metricId = req.params["metricId"] ?? "";
+  if (metricId.startsWith("ownerEnquiries.") && !hasPermission(req.authUser!, "owner-enquiries.read")) {
+    throw new HttpError(403, "FORBIDDEN", "Insufficient permissions");
+  }
   if (!isMetricId(metricId)) throw new HttpError(404, "UNKNOWN_METRIC", "Unknown dashboard metric");
-  res.json(buildDrilldown(await loadSnapshot(), metricId, drilldownQuery.parse(req.query)));
+  const snapshot = await loadSnapshot();
+  if (req.authUser?.role === Role.COMPANY_STAFF && metricId.startsWith("ownerEnquiries.")) {
+    snapshot.ownerEnquiries = snapshot.ownerEnquiries.filter((e) => e.assignedToId === req.authUser!.id);
+  }
+  res.json(buildDrilldown(snapshot, metricId, drilldownQuery.parse(req.query)));
 });
 
 // Owner dashboard
