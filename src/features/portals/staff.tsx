@@ -1,10 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import {
   Building2,
+  BriefcaseBusiness,
   CalendarDays,
+  BedDouble,
+  FileCheckCorner,
   Inbox,
   FileText,
+  IndianRupee,
   LayoutDashboard,
+  Sparkles,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -15,6 +20,18 @@ import { PortalHeading, PortalLayout, type PortalNavItem } from "@/features/auth
 import { ProfilePanel } from "@/features/auth/profile-panel";
 import { PERMISSION_LABELS, permissionLabel } from "@/features/auth/permissions";
 import { useSessionUser } from "@/features/auth/session";
+
+const permissionIcons = {
+  Properties: Building2,
+  Amenities: Sparkles,
+  Units: BedDouble,
+  Inventory: CalendarDays,
+  Enquiries: Inbox,
+  "Owner enquiries": BriefcaseBusiness,
+  Quotations: FileCheckCorner,
+  Bookings: CalendarDays,
+  Finance: IndianRupee,
+} as const;
 
 const staffNav: PortalNavItem[] = [
   { to: "/staff", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -29,7 +46,7 @@ const staffNav: PortalNavItem[] = [
 ];
 
 export function StaffLayout() {
-  return <PortalLayout portal="staff" nav={staffNav} />;
+  return <PortalLayout portal="staff" nav={staffNav} wide />;
 }
 
 export function StaffOverviewPage() {
@@ -43,8 +60,7 @@ export function StaffOverviewPage() {
         title={`Welcome${user.name ? `, ${user.name}` : ""}`}
         description="Your access is set by a TOLIV administrator. Ask them if you need more."
       />
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
+      <Card className="staff-permissions-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <ShieldCheck className="h-5 w-5 text-primary" />
@@ -58,11 +74,55 @@ export function StaffOverviewPage() {
           </CardHeader>
           <CardContent>
             {user.permissions.length ? (
-              <ul className="space-y-1.5 text-sm">
-                {user.permissions.map((p) => (
-                  <li key={p} className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
-                    {permissionLabel(p)}
+              <ul className="staff-permissions-grid">
+                {user.permissions.map((p) => {
+                  const group = PERMISSION_LABELS[p]?.group ?? "Other";
+                  const Icon = permissionIcons[group as keyof typeof permissionIcons] ?? ShieldCheck;
+                  return (
+                    <li key={p} className="staff-permission-item">
+                      <Icon className="staff-permission-icon" aria-hidden />
+                      <span className="staff-permission-label">{permissionLabel(p)}</span>
+                      <code>{p}</code>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                An administrator can grant access from the Users page in the admin console.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+    </>
+  );
+}
+
+export function StaffPropertiesPage() {
+  const { user } = useSessionUser();
+  if (!user.permissions.includes("properties.read")) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">
+            <h1>No access to properties</h1>
+          </CardTitle>
+          <CardDescription>Ask an administrator to grant “View properties”.</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+  return (
+    <div className="ops-main">
+      <PropertiesPage
+        canWrite={user.permissions.includes("properties.write")}
+        canManageAmenities={user.permissions.includes("amenities.write")}
+        canAssignOwner={user.permissions.includes("properties.write")}
+      />
+    </div>
+  );
+}
+/*
                   </li>
                 ))}
               </ul>
@@ -73,14 +133,14 @@ export function StaffOverviewPage() {
             )}
           </CardContent>
         </Card>
-        <Card>
+        <Card className="staff-workspaces-card">
           <CardHeader>
             <CardTitle className="text-lg">
               <h2>Workspaces</h2>
             </CardTitle>
             <CardDescription>Areas you can open with your current permissions.</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
+          <CardContent className="staff-workspaces-grid">
             {user.permissions.includes("properties.read") && (
               <Button asChild>
                 <Link to="/staff/properties">
@@ -146,11 +206,13 @@ export function StaffPropertiesPage() {
   );
 }
 
+*/
+
 export function StaffProfilePage() {
   const { user, setUser } = useSessionUser();
   return (
     <>
-      <PortalHeading title="Your profile" description="Update your contact details." />
+      <PortalHeading eyebrow="YOUR ACCOUNT" title="Your profile" description="Update your contact details." />
       <ProfilePanel user={user} onUpdated={setUser} passwordMode="managed" />
     </>
   );

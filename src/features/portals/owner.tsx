@@ -55,7 +55,7 @@ const ownerNav: PortalNavItem[] = [
 ];
 
 export function OwnerLayout() {
-  return <PortalLayout portal="owner" nav={ownerNav} />;
+  return <PortalLayout portal="owner" nav={ownerNav} wide />;
 }
 
 /** Direct-URL guard: owner pages render only with the matching owner permission. */
@@ -187,7 +187,7 @@ export function OwnerProfilePage() {
   const { user, setUser } = useSessionUser();
   return (
     <>
-      <PortalHeading title="Your profile" description="Update your contact details." />
+      <PortalHeading eyebrow="YOUR ACCOUNT" title="Your profile" description="Update your contact details." />
       <ProfilePanel user={user} onUpdated={setUser} passwordMode="managed" />
     </>
   );

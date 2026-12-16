@@ -599,7 +599,8 @@ export function PropertiesPage({
   return (
     <>
       <PageHeading
-        eyebrow={operationalView ? "OPERATIONS" : "MONGODB CATALOGUE"}
+        {...(operationalView ? { eyebrow: "OPERATIONS" } : {})}
+        compact
         title="Properties"
         description={
           operationalView

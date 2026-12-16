@@ -76,6 +76,7 @@ function renderAt(path: string) {
         portal="staff"
         nav={[
           { to: "/staff", label: "Overview", icon: UserRound, exact: true },
+          { to: "/staff/profile", label: "Profile", icon: UserRound },
           {
             to: "/staff/properties",
             label: "Properties",
@@ -247,7 +248,9 @@ describe("two login panels", () => {
       .mockResolvedValueOnce(json({ ok: true }))
       .mockImplementation(async () => json({ code: "UNAUTHORIZED" }, 401));
     renderAt("/staff");
-    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    const profileButton = await screen.findByRole("button", { name: "Profile" });
+    fireEvent.keyDown(profileButton, { key: "Enter", code: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     expect(await screen.findByTestId("where")).toHaveTextContent("/admin/login?as=staff");
   });
 });

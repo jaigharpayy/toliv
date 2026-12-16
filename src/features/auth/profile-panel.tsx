@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { UserRound } from "lucide-react";
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -69,11 +70,11 @@ export function ProfilePanel({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
+    <div className="portal-profile-layout">
+      <Card className="portal-profile-card">
         <CardHeader>
           <CardTitle className="text-lg">
-            <h2>Profile</h2>
+            <h2 className="portal-profile-title"><UserRound aria-hidden="true" /> Profile</h2>
           </CardTitle>
           <CardDescription>
             {user.email} · {ROLE_LABELS[user.role]}
@@ -81,32 +82,19 @@ export function ProfilePanel({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="space-y-4" onSubmit={(e) => void saveProfile(e)} noValidate>
+          <form className="portal-profile-form" onSubmit={(e) => void saveProfile(e)} noValidate>
             <Feedback error={profileError} success={profileSuccess} />
-            <div className="space-y-2">
-              <Label htmlFor="profile-name">Name</Label>
-              <Input
-                id="profile-name"
-                autoComplete="name"
-                maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                disabled={savingProfile}
-              />
+            <div className="portal-profile-fields">
+              <div className="space-y-2">
+                <Label htmlFor="profile-name">Name</Label>
+                <Input id="profile-name" autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} disabled={savingProfile} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="profile-phone">Phone (optional)</Label>
+                <Input id="profile-phone" type="tel" autoComplete="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} disabled={savingProfile} />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="profile-phone">Phone (optional)</Label>
-              <Input
-                id="profile-phone"
-                type="tel"
-                autoComplete="tel"
-                maxLength={20}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                disabled={savingProfile}
-              />
-            </div>
-            <Button type="submit" disabled={savingProfile}>
+            <Button className="portal-profile-submit" type="submit" disabled={savingProfile}>
               {savingProfile ? "Saving…" : "Save profile"}
             </Button>
             <div className="grid gap-3 rounded-md bg-muted/40 p-3 text-sm sm:grid-cols-2">
@@ -134,9 +122,9 @@ export function ProfilePanel({
       </Card>
 
       {passwordMode === "change" ? (
-        <PasswordChangeCard />
+        <div className="portal-password-section"><PasswordChangeCard /></div>
       ) : passwordMode === "managed" ? (
-        <Card>
+        <Card className="portal-password-notice">
           <CardHeader>
             <CardTitle className="text-lg">
               <h2>Password</h2>

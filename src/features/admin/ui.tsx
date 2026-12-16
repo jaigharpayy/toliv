@@ -12,17 +12,13 @@ import {
   ListChecks,
   BarChart3,
   Settings2,
-  PanelLeftClose,
-  PanelLeftOpen,
   Menu,
   Undo2,
   RotateCcw,
   FlaskConical,
-  ArrowUpRight,
   Search,
   X,
   Plus,
-  LogOut,
   UserCog,
   UserRound,
   Lock,
@@ -47,6 +43,7 @@ import {
 import { fetchAdminMe, logoutAdmin, type AdminUser } from "./auth-api";
 import { useAdmin, AdminProvider } from "./state";
 import { emptyFilters, type Property } from "./model";
+import { ProfileMenu } from "@/features/auth/portal-layout";
 export const adminLinks = [
   { path: "/admin", label: "Overview", icon: Activity },
   { path: "/admin/owner-enquiries", label: "Owner Enquiries", icon: Inbox },
@@ -159,7 +156,6 @@ export function AdminLayout() {
 }
 function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promise<void> }) {
   const { w, ready, error, notice, dispatch, undo, canUndo, reset, dismiss } = useAdmin();
-  const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -169,16 +165,16 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
   useEffect(() => {
     if (blocked) void goTo({ to: "/admin", replace: true });
   }, [blocked, goTo]);
-  const nav = (mini = false) => (
-    <nav aria-label="Operations navigation">
+  const nav = (mobile = false) => (
+    <nav className={mobile ? undefined : "ops-admin-nav portal-nav"} aria-label="Operations navigation">
       {adminLinks.map((item) =>
         DISABLED_ADMIN_PATHS.has(item.path) ? (
           <span key={item.path} className="ops-nav-item ops-nav-disabled" aria-disabled="true">
             <item.icon aria-hidden />
-            {!mini && <span>{item.label}</span>}
+            <span>{item.label}</span>
             <Lock className="ops-nav-lock" aria-hidden />
           </span>
-        ) : (
+        ) : item.path === "/admin/profile" ? null : (
           <Button
             key={item.path}
             asChild
@@ -194,7 +190,7 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
               onClick={() => setDrawer(false)}
             >
               <item.icon />
-              {!mini && <span>{item.label}</span>}
+              <span>{item.label}</span>
             </Link>
           </Button>
         ),
@@ -202,39 +198,12 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
     </nav>
   );
   return (
-    <div className={`ops-app ${collapsed ? "ops-collapsed" : ""}`}>
-      <aside className="ops-sidebar">
-        <div className="ops-brand">
-          <strong aria-label="TOLIV">
-            <BrandLogo compact={collapsed} />
-          </strong>
-          {!collapsed && <small>OPERATIONS</small>}
-        </div>
-        {nav(collapsed)}
-        {!collapsed && training && (
-          <div className="ops-sidebar-note">
-            <FlaskConical />
-            <span>
-              Admin session verified
-              <br />
-              Workspace data still local
-            </span>
-          </div>
-        )}
-      </aside>
+    <div className="ops-app">
       <div className="ops-body">
-        <header className="ops-header">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ops-desktop"
-              title={collapsed ? "Expand navigation" : "Collapse navigation"}
-              aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
-              onClick={() => setCollapsed(!collapsed)}
-            >
-              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            </Button>
+        <header className="portal-header ops-header">
+          <div className="portal-header-inner ops-header-inner w-full px-6">
+          <div className="portal-header-row flex items-center gap-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
@@ -244,15 +213,13 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
             >
               <Menu />
             </Button>
-            <span className="ops-mobile" aria-label="TOLIV">
-              <BrandLogo compact />
-            </span>
-            <span>Operations console</span>
+            <Link to="/admin" className="portal-brand ops-admin-brand" aria-label="TOLIV Admin home">
+              <BrandLogo size="sm" />
+              <span className="ops-admin-role">Operations</span>
+              <span className="sr-only">Operations console</span>
+            </Link>
           </div>
-          <div className="flex gap-2 items-center">
-            <span className="hidden text-xs font-normal text-muted-foreground md:inline">
-              {user.email}
-            </span>
+          <div className="portal-actions ml-auto flex min-w-0 gap-2 items-center">
             {training && (
               <>
                 <Button
@@ -276,21 +243,17 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
                 </Button>
               </>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Sign out"
-              aria-label="Sign out"
-              onClick={() => void onLogout()}
-            >
-              <LogOut />
-              <span className="hidden sm:inline">Sign out</span>
-            </Button>
-            <Button asChild variant="outline" className="ops-customer-link">
-              <Link to="/">
-                Customer site <ArrowUpRight />
-              </Link>
-            </Button>
+            <ProfileMenu
+              email={user.email}
+              role="Admin"
+              profileTo="/admin/profile"
+              onLogout={onLogout}
+              icon={UserRound}
+              customerSite
+            />
+          </div>
+          </div>
+          <div className="ops-admin-nav-wrap">{nav()}</div>
           </div>
         </header>
         {training && (
@@ -339,7 +302,7 @@ function AdminShell({ user, onLogout }: { user: AdminUser; onLogout: () => Promi
             </SheetTitle>
             <SheetDescription>Signed in as {user.email}</SheetDescription>
           </SheetHeader>
-          {nav()}
+          {nav(true)}
         </SheetContent>
       </Sheet>
       <Confirm
@@ -360,16 +323,18 @@ export function PageHeading({
   title,
   description,
   action,
+  compact = false,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description: string;
   action?: ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className="ops-page-heading">
+    <div className={`ops-page-heading ${compact ? "ops-page-heading-compact" : ""}`}>
       <div>
-        <span className="eyebrow">{eyebrow}</span>
+        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
