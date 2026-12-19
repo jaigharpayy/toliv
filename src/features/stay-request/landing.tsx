@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { BrandLogo } from "@/components/brand-logo";
-import { contactErrors, newSubmissionKey, submitEnquiry } from "@/features/enquiries/api";
+import { contactErrors, enquiryReference, newSubmissionKey, submitEnquiry } from "@/features/enquiries/api";
 import {
   accommodationTypes,
   areaGroups,
@@ -370,7 +370,7 @@ export function StayRequestPage({
         requirementEnquiryPayload(r, contact, purposeLabel, submissionKey.current, messageText),
       );
       markFunnel("form_valid");
-      setSave({ status: "saved", reference: enquiry.id.slice(-6).toUpperCase(), error: "" });
+      setSave({ status: "saved", reference: enquiryReference(enquiry), error: "" });
     } catch (error) {
       setSave({
         status: "error",

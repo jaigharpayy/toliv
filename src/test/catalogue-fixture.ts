@@ -23,10 +23,13 @@ export const fixtureProperties: PublicProperty[] = seed.map((record, index) => (
   monthlyTier: record.monthlyTier,
   monthlyMin: record.monthlyMin,
   monthlyMax: record.monthlyMax,
+  // Photos are stored inline in MongoDB; a tiny per-file data URL stands in for the real bytes.
   photos: record.photos.map((photo) => ({
     id: `${record.slug}-${photo.order}`,
-    data: "",
-    ...photo,
+    data: `data:image/jpeg;base64,${btoa(photo.file)}`,
+    url: null,
+    alt: photo.alt,
+    order: photo.order,
   })),
   updatedAt: "2026-12-05T00:00:00.000Z",
 }));

@@ -2,7 +2,7 @@
 // MongoDB records the Admin, Staff and Owner portals edit. Nothing here is hardcoded: until
 // the request resolves the catalogue is empty and pages render their loading state.
 import { useEffect, useSyncExternalStore } from "react";
-import { apiJson } from "@/features/admin/auth-api";
+import { apiJson, apiUrl } from "@/features/admin/auth-api";
 import { ROOM_OPTION_LABELS, type RoomOption } from "@/features/admin/properties-api";
 import type { Stay } from "./inventory";
 
@@ -71,7 +71,8 @@ export function propertyToStay(property: PublicProperty): Stay {
     images: [...property.photos]
       .sort((a, b) => a.order - b.order)
       .map((photo) => ({
-        url: photo.url || photo.data,
+        // Backend image endpoints are relative to the API origin, not the site origin.
+        url: photo.url?.startsWith("/api/") ? apiUrl(photo.url) : photo.url || photo.data,
         sourceUrl: "",
         matchedHeading: photo.alt,
         verifiedAt: property.updatedAt.slice(0, 10),

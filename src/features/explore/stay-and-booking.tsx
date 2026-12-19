@@ -5,8 +5,6 @@ import {
   Heart,
   MapPin,
   Share2,
-  ChevronLeft,
-  ChevronRight,
   Building2,
   BedDouble,
   UsersRound,
@@ -18,17 +16,9 @@ import {
   Ban,
   Landmark,
   Compass,
-  Images,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { fetchPropertyDetail, useCatalogue } from "./catalogue";
 import { CatalogueStatus } from "./catalogue-status";
 import {
@@ -54,6 +44,7 @@ import {
   PropertyPhoto,
 } from "./shared";
 import { RequestAction } from "./request-action";
+import { PhotoViewer } from "./photo-viewer";
 import { OptionSelect } from "./zone-select";
 import { useDemo } from "./demo-state";
 import { personas } from "./personas";
@@ -228,12 +219,15 @@ function GalleryImage({
   className = "",
   style,
   onRatio,
+  loading = "lazy",
 }: {
   url: string;
   alt: string;
   className?: string;
   style?: CSSProperties | undefined;
   onRatio?: ((ratio: number) => void) | undefined;
+  /** Offscreen and hidden gallery photos download only when they come into view. */
+  loading?: "lazy" | "eager";
 }) {
   const [failed, setFailed] = useState(false);
   // Reset the failed state when the src changes so the element can persist across photos
@@ -254,6 +248,8 @@ function GalleryImage({
       style={style}
       src={url}
       alt={alt}
+      loading={loading}
+      decoding="async"
       onLoad={
         onRatio
           ? (e) => {
@@ -369,8 +365,6 @@ function LoadedStayPage({
   const { state, toggleSaved, addTrip } = useDemo();
   const [gallery, setGallery] = useState(false);
   const [image, setImage] = useState(0);
-  const [imageRatio, setImageRatio] = useState<number | undefined>(undefined);
-  const [galleryWidth, setGalleryWidth] = useState<number | undefined>(undefined);
   const [duration, setDuration] = useState(
     () => nights(search.from, search.to) || (search.programme === "first-14-days" ? 14 : 5),
   );
@@ -423,40 +417,6 @@ function LoadedStayPage({
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
-  // Gallery keyboard navigation (left/right) while the viewer is open; functional updates keep the
-  // handler stable without re-binding on every photo change. Escape/focus-trap come from Radix Dialog.
-  const touchX = useRef<number | null>(null);
-  const galleryCount = stay?.images.length ?? 0;
-  useEffect(() => {
-    if (!gallery || galleryCount < 2) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        setImage((i) => (i + galleryCount - 1) % galleryCount);
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        setImage((i) => (i + 1) % galleryCount);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [gallery, galleryCount]);
-  // Desktop/tablet: derive the popup width deterministically from the photo's natural aspect ratio
-  // contained within a max viewport box, so portrait photos get a narrow popup and landscape a wide
-  // one with no side whitespace. Recomputes on ratio change and resize; the width is applied only at
-  // >=768px via CSS, so mobile keeps its full-width layout.
-  useEffect(() => {
-    if (!gallery || !imageRatio) return;
-    const compute = () => {
-      const maxW = Math.min(960, window.innerWidth - 48);
-      const maxH = Math.min(window.innerHeight * 0.78, 680);
-      const h = Math.min(maxH, maxW / imageRatio);
-      setGalleryWidth(Math.round(h * imageRatio));
-    };
-    compute();
-    window.addEventListener("resize", compute);
-    return () => window.removeEventListener("resize", compute);
-  }, [gallery, imageRatio]);
   if (!stay)
     return (
       <div className="page-width">
@@ -536,6 +496,7 @@ function LoadedStayPage({
                 <GalleryImage
                   url={photo.url}
                   alt={`${stay.name}, ${stay.locality} — official property photograph ${i + 1}`}
+                  loading={i < 3 ? "eager" : "lazy"}
                 />
               </Button>
             ))}
@@ -781,90 +742,17 @@ function LoadedStayPage({
             ))}
         </div>
       </section>
-      <Dialog open={gallery} onOpenChange={setGallery}>
-        <DialogContent
-          className="gallery-dialog"
-          style={
-            galleryWidth ? ({ "--gallery-w": galleryWidth + "px" } as CSSProperties) : undefined
-          }
-        >
-          <DialogHeader className="gallery-head">
-            <span className="gallery-head-icon" aria-hidden="true">
-              <Images />
-            </span>
-            <DialogTitle>{stay.name}</DialogTitle>
-            <span className="gallery-head-spacer" aria-hidden="true" />
-            <DialogDescription className="sr-only">
-              Official property gallery · {image + 1} of {stay.images.length}. Confirm the offered
-              room directly.
-            </DialogDescription>
-          </DialogHeader>
-          <div
-            className="gallery-stage"
-            onTouchStart={(e) => {
-              touchX.current = e.touches[0]?.clientX ?? null;
-            }}
-            onTouchEnd={(e) => {
-              const sx = touchX.current;
-              touchX.current = null;
-              if (sx == null || stay.images.length < 2) return;
-              const dx = (e.changedTouches[0]?.clientX ?? sx) - sx;
-              if (Math.abs(dx) > 40)
-                setImage((i) => (i + stay.images.length + (dx < 0 ? 1 : -1)) % stay.images.length);
-            }}
-          >
-            {stay.images[image] && (
-              <GalleryImage
-                className="lightbox-image"
-                url={stay.images[image]?.url ?? ""}
-                style={
-                  imageRatio ? ({ "--ratio": String(imageRatio) } as CSSProperties) : undefined
-                }
-                onRatio={setImageRatio}
-                alt={`${stay.name}, ${stay.locality} — official photograph ${image + 1}`}
-              />
-            )}
-            {stay.images.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  className="gallery-nav gallery-prev"
-                  aria-label="Previous photo"
-                  onClick={() => setImage((image + stay.images.length - 1) % stay.images.length)}
-                >
-                  <ChevronLeft />
-                </button>
-                <button
-                  type="button"
-                  className="gallery-nav gallery-next"
-                  aria-label="Next photo"
-                  onClick={() => setImage((image + 1) % stay.images.length)}
-                >
-                  <ChevronRight />
-                </button>
-              </>
-            )}
-            <span className="gallery-counter" aria-hidden="true">
-              {image + 1} / {stay.images.length}
-            </span>
-          </div>
-          {stay.images.length > 1 && (
-            <div className="gallery-dots" role="tablist" aria-label="Choose photo">
-              {stay.images.map((photo, i) => (
-                <button
-                  key={photo.url}
-                  type="button"
-                  role="tab"
-                  aria-selected={i === image}
-                  aria-label={`Photo ${i + 1}`}
-                  className={`gallery-dot${i === image ? " is-active" : ""}`}
-                  onClick={() => setImage(i)}
-                />
-              ))}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <PhotoViewer
+        open={gallery}
+        onOpenChange={setGallery}
+        title={stay.name}
+        photos={stay.images.map((photo, i) => ({
+          url: photo.url,
+          alt: `${stay.name}, ${stay.locality} — official photograph ${i + 1}`,
+        }))}
+        index={image}
+        onIndexChange={setImage}
+      />
     </section>
   );
 }

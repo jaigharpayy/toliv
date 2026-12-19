@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PropertiesPage } from "@/features/admin/properties-page";
+import { toDraft } from "@/features/admin/property-draft";
 
 function renderPropertiesPage() {
   const queryClient = new QueryClient({
@@ -120,9 +121,26 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
           { status: 200 },
         );
       }
+      // Like the backend: list rows omit photos; GET /:id returns the full property.
+      if (url === `/api/admin/properties/${sampleProperty.id}` && method === "GET") {
+        return new Response(
+          JSON.stringify({ property: { ...sampleProperty, ownerId: "o1" } }),
+          { status: 200 },
+        );
+      }
       if (url.startsWith("/api/admin/properties") && method === "GET") {
         return new Response(
-          JSON.stringify({ properties: [{ ...sampleProperty, ownerId: "o1" }] }),
+          JSON.stringify({
+            properties: [
+              {
+                ...sampleProperty,
+                ownerId: "o1",
+                photos: [],
+                thumbnail: sampleProperty.photos[0] ?? null,
+                photosOmitted: true,
+              },
+            ],
+          }),
           { status: 200 },
         );
       }
@@ -305,6 +323,41 @@ describe("Admin PropertiesPage (MongoDB API)", () => {
       name: "Bellavent Coed Renamed",
       ownerId: null,
     });
+  });
+
+  it("loads the full property before editing, so saving keeps photos the list row omits", async () => {
+    const photos = [
+      { id: "p1", data: "data:image/jpeg;base64,AAAA", url: null, alt: "Front", order: 0 },
+      { id: "p2", data: "data:image/jpeg;base64,BBBB", url: null, alt: "Room", order: 1 },
+    ];
+    const fetchMock = mockApi((url, method) =>
+      url === `/api/admin/properties/${sampleProperty.id}` && method === "GET"
+        ? new Response(JSON.stringify({ property: { ...sampleProperty, photos } }), {
+            status: 200,
+          })
+        : undefined,
+    );
+    renderPropertiesPage();
+    await screen.findByText("Bellavent Coed");
+    fireEvent.click(screen.getByTitle(/Edit/));
+    const modal = within(await screen.findByRole("dialog"));
+    fireEvent.change(modal.getByLabelText("Property name *"), {
+      target: { value: "Bellavent Coed Renamed" },
+    });
+    fireEvent.click(modal.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(savedBody(fetchMock, "PATCH")).toBeDefined());
+    expect(savedBody(fetchMock, "PATCH")).toMatchObject({
+      photos: [
+        expect.objectContaining({ id: "p1", alt: "Front" }),
+        expect.objectContaining({ id: "p2", alt: "Room" }),
+      ],
+    });
+  });
+
+  it("refuses to build an edit draft from a list row without photos", () => {
+    expect(() => toDraft({ ...sampleProperty, photosOmitted: true } as never)).toThrow(
+      /full property/,
+    );
   });
 
   it("hides owner assignment from staff and never sends ownerId", async () => {

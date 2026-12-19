@@ -17,17 +17,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-bellavent-coed-0.jpg",
+        "file": "catalogue-bellavent-coed-0.jpg",
         "alt": "BELLAVENT COED GLEN GREEN/BELLANDUR",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-bellavent-coed-1.jpg",
+        "file": "catalogue-bellavent-coed-1.jpg",
         "alt": "BELLAVENT COED GLEN GREEN/BELLANDUR",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-bellavent-coed-2.jpg",
+        "file": "catalogue-bellavent-coed-2.jpg",
         "alt": "BELLAVENT COED GLEN GREEN/BELLANDUR",
         "order": 2
       }
@@ -51,17 +51,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-bell-coed-0.jpg",
+        "file": "catalogue-bell-coed-0.jpg",
         "alt": "BELL COED BELLANDUR",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-bell-coed-1.jpg",
+        "file": "catalogue-bell-coed-1.jpg",
         "alt": "BELL COED BELLANDUR",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-bell-coed-2.jpg",
+        "file": "catalogue-bell-coed-2.jpg",
         "alt": "BELL COED BELLANDUR",
         "order": 2
       }
@@ -85,17 +85,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-sjr-affo-coed-0.jpg",
+        "file": "catalogue-sjr-affo-coed-0.jpg",
         "alt": "SJR AFFO COED SARJAPUR/BELLANDUR",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-sjr-affo-coed-1.jpg",
+        "file": "catalogue-sjr-affo-coed-1.jpg",
         "alt": "SJR AFFO COED SARJAPUR/BELLANDUR",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-sjr-affo-coed-2.jpg",
+        "file": "catalogue-sjr-affo-coed-2.jpg",
         "alt": "SJR AFFO COED SARJAPUR/BELLANDUR",
         "order": 2
       }
@@ -119,17 +119,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-zillion-coed-0.jpg",
+        "file": "catalogue-zillion-coed-0.jpg",
         "alt": "ZILLION COED BELLANDUR",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-zillion-coed-1.jpg",
+        "file": "catalogue-zillion-coed-1.jpg",
         "alt": "ZILLION COED BELLANDUR",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-zillion-coed-2.jpg",
+        "file": "catalogue-zillion-coed-2.jpg",
         "alt": "ZILLION COED BELLANDUR",
         "order": 2
       }
@@ -153,17 +153,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-treo-coed-0.jpg",
+        "file": "catalogue-treo-coed-0.jpg",
         "alt": "TREO COED BELLANDUR",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-treo-coed-1.jpg",
+        "file": "catalogue-treo-coed-1.jpg",
         "alt": "TREO COED BELLANDUR",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-treo-coed-2.jpg",
+        "file": "catalogue-treo-coed-2.jpg",
         "alt": "TREO COED BELLANDUR",
         "order": 2
       }
@@ -187,17 +187,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-stanny-coed-0.jpg",
+        "file": "catalogue-stanny-coed-0.jpg",
         "alt": "STANNY COED BELLANDUR",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-stanny-coed-1.jpg",
+        "file": "catalogue-stanny-coed-1.jpg",
         "alt": "STANNY COED BELLANDUR",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-stanny-coed-2.jpg",
+        "file": "catalogue-stanny-coed-2.jpg",
         "alt": "STANNY COED BELLANDUR",
         "order": 2
       }
@@ -221,17 +221,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-snow-luxe-0.jpg",
+        "file": "catalogue-snow-luxe-0.jpg",
         "alt": "SNOW LUXE WHITEFIELD",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-snow-luxe-1.jpg",
+        "file": "catalogue-snow-luxe-1.jpg",
         "alt": "SNOW LUXE WHITEFIELD",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-snow-luxe-2.jpg",
+        "file": "catalogue-snow-luxe-2.jpg",
         "alt": "SNOW LUXE WHITEFIELD",
         "order": 2
       }
@@ -255,17 +255,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-whit-coed-0.jpg",
+        "file": "catalogue-whit-coed-0.jpg",
         "alt": "WHIT COED WHITEFIELD",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-whit-coed-1.jpg",
+        "file": "catalogue-whit-coed-1.jpg",
         "alt": "WHIT COED WHITEFIELD",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-whit-coed-2.jpg",
+        "file": "catalogue-whit-coed-2.jpg",
         "alt": "WHIT COED WHITEFIELD",
         "order": 2
       }
@@ -289,17 +289,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-korve-coed-0.jpg",
+        "file": "catalogue-korve-coed-0.jpg",
         "alt": "KORVE COED KORAMANGALA",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-korve-coed-1.jpg",
+        "file": "catalogue-korve-coed-1.jpg",
         "alt": "KORVE COED KORAMANGALA",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-korve-coed-2.jpg",
+        "file": "catalogue-korve-coed-2.jpg",
         "alt": "KORVE COED KORAMANGALA",
         "order": 2
       }
@@ -323,17 +323,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-cool-coed-balcony-0.jpg",
+        "file": "catalogue-cool-coed-balcony-0.jpg",
         "alt": "COOL COED BALCONY KORAMANGALA",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-cool-coed-balcony-1.jpg",
+        "file": "catalogue-cool-coed-balcony-1.jpg",
         "alt": "COOL COED BALCONY KORAMANGALA",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-cool-coed-balcony-2.jpg",
+        "file": "catalogue-cool-coed-balcony-2.jpg",
         "alt": "COOL COED BALCONY KORAMANGALA",
         "order": 2
       }
@@ -357,17 +357,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-jack-coed-0.jpg",
+        "file": "catalogue-jack-coed-0.jpg",
         "alt": "JACK COED KORAMANGALA",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-jack-coed-1.jpg",
+        "file": "catalogue-jack-coed-1.jpg",
         "alt": "JACK COED KORAMANGALA",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-jack-coed-2.jpg",
+        "file": "catalogue-jack-coed-2.jpg",
         "alt": "JACK COED KORAMANGALA",
         "order": 2
       }
@@ -391,17 +391,17 @@
     ],
     "photos": [
       {
-        "url": "/images/properties/catalogue-zexx-coed-0.jpg",
+        "file": "catalogue-zexx-coed-0.jpg",
         "alt": "ZEXX COED KORAMANGALA",
         "order": 0
       },
       {
-        "url": "/images/properties/catalogue-zexx-coed-1.jpg",
+        "file": "catalogue-zexx-coed-1.jpg",
         "alt": "ZEXX COED KORAMANGALA",
         "order": 1
       },
       {
-        "url": "/images/properties/catalogue-zexx-coed-2.jpg",
+        "file": "catalogue-zexx-coed-2.jpg",
         "alt": "ZEXX COED KORAMANGALA",
         "order": 2
       }

@@ -7,7 +7,12 @@ import { inventoryQuerySchema } from "../schemas/unit.schema.js";
 import { loadInventory } from "../services/inventory.js";
 import { todayIso } from "../utils/dates.js";
 import { objectIdSchema } from "../utils/slug.js";
-import { formatProperty, propertyInclude } from "./properties.routes.js";
+import {
+  formatListProperty,
+  formatProperty,
+  listOmit,
+  propertyInclude,
+} from "./properties.routes.js";
 
 /** Property-owner portal API. Every query is scoped to properties assigned to the caller. */
 export const ownerRouter = Router();
@@ -17,9 +22,11 @@ ownerRouter.get("/properties", requireOwnerPermission("properties.read"), async 
   const rows = await prisma.property.findMany({
     where: { ownerId: req.authUser!.id, archived: false },
     include: propertyInclude,
+    // The owner list shows only the cover, so it sends the thumbnail instead of full photos.
+    omit: listOmit,
     orderBy: { name: "asc" },
   });
-  res.status(200).json({ properties: rows.map((row) => formatProperty(row, false)) });
+  res.status(200).json({ properties: rows.map((row) => formatListProperty(row, true)) });
 });
 
 ownerRouter.get("/properties/:id", requireOwnerPermission("properties.read"), async (req, res) => {

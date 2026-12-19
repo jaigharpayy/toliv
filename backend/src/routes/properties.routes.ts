@@ -24,6 +24,7 @@ import {
 import { assertActiveAmenities } from "../utils/amenities.js";
 import { loadInventory } from "../services/inventory.js";
 import { nightsBetween } from "../utils/dates.js";
+import { buildThumbnail, decodePhoto, optimizePhotos } from "../services/thumbnail.js";
 import { objectIdSchema, toSlug } from "../utils/slug.js";
 
 export const propertyInclude = {
@@ -116,6 +117,92 @@ export function formatProperty(row: PropertyWithAmenities, includeAdminFields: b
   };
 }
 
+/**
+ * Public list/search queries omit the full photos (inline base64, up to ~11 MB per property)
+ * and send only the stored cover thumbnail; the gallery is served by GET /api/properties/:slug.
+ */
+export const listOmit = { photos: true } satisfies Prisma.PropertyOmit;
+type ListRow = Omit<PropertyWithAmenities, "photos">;
+
+export function formatListProperty(row: ListRow, inlineThumbnail = false) {
+  const property = formatProperty({ ...row, photos: [] }, false);
+  if (!row.thumbnail) return { ...property, photos: [] };
+  // Owners see unpublished properties, which the public image endpoint does not serve.
+  if (inlineThumbnail) return { ...property, photos: [row.thumbnail] };
+  return {
+    ...property,
+    photos: [
+      {
+        ...row.thumbnail,
+        data: "",
+        url: row.thumbnail.data
+          ? `/api/properties/${encodeURIComponent(row.slug)}/thumbnail?v=${photoVersion(row)}`
+          : row.thumbnail.url,
+      },
+    ],
+  };
+}
+
+/** Cache-busting token: photos only change on a property save, which bumps updatedAt. */
+function photoVersion(row: { updatedAt: Date }) {
+  return row.updatedAt.getTime().toString(36);
+}
+
+/**
+ * Public detail responses point each inline photo at GET /api/properties/:slug/photos/:id
+ * instead of embedding the base64, so the page data is small and images load (and cache)
+ * individually. Self-hosted `url` pointers pass through unchanged.
+ */
+function formatPublicDetailProperty(row: PropertyWithAmenities) {
+  const property = formatProperty(row, false);
+  const version = photoVersion(row);
+  return {
+    ...property,
+    photos: property.photos.map((photo) => ({
+      ...photo,
+      data: "",
+      url: photo.data
+        ? `/api/properties/${encodeURIComponent(row.slug)}/photos/${encodeURIComponent(photo.id)}?v=${version}`
+        : photo.url,
+    })),
+  };
+}
+
+const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
+const SHORT_CACHE = "public, max-age=300";
+
+function sendPhoto(
+  req: import("express").Request,
+  res: import("express").Response,
+  data: string | undefined,
+) {
+  const decoded = data ? decodePhoto(data) : null;
+  if (!decoded) throw new HttpError(404, "NOT_FOUND", "Photo not found");
+  // Versioned URLs never change content; unversioned ones revalidate after a few minutes.
+  res.setHeader("Cache-Control", req.query["v"] ? IMMUTABLE_CACHE : SHORT_CACHE);
+  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  res.type(decoded.contentType).send(decoded.bytes);
+}
+
+const publishedBySlug = (slug: string) => ({
+  slug: slug.trim().toLowerCase(),
+  status: PropertyStatus.PUBLISHED,
+  archived: false,
+});
+
+/**
+ * Admin/staff list rows carry the thumbnail separately and an empty `photos` array, flagged
+ * `photosOmitted`: an editor must load GET /api/admin/properties/:id before editing, so a list
+ * row can never be saved back over the real photos.
+ */
+function formatAdminListProperty(row: ListRow) {
+  return {
+    ...formatProperty({ ...row, photos: [] }, true),
+    thumbnail: row.thumbnail ?? null,
+    photosOmitted: true as const,
+  };
+}
+
 function buildPropertyWhere(
   filters: {
     locality?: string | undefined;
@@ -199,11 +286,12 @@ publicPropertiesRouter.get("/search", async (req, res) => {
       false,
     ),
     include: propertyInclude,
+    omit: listOmit,
     orderBy: { name: "asc" },
   });
   if (!input.checkIn || !input.checkOut)
     return res.json({
-      properties: propertyRows.map((row) => formatProperty(row, false)),
+      properties: propertyRows.map((row) => formatListProperty(row)),
       availabilityChecked: false,
     });
   const days = nightsBetween(input.checkIn, input.checkOut);
@@ -224,7 +312,7 @@ publicPropertiesRouter.get("/search", async (req, res) => {
     if (!eligible.length) return [];
     return [
       {
-        ...formatProperty(row, false),
+        ...formatListProperty(row),
         availabilityChecked: true,
         eligibleUnits: eligible.map((unit) => ({
           name: unit.name,
@@ -251,11 +339,12 @@ publicPropertiesRouter.get("/", async (req, res) => {
   const rows = await prisma.property.findMany({
     where: buildPropertyWhere(filters, false),
     include: propertyInclude,
+    omit: listOmit,
     orderBy: { name: "asc" },
   });
 
   res.status(200).json({
-    properties: rows.map((row) => formatProperty(row, false)),
+    properties: rows.map((row) => formatListProperty(row)),
   });
 });
 
@@ -274,13 +363,52 @@ publicPropertiesRouter.get("/:slug", async (req, res) => {
       archived: false,
     },
     include: propertyInclude,
+    omit: listOmit,
   });
 
   if (!row) {
     throw new HttpError(404, "NOT_FOUND", "Property not found");
   }
 
-  res.status(200).json({ property: formatProperty(row, false) });
+  // Photo metadata only: projecting out `data` keeps megabytes of base64 off the wire from
+  // the database. The bytes are served one photo at a time by /:slug/photos/:photoId.
+  const docs = (await prisma.property.findRaw({
+    filter: { _id: { $oid: row.id } },
+    options: {
+      projection: { "photos.id": 1, "photos.url": 1, "photos.alt": 1, "photos.order": 1 },
+      limit: 1,
+    },
+  })) as unknown as Array<{
+    photos?: Array<{ id: string; url?: string | null; alt: string; order: number }>;
+  }>;
+  const photos = (docs[0]?.photos ?? []).map((photo) => ({
+    id: photo.id,
+    // Inline photos carry no url; self-hosted pointers keep theirs.
+    data: photo.url ? "" : "inline",
+    url: photo.url ?? null,
+    alt: photo.alt,
+    order: photo.order,
+  }));
+
+  res.status(200).json({ property: formatPublicDetailProperty({ ...row, photos }) });
+});
+
+publicPropertiesRouter.get("/:slug/thumbnail", async (req, res) => {
+  const row = await prisma.property.findFirst({
+    where: publishedBySlug(String(req.params["slug"] ?? "")),
+    select: { thumbnail: true },
+  });
+  sendPhoto(req, res, row?.thumbnail?.data);
+});
+
+publicPropertiesRouter.get("/:slug/photos/:photoId", async (req, res) => {
+  const photoId = String(req.params["photoId"] ?? "");
+  // Project only the requested array element so one image never loads the whole gallery.
+  const docs = (await prisma.property.findRaw({
+    filter: publishedBySlug(String(req.params["slug"] ?? "")),
+    options: { projection: { photos: { $elemMatch: { id: photoId } } }, limit: 1 },
+  })) as unknown as Array<{ photos?: Array<{ data?: string }> }>;
+  sendPhoto(req, res, docs[0]?.photos?.[0]?.data);
 });
 
 adminPropertiesRouter.use(...requireOperations("properties"));
@@ -337,11 +465,12 @@ adminPropertiesRouter.get("/", async (req, res) => {
   const rows = await prisma.property.findMany({
     where: buildPropertyWhere(filters, true),
     include: propertyInclude,
+    omit: listOmit,
     orderBy: { updatedAt: "desc" },
   });
 
   res.status(200).json({
-    properties: rows.map((row) => formatProperty(row, true)),
+    properties: rows.map(formatAdminListProperty),
   });
 });
 
@@ -387,6 +516,7 @@ adminPropertiesRouter.post("/", async (req, res) => {
   await assertActiveAmenities(input.amenityIds);
   await assertOwnerAssignment(req.authUser!, input.ownerId);
 
+  const photos = await optimizePhotos(normalizePhotos(input.photos));
   const created = await prisma.property.create({
     data: {
       slug,
@@ -406,7 +536,8 @@ adminPropertiesRouter.post("/", async (req, res) => {
       monthlyTier: input.monthlyTier ?? null,
       monthlyMin: input.monthlyMin ?? null,
       monthlyMax: input.monthlyMax ?? null,
-      photos: normalizePhotos(input.photos),
+      photos,
+      thumbnail: await buildThumbnail(photos),
       status: input.status,
       statusReason: input.statusReason ?? null,
       ownerId: input.ownerId ?? null,
@@ -458,6 +589,9 @@ adminPropertiesRouter.patch("/:id", async (req, res) => {
     await assertActiveAmenities(input.amenityIds);
   }
 
+  // Saving photos (new, removed or reordered) always regenerates the cover thumbnail.
+  const photos =
+    input.photos !== undefined ? await optimizePhotos(normalizePhotos(input.photos)) : undefined;
   const updated = await prisma.property.update({
     where: { id },
     data: {
@@ -480,7 +614,7 @@ adminPropertiesRouter.patch("/:id", async (req, res) => {
       ...(input.monthlyTier !== undefined ? { monthlyTier: input.monthlyTier } : {}),
       ...(input.monthlyMin !== undefined ? { monthlyMin: input.monthlyMin } : {}),
       ...(input.monthlyMax !== undefined ? { monthlyMax: input.monthlyMax } : {}),
-      ...(input.photos !== undefined ? { photos: normalizePhotos(input.photos) } : {}),
+      ...(photos !== undefined ? { photos, thumbnail: await buildThumbnail(photos) } : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(input.statusReason !== undefined ? { statusReason: input.statusReason } : {}),
       ...(input.ownerId !== undefined ? { ownerId: input.ownerId } : {}),

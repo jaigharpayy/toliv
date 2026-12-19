@@ -53,7 +53,7 @@ describe("public catalogue from the property API", () => {
       publishedStayMonths: null,
     });
     expect(
-      state.properties[0]!.images.every((i) => i.url.startsWith("/images/") && i.sourceUrl === ""),
+      state.properties[0]!.images.every((i) => i.url.startsWith("data:image/") && i.sourceUrl === ""),
     ).toBe(true);
   });
 
@@ -144,26 +144,30 @@ describe("customer enquiries are stored before any WhatsApp handoff", () => {
   it("submits once with an idempotency key, then offers WhatsApp as an optional follow-up", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockImplementation(async () =>
-        json({ enquiry: { id: "675400000000000000abc123" }, duplicate: false }, 201),
+      .mockImplementation(async (input) =>
+        String(input).includes("/api/auth/me")
+          ? json({ error: "Unauthenticated" }, 401)
+          : json({ enquiry: { id: "675400000000000000abc123" }, duplicate: false }, 201),
       );
+    const enquiryCalls = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/enquiries"));
     render(<RequestAction stay={fixtureStays[0]!} search={searchDefaults} />);
     fireEvent.click(screen.getByRole("button", { name: /Request this stay/ }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Submit request" }));
     expect(await within(dialog).findByText(/Enter your name/)).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(enquiryCalls()).toHaveLength(0);
     expect(within(dialog).queryByRole("link", { name: /WhatsApp/ })).not.toBeInTheDocument();
 
     fireEvent.change(within(dialog).getByLabelText("Your name"), { target: { value: "Asha Rao" } });
     fireEvent.change(within(dialog).getByLabelText("Phone (WhatsApp)"), {
       target: { value: "+91 98765 43210" },
     });
-    fireEvent.click(within(dialog).getByRole("checkbox"));
+    expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Submit request" }));
     expect(await within(dialog).findByText("ABC123")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(enquiryCalls()).toHaveLength(1);
+    const [url, init] = enquiryCalls()[0]!;
     expect(String(url)).toContain("/api/enquiries");
     const body = JSON.parse(String((init as RequestInit).body)) as Record<string, unknown>;
     expect(body).toMatchObject({
@@ -189,7 +193,7 @@ describe("customer enquiries are stored before any WhatsApp handoff", () => {
     fireEvent.change(within(dialog).getByLabelText("Phone (WhatsApp)"), {
       target: { value: "+919876543210" },
     });
-    fireEvent.click(within(dialog).getByRole("checkbox"));
+    expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Submit request" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("wasn’t saved");
     expect(within(dialog).queryByRole("link", { name: /WhatsApp/ })).not.toBeInTheDocument();

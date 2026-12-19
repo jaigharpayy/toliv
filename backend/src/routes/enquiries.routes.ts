@@ -18,6 +18,7 @@ import { optionalAuth, requireAuth, requireRole } from "../middleware/auth.js";
 import { todayIso } from "../utils/dates.js";
 import { assertActiveAmenities } from "../utils/amenities.js";
 import { objectIdSchema } from "../utils/slug.js";
+import { withUniqueReference } from "../services/enquiry-reference.js";
 
 const enquiryInclude = {
   property: {
@@ -149,8 +150,10 @@ adminEnquiriesRouter.post("/", async (req, res) => {
   await assertValidEnquiryRefs(input.propertyId, input.assignedToId);
   await assertActiveAmenities(input.amenityIds);
 
-  const enquiry = await prisma.enquiry.create({
+  const enquiry = await withUniqueReference((reference) =>
+    prisma.enquiry.create({
     data: {
+      reference,
       guestName: input.guestName,
       guestPhone: input.guestPhone,
       guestEmail: input.guestEmail ?? null,
@@ -184,7 +187,8 @@ adminEnquiriesRouter.post("/", async (req, res) => {
         : {}),
     },
     include: enquiryInclude,
-  });
+  }),
+  );
 
   res.status(201).json({ enquiry });
 });
@@ -334,6 +338,7 @@ const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 /** Fields a customer may see about their own request: no staff notes, assignee or reasons. */
 const customerEnquirySelect = {
   id: true,
+  reference: true,
   preferredArea: true,
   roomOption: true,
   checkIn: true,
@@ -413,8 +418,10 @@ publicEnquiriesRouter.post(
 
     let enquiry;
     try {
-      enquiry = await prisma.enquiry.create({
+      enquiry = await withUniqueReference((reference) =>
+        prisma.enquiry.create({
         data: {
+          reference,
           guestName: input.guestName,
           guestPhone: input.guestPhone,
           guestEmail: input.guestEmail ?? null,
@@ -442,7 +449,8 @@ publicEnquiriesRouter.post(
             : {}),
         },
         select: customerEnquirySelect,
-      });
+      }),
+      );
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
         const original = await prisma.enquiry.findFirst({
