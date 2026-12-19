@@ -71,7 +71,13 @@ export function StaffOwnerEnquiriesPage() {
   if (!user.permissions.includes("owner-enquiries.read")) {
     return <NoAccess title="No access to owner enquiries" permission="View owner enquiries" />;
   }
-  return <OwnerEnquiriesPage canWrite={user.permissions.includes("owner-enquiries.write")} canAssign={false} currentUserLabel={user.name || user.email} />;
+  return (
+    <OwnerEnquiriesPage
+      canWrite={user.permissions.includes("owner-enquiries.write")}
+      canAssign={false}
+      currentUserLabel={user.name || user.email}
+    />
+  );
 }
 
 /** Owners: read-only rooms and availability for their own properties. */

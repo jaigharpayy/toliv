@@ -130,6 +130,23 @@ export function createBlock(input: {
 export function deleteUnit(id: string) {
   return apiJson<{ deleted: boolean }>(`/api/admin/units/${id}`, { method: "DELETE" });
 }
+export interface StaffRef {
+  id: string;
+  name: string | null;
+  email: string;
+}
+export interface BlockHistoryEntry extends UnitBlock {
+  createdAt: string;
+  updatedAt: string;
+  createdBy: StaffRef | null;
+  unblockedBy: StaffRef | null;
+  unblockedAt: string | null;
+}
+/** Every block on one unit, including unblocked (archived) ones, for the history view. */
+export function fetchUnitBlockHistory(unitId: string) {
+  const query = new URLSearchParams({ unitId, includeArchived: "true" });
+  return apiJson<{ blocks: BlockHistoryEntry[] }>(`/api/admin/inventory/blocks?${query}`);
+}
 export function archiveBlock(id: string) {
   return apiJson<{ block: UnitBlock }>(`/api/admin/inventory/blocks/${id}/archive`, {
     method: "PATCH",

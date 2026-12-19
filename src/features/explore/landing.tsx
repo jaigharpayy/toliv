@@ -41,26 +41,148 @@ function collectImageUrls(properties: readonly Stay[]): string[] {
   return urls;
 }
 
-function useRotatingUrl(urls: string[], interval = 5000) {
-  const [index, setIndex] = useState(0);
+const HERO_LINE_ONE = "A place to live.";
+const HERO_LINE_TWO = "For as long as you need.";
+const HERO_FULL = `${HERO_LINE_ONE} ${HERO_LINE_TWO}`;
+const HERO_TOTAL_CHARS = HERO_LINE_ONE.length + HERO_LINE_TWO.length;
+const HERO_TYPE_MS = 65;
+const HERO_DELETE_MS = 35;
+const HERO_HOLD_FULL_MS = 1800;
+const HERO_HOLD_EMPTY_MS = 400;
+
+function HeroTypewriterHeading() {
+  const [animate, setAnimate] = useState(false);
+  const [count, setCount] = useState(HERO_TOTAL_CHARS);
+  const [deleting, setDeleting] = useState(false);
+
   useEffect(() => {
-    setIndex(0);
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      const enabled = !query.matches;
+      setAnimate(enabled);
+      if (!enabled) {
+        setCount(HERO_TOTAL_CHARS);
+        setDeleting(false);
+      }
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!animate) return;
+    let delay = deleting ? HERO_DELETE_MS : HERO_TYPE_MS;
+    if (!deleting && count >= HERO_TOTAL_CHARS) delay = HERO_HOLD_FULL_MS;
+    if (deleting && count <= 0) delay = HERO_HOLD_EMPTY_MS;
+    const timer = window.setTimeout(() => {
+      if (!deleting && count >= HERO_TOTAL_CHARS) {
+        setDeleting(true);
+        return;
+      }
+      if (deleting && count <= 0) {
+        setDeleting(false);
+        return;
+      }
+      setCount((c) => c + (deleting ? -1 : 1));
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [animate, count, deleting]);
+
+  const visibleCount = animate ? count : HERO_TOTAL_CHARS;
+  const lineOneText = HERO_LINE_ONE.slice(0, Math.min(visibleCount, HERO_LINE_ONE.length));
+  const showBreak = visibleCount > HERO_LINE_ONE.length;
+  const lineTwoText = showBreak ? HERO_LINE_TWO.slice(0, visibleCount - HERO_LINE_ONE.length) : "";
+
+  return (
+    <h1 id="tl-hero-heading" className="tl-l-hero-heading">
+      <span className="sr-only">{HERO_FULL}</span>
+      <span className="tl-l-hero-type" aria-hidden="true">
+        <span className="tl-l-hero-type-sizer">
+          <span className="tl-l-hero-accent">{HERO_LINE_ONE}</span>
+          <br />
+          {HERO_LINE_TWO}
+          <span className="tl-l-hero-caret" />
+        </span>
+        <span className="tl-l-hero-type-text">
+          <span className="tl-l-hero-accent">{lineOneText}</span>
+          {showBreak && <br />}
+          {lineTwoText}
+          {animate && <span className="tl-l-hero-caret" />}
+        </span>
+      </span>
+    </h1>
+  );
+}
+
+function HeroStackSlider({ urls, interval = 4000 }: { urls: string[]; interval?: number }) {
+  const [state, setState] = useState<{ index: number; prev: number | null }>({
+    index: 0,
+    prev: null,
+  });
+
+  useEffect(() => {
+    setState({ index: 0, prev: null });
   }, [urls]);
+
+  useEffect(() => {
+    if (urls.length < 2) return;
+    const nextUrl = urls[(state.index + 1) % urls.length];
+    if (!nextUrl) return;
+    const preload = new Image();
+    preload.src = nextUrl;
+  }, [urls, state.index]);
+
   useEffect(() => {
     if (urls.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = window.setInterval(
-      () => setIndex((current) => (current + 1) % urls.length),
-      interval,
-    );
+    const id = window.setInterval(() => {
+      setState((current) => ({
+        index: (current.index + 1) % urls.length,
+        prev: current.index % urls.length,
+      }));
+    }, interval);
     return () => window.clearInterval(id);
   }, [urls.length, interval]);
-  return urls.length ? urls[index % urls.length] : null;
+
+  useEffect(() => {
+    if (state.prev === null) return;
+    const id = window.setTimeout(() => {
+      setState((current) => (current.prev === null ? current : { ...current, prev: null }));
+    }, 820);
+    return () => window.clearTimeout(id);
+  }, [state.prev, state.index]);
+
+  if (!urls.length) return <div className="tl-l-hero-empty" aria-hidden="true" />;
+
+  const safeIndex = state.index % urls.length;
+  const currentUrl = urls[safeIndex];
+  const prevUrl =
+    state.prev !== null && state.prev !== safeIndex ? urls[state.prev % urls.length] : null;
+
+  return (
+    <div className="tl-l-hero-figure tl-l-hero-stack">
+      {prevUrl ? (
+        <img
+          key={`out-${prevUrl}-${safeIndex}`}
+          className="tl-l-stack-out"
+          src={prevUrl}
+          alt=""
+          aria-hidden="true"
+        />
+      ) : null}
+      <img
+        key={`in-${currentUrl}`}
+        className={prevUrl ? "tl-l-stack-in" : "tl-l-stack-idle"}
+        src={currentUrl}
+        alt=""
+      />
+    </div>
+  );
 }
 
 export function LandingPage() {
   const catalogue = useCatalogue();
   const urls = useMemo(() => collectImageUrls(catalogue.properties), [catalogue.properties]);
-  const heroUrl = useRotatingUrl(urls);
   const decor = urls.slice(1);
 
   return (
@@ -69,7 +191,7 @@ export function LandingPage() {
       <section className="tl-l-hero page-width" aria-labelledby="tl-hero-heading">
         <div className="tl-l-hero-copy">
           <span className="tl-l-eyebrow">TOLIV · BENGALURU</span>
-          <h1 id="tl-hero-heading">A place to live. For as long as you need.</h1>
+          <HeroTypewriterHeading />
           <p>
             Furnished, flexible stays of 5–28 nights in Bengaluru. Tell us what you need and we
             match options to it.
@@ -103,13 +225,7 @@ export function LandingPage() {
           </ul>
         </div>
         <div className="tl-l-hero-frame">
-          {heroUrl ? (
-            <div className="tl-l-hero-figure">
-              <img key={heroUrl} src={heroUrl} alt="" />
-            </div>
-          ) : (
-            <div className="tl-l-hero-empty" aria-hidden="true" />
-          )}
+          <HeroStackSlider urls={urls} interval={4000} />
         </div>
       </section>
 

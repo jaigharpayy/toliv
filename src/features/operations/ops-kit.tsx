@@ -153,7 +153,11 @@ export function OpsTable<T>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} onClick={onRowClick ? () => onRowClick(row) : undefined} className={onRowClick ? "cursor-pointer" : undefined}>
+            <tr
+              key={rowKey(row)}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              className={onRowClick ? "cursor-pointer" : undefined}
+            >
               {columns.map((c) => (
                 <td key={c.key}>{c.render(row)}</td>
               ))}
@@ -208,7 +212,7 @@ export interface Kpi<T> {
   rows: T[];
   /** Money KPI: value is the sum of this amount over `rows`. */
   amount?: (row: T) => number;
-  /** Quantity KPI (e.g. places): value is the sum of this number over `rows`. */
+  /** Quantity KPI (e.g. beds): value is the sum of this number over `rows`. */
   quantity?: { label: string; of: (row: T) => number };
 }
 

@@ -28,12 +28,19 @@ export interface Column {
 export type Row = Record<string, string | number | null>;
 
 export type SectionId =
-  "today" | "inventory" | "users" | "enquiries" | "ownerEnquiries" | "quotes" | "bookings" | "finance";
+  | "today"
+  | "inventory"
+  | "users"
+  | "enquiries"
+  | "ownerEnquiries"
+  | "quotes"
+  | "bookings"
+  | "finance";
 export type ValueKind = "count" | "capacity" | "percent" | "money";
 
 export interface MetricResult {
   value: number;
-  /** Shown under the value and in the popup header, e.g. "12 of 20 places". */
+  /** Shown under the value and in the popup header, e.g. "12 of 20 beds". */
   detail?: string;
   columns: Column[];
   rows: Row[];
@@ -53,123 +60,145 @@ interface MetricDef {
 
 export async function loadSnapshot(now = new Date()) {
   const day = istDay(now);
-  const [properties, units, blocks, users, enquiries, ownerEnquiries, quotes, bookings, invoices, ledger] =
-    await Promise.all([
-      prisma.property.findMany({
-        where: { archived: false },
-        select: { id: true, name: true, locality: true, status: true, ownerId: true },
-      }),
-      prisma.unit.findMany({
-        where: { archived: false },
-        select: {
-          id: true,
-          name: true,
-          propertyId: true,
-          kind: true,
-          capacity: true,
-          isActive: true,
-          monthlyRent: true,
-          dailyRate: true,
-        },
-      }),
-      prisma.unitBlock.findMany({
-        where: { archived: false, state: "BLOCKED", from: { lte: day.date }, to: { gt: day.date } },
-        select: {
-          id: true,
-          unitId: true,
-          from: true,
-          to: true,
-          blockedQuantity: true,
-          state: true,
-          reason: true,
-        },
-      }),
-      prisma.user.findMany({
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          isActive: true,
-          lastLoginAt: true,
-          companyName: true,
-        },
-      }),
-      prisma.enquiry.findMany({
-        where: { archived: false },
-        select: {
-          id: true,
-          guestName: true,
-          stage: true,
-          channel: true,
-          propertyId: true,
-          preferredArea: true,
-          followUpAt: true,
-          createdAt: true,
-        },
-      }),
-      prisma.ownerEnquiry.findMany({ orderBy: { createdAt: "desc" } }),
-      prisma.quote.findMany({
-        select: {
-          id: true,
-          number: true,
-          status: true,
-          statusReason: true,
-          customerId: true,
-          enquiryId: true,
-          propertyId: true,
-          unitId: true,
-          checkIn: true,
-          checkOut: true,
-          validUntil: true,
-          acceptedAt: true,
-          pricing: true,
-        },
-      }),
-      prisma.booking.findMany({
-        select: {
-          id: true,
-          number: true,
-          status: true,
-          guestName: true,
-          customerId: true,
-          propertyId: true,
-          unitId: true,
-          checkIn: true,
-          checkOut: true,
-          quantity: true,
-          checkedInAt: true,
-          checkedOutAt: true,
-        },
-      }),
-      prisma.invoice.findMany({
-        select: {
-          id: true,
-          number: true,
-          status: true,
-          bookingId: true,
-          customerId: true,
-          propertyId: true,
-          pricing: true,
-          paidPaise: true,
-          refundedPaise: true,
-        },
-      }),
-      prisma.ledgerEntry.findMany({
-        select: {
-          id: true,
-          invoiceId: true,
-          bookingId: true,
-          type: true,
-          amountPaise: true,
-          method: true,
-          reference: true,
-          notes: true,
-          createdAt: true,
-        },
-      }),
-    ]);
-  return { day, properties, units, blocks, users, enquiries, ownerEnquiries, quotes, bookings, invoices, ledger };
+  const [
+    properties,
+    units,
+    blocks,
+    users,
+    enquiries,
+    ownerEnquiries,
+    quotes,
+    bookings,
+    invoices,
+    ledger,
+  ] = await Promise.all([
+    prisma.property.findMany({
+      where: { archived: false },
+      select: { id: true, name: true, locality: true, status: true, ownerId: true },
+    }),
+    prisma.unit.findMany({
+      where: { archived: false },
+      select: {
+        id: true,
+        name: true,
+        propertyId: true,
+        kind: true,
+        capacity: true,
+        isActive: true,
+        monthlyRent: true,
+        dailyRate: true,
+      },
+    }),
+    prisma.unitBlock.findMany({
+      where: { archived: false, state: "BLOCKED", from: { lte: day.date }, to: { gt: day.date } },
+      select: {
+        id: true,
+        unitId: true,
+        from: true,
+        to: true,
+        blockedQuantity: true,
+        state: true,
+        reason: true,
+      },
+    }),
+    prisma.user.findMany({
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        lastLoginAt: true,
+        companyName: true,
+      },
+    }),
+    prisma.enquiry.findMany({
+      where: { archived: false },
+      select: {
+        id: true,
+        guestName: true,
+        stage: true,
+        channel: true,
+        propertyId: true,
+        preferredArea: true,
+        followUpAt: true,
+        createdAt: true,
+      },
+    }),
+    prisma.ownerEnquiry.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.quote.findMany({
+      select: {
+        id: true,
+        number: true,
+        status: true,
+        statusReason: true,
+        customerId: true,
+        enquiryId: true,
+        propertyId: true,
+        unitId: true,
+        checkIn: true,
+        checkOut: true,
+        validUntil: true,
+        acceptedAt: true,
+        pricing: true,
+      },
+    }),
+    prisma.booking.findMany({
+      select: {
+        id: true,
+        number: true,
+        status: true,
+        guestName: true,
+        customerId: true,
+        propertyId: true,
+        unitId: true,
+        checkIn: true,
+        checkOut: true,
+        quantity: true,
+        checkedInAt: true,
+        checkedOutAt: true,
+      },
+    }),
+    prisma.invoice.findMany({
+      select: {
+        id: true,
+        number: true,
+        status: true,
+        bookingId: true,
+        customerId: true,
+        propertyId: true,
+        pricing: true,
+        paidPaise: true,
+        refundedPaise: true,
+      },
+    }),
+    prisma.ledgerEntry.findMany({
+      select: {
+        id: true,
+        invoiceId: true,
+        bookingId: true,
+        type: true,
+        amountPaise: true,
+        method: true,
+        reference: true,
+        notes: true,
+        createdAt: true,
+      },
+    }),
+  ]);
+  return {
+    day,
+    properties,
+    units,
+    blocks,
+    users,
+    enquiries,
+    ownerEnquiries,
+    quotes,
+    bookings,
+    invoices,
+    ledger,
+  };
 }
 
 export type Snapshot = Awaited<ReturnType<typeof loadSnapshot>>;
@@ -302,7 +331,7 @@ function capacityMetric(
   ) as unknown as Row[];
   const total = sumOf(all as unknown as Row[], "capacity");
   const value = sumOf(rows, key);
-  return { value, detail: `${value} of ${total} sellable places`, columns: capacityCols, rows };
+  return { value, detail: `${value} of ${total} sellable beds`, columns: capacityCols, rows };
 }
 
 // ---------- Finance ----------
@@ -519,16 +548,51 @@ const BOOKING_STATUSES: Array<[string, string, string]> = [
 ];
 
 const OWNER_ENQUIRY_STATUSES: Array<[string | null, string, string]> = [
-  [null, "All Enquiries", "Inbox"], ["NEW", "New", "Inbox"], ["CONTACTED", "Contacted", "PhoneCall"],
-  ["UNDER_DISCUSSION", "Under Discussion", "MessagesSquare"], ["CONVERTED", "Converted", "BadgeCheck"], ["CLOSED", "Closed", "CircleSlash"],
+  [null, "All Enquiries", "Inbox"],
+  ["NEW", "New", "Inbox"],
+  ["CONTACTED", "Contacted", "PhoneCall"],
+  ["UNDER_DISCUSSION", "Under Discussion", "MessagesSquare"],
+  ["CONVERTED", "Converted", "BadgeCheck"],
+  ["CLOSED", "Closed", "CircleSlash"],
 ];
 function ownerEnquiryMetric(s: Snapshot, status: string | null): MetricResult {
-  const rows = (s.ownerEnquiries ?? []).filter((e) => !status || e.status === status).map((e) => ({ id: e.id.slice(-8), owner: e.ownerName, phone: e.ownerPhone, locality: e.locality, space: e.spaceType, capacity: e.capacity, status: e.status, createdAt: e.createdAt.toISOString() }));
-  return count([{ key: "id", label: "ID", kind: "text" }, { key: "owner", label: "Owner", kind: "text" }, { key: "phone", label: "Phone", kind: "text" }, { key: "locality", label: "Locality", kind: "text" }, { key: "space", label: "Space", kind: "text" }, { key: "capacity", label: "Capacity", kind: "number" }, { key: "status", label: "Status", kind: "status" }, { key: "createdAt", label: "Created", kind: "datetime" }], rows);
+  const rows = (s.ownerEnquiries ?? [])
+    .filter((e) => !status || e.status === status)
+    .map((e) => ({
+      id: e.id.slice(-8),
+      owner: e.ownerName,
+      phone: e.ownerPhone,
+      locality: e.locality,
+      space: e.spaceType,
+      capacity: e.capacity,
+      status: e.status,
+      createdAt: e.createdAt.toISOString(),
+    }));
+  return count(
+    [
+      { key: "id", label: "ID", kind: "text" },
+      { key: "owner", label: "Owner", kind: "text" },
+      { key: "phone", label: "Phone", kind: "text" },
+      { key: "locality", label: "Locality", kind: "text" },
+      { key: "space", label: "Space", kind: "text" },
+      { key: "capacity", label: "Capacity", kind: "number" },
+      { key: "status", label: "Status", kind: "status" },
+      { key: "createdAt", label: "Created", kind: "datetime" },
+    ],
+    rows,
+  );
 }
 
 export const METRICS: MetricDef[] = [
-  ...OWNER_ENQUIRY_STATUSES.map(([status, label, icon]): MetricDef => ({ id: `ownerEnquiries.${status ?? "all"}`, section: "ownerEnquiries", label, icon, kind: "count", description: `Owner enquiries${status ? ` with ${label.toLowerCase()} status` : " in the database"}.`, build: (s) => ownerEnquiryMetric(s, status) })),
+  ...OWNER_ENQUIRY_STATUSES.map(([status, label, icon]): MetricDef => ({
+    id: `ownerEnquiries.${status ?? "all"}`,
+    section: "ownerEnquiries",
+    label,
+    icon,
+    kind: "count",
+    description: `Owner enquiries${status ? ` with ${label.toLowerCase()} status` : " in the database"}.`,
+    build: (s) => ownerEnquiryMetric(s, status),
+  })),
   // Today's operations
   {
     id: "today.arrivals.scheduled",
@@ -732,7 +796,7 @@ export const METRICS: MetricDef[] = [
     label: "Sellable capacity",
     icon: "Users",
     kind: "capacity",
-    description: "Places in active rooms of published properties.",
+    description: "Beds in active rooms of published properties.",
     build: (s) => capacityMetric(s, "capacity"),
   },
   {
@@ -741,7 +805,7 @@ export const METRICS: MetricDef[] = [
     label: "In-house tonight",
     icon: "House",
     kind: "capacity",
-    description: "Places held tonight by bookings that have checked in and not checked out.",
+    description: "Beds held tonight by bookings that have checked in and not checked out.",
     build: (s) => capacityMetric(s, "occupied"),
   },
   {
@@ -750,7 +814,7 @@ export const METRICS: MetricDef[] = [
     label: "Reserved tonight",
     icon: "CalendarCheck",
     kind: "capacity",
-    description: "Places held tonight by active bookings that have not checked in yet.",
+    description: "Beds held tonight by active bookings that have not checked in yet.",
     build: (s) => capacityMetric(s, "reserved"),
   },
   {
@@ -759,7 +823,7 @@ export const METRICS: MetricDef[] = [
     label: "Manually blocked",
     icon: "Ban",
     kind: "capacity",
-    description: "Places removed tonight by manual unit blocks.",
+    description: "Beds removed tonight by manual unit blocks.",
     build: (s) => capacityMetric(s, "blocked"),
   },
   {
@@ -768,7 +832,7 @@ export const METRICS: MetricDef[] = [
     label: "Available tonight",
     icon: "DoorOpen",
     kind: "capacity",
-    description: "Sellable places not held by a booking or block tonight.",
+    description: "Sellable beds not held by a booking or block tonight.",
     build: (s) => capacityMetric(s, "available"),
   },
   {
@@ -778,7 +842,7 @@ export const METRICS: MetricDef[] = [
     icon: "Percent",
     kind: "percent",
     description:
-      "In-house places ÷ sellable places tonight. Reservations and blocks are not counted as occupied.",
+      "In-house beds ÷ sellable beds tonight. Reservations and blocks are not counted as occupied.",
     build: (s) => {
       const all = roomAllocations(s).map(
         ({ unitId: _u, overAllocated: _o, ...r }) => r,
@@ -787,7 +851,7 @@ export const METRICS: MetricDef[] = [
         cap = sumOf(all, "capacity");
       return {
         value: cap ? Math.round((occ / cap) * 1000) / 10 : 0,
-        detail: `${occ} in-house ÷ ${cap} sellable places`,
+        detail: `${occ} in-house ÷ ${cap} sellable beds`,
         columns: capacityCols,
         rows: all,
       };

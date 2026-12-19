@@ -212,7 +212,7 @@ export function BookingsPage() {
       render: (q) => (
         <>
           {q.guests}
-          <small>{q.quantity} place(s)</small>
+          <small>{q.quantity} bed(s)</small>
         </>
       ),
     },
@@ -348,7 +348,7 @@ export function BookingsPage() {
           </strong>
           <small>
             {nightsBetween(b.checkIn, b.checkOut)} night(s) · {b.guests} guest(s) · {b.quantity}{" "}
-            place(s)
+            bed(s)
           </small>
         </>
       ),
@@ -604,7 +604,7 @@ export function BookingsPage() {
                   "Stay",
                   `${fmtDate(selectedQuote.checkIn)} → ${fmtDate(selectedQuote.checkOut)} · ${selectedQuote.pricing.nights} night(s)`,
                 ],
-                ["Guests / reserved places", `${selectedQuote.guests} / ${selectedQuote.quantity}`],
+                ["Guests / reserved beds", `${selectedQuote.guests} / ${selectedQuote.quantity}`],
                 ["Customer acceptance", "Verified"],
               ]}
             />
@@ -769,7 +769,7 @@ export function BookingsPage() {
                   ["Name", detail.guestName],
                   ["Phone", detail.guestPhone],
                   ["Guests", detail.guests],
-                  ["Places reserved", detail.quantity],
+                  ["Beds reserved", detail.quantity],
                 ]}
               />
               <DetailSection

@@ -148,7 +148,7 @@ function MetricDialog({ metric, onClose }: { metric: OverviewMetric | null; onCl
         <div className="admin-kpi-summary" data-count={2}>
           <div className="admin-kpi-summary-card">
             <TotalIcon size={18} aria-hidden />
-            <span>{metric?.id === "properties.capacity" ? "Places" : "Total"}</span>
+            <span>{metric?.id === "properties.capacity" ? "Beds" : "Total"}</span>
             <strong>{(data?.value ?? metric?.value ?? 0).toLocaleString("en-IN")}</strong>
           </div>
           <div className="admin-kpi-summary-card">
