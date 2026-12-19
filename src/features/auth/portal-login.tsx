@@ -8,6 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   fetchSession,
   newPasswordError,
   registerCustomer,
@@ -166,25 +173,28 @@ export function PortalLoginForm({
 
       <div className="space-y-2">
         <Label htmlFor={`${panel}-login-as`}>Login as</Label>
-        <select
-          id={`${panel}-login-as`}
+        <Select
           name="loginAs"
           required
-          aria-required="true"
           value={portal}
-          onChange={(e) => choosePortal(e.target.value as Portal | "")}
+          onValueChange={(value) => choosePortal(value as Portal)}
           disabled={submitting}
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
         >
-          <option value="" disabled>
-            Select your role
-          </option>
-          {options.map((option) => (
-            <option key={option} value={option}>
-              {LOGIN_AS_LABELS[option]}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            id={`${panel}-login-as`}
+            aria-required="true"
+            className="h-10 bg-background text-base md:text-sm"
+          >
+            <SelectValue placeholder="Select your role" />
+          </SelectTrigger>
+          <SelectContent className="bg-white text-slate-900">
+            {options.map((option) => (
+              <SelectItem key={option} value={option}>
+                {LOGIN_AS_LABELS[option]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {registering && (

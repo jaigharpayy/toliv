@@ -114,10 +114,15 @@ function renderAt(path: string) {
 }
 
 async function submit(role: string, email = "person@toliv.test") {
-  fireEvent.change(await screen.findByLabelText("Login as"), { target: { value: role } });
+  await chooseRole(role);
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Correct-horse-42" } });
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+}
+
+async function chooseRole(role: string) {
+  fireEvent.click(await screen.findByRole("combobox", { name: "Login as" }));
+  fireEvent.click(await screen.findByRole("option", { name: new RegExp(role, "i") }));
 }
 
 describe("two login panels", () => {
@@ -128,10 +133,8 @@ describe("two login panels", () => {
       json({ code: "UNAUTHORIZED" }, 401),
     );
     renderAt("/admin/login");
-    const select = await screen.findByLabelText("Login as");
-    const labels = Array.from((select as HTMLSelectElement).options)
-      .filter((o) => o.value)
-      .map((o) => o.textContent);
+    fireEvent.click(await screen.findByRole("combobox", { name: "Login as" }));
+    const labels = screen.getAllByRole("option").map((option) => option.textContent);
     expect(labels).toEqual(["Admin", "Company Staff", "Property Owner"]);
     expect(screen.queryByText("Create an account")).not.toBeInTheDocument();
   });
@@ -194,15 +197,14 @@ describe("two login panels", () => {
       json({ code: "UNAUTHORIZED" }, 401),
     );
     renderAt("/login");
-    const select = await screen.findByLabelText("Login as");
     expect(screen.queryByText("Create an account")).not.toBeInTheDocument();
-    fireEvent.change(select, { target: { value: "corporate" } });
+    await chooseRole("corporate");
     expect(screen.queryByText("Create an account")).not.toBeInTheDocument();
     expect(screen.getByText(/created by invitation/)).toBeInTheDocument();
-    fireEvent.change(select, { target: { value: "customer" } });
+    await chooseRole("customer");
     fireEvent.click(screen.getByText("Create an account"));
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
-    fireEvent.change(select, { target: { value: "corporate" } });
+    await chooseRole("corporate");
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
   });
 
@@ -211,8 +213,8 @@ describe("two login panels", () => {
       json({ code: "UNAUTHORIZED" }, 401),
     );
     renderAt("/login?as=corporate");
-    expect(((await screen.findByLabelText("Login as")) as HTMLSelectElement).value).toBe(
-      "corporate",
+    expect((await screen.findByRole("combobox", { name: "Login as" })).textContent).toContain(
+      "Corporate Employee",
     );
   });
 
@@ -221,8 +223,9 @@ describe("two login panels", () => {
       json({ code: "UNAUTHORIZED" }, 401),
     );
     renderAt("/staff");
-    const select = (await screen.findByLabelText("Login as")) as HTMLSelectElement;
-    expect(select.value).toBe("staff");
+    expect((await screen.findByRole("combobox", { name: "Login as" })).textContent).toContain(
+      "Company Staff",
+    );
     expect(screen.getByTestId("where")).toHaveTextContent("/admin/login?as=staff");
   });
 
