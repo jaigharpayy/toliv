@@ -1,20 +1,31 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type UseMutationResult,
 } from "@tanstack/react-query";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Ban,
   BedDouble,
+  BedSingle,
+  ConciergeBell,
+  Home,
+  Sofa,
+  User,
   CalendarX2,
   CircleCheck,
+  History,
   DoorOpen,
   Hotel,
   Lock,
   Pencil,
   Plus,
+  Search,
   Power,
   Trash2,
   Users,
@@ -32,12 +43,17 @@ import {
   createUnit,
   createUnitsBulk,
   deleteUnit,
+  fetchUnitBlockHistory,
   fetchInventory,
   inventoryPath,
   updateUnit,
   type AvailabilityStatus,
   type CalendarCell,
+  type InventoryResponse,
+  type BlockHistoryEntry,
   type InventoryUnit,
+  type StaffRef,
+  type UnitBlock,
   type UnitKind,
 } from "./api";
 import { fetchBookings, type Booking } from "./bookings-api";
@@ -54,9 +70,25 @@ import {
   inr,
   type Column,
   type Kpi,
+  type Tone,
 } from "./ops-kit";
 
-const DAYS = 14;
+/** Days per lazily loaded page (two weeks, which is also the visible width). */
+const CHUNK_DAYS = 14;
+/**
+ * The scrollable timeline spans this many pages either side of the From date (about a
+ * year). Only the page in view and one page either side are rendered and loaded; the rest
+ * of the timeline is empty spacer, so scrolling never shifts columns or re-anchors.
+ */
+const RANGE_PAGES = 26;
+/** Pages that leave the window are evicted from the query cache shortly after. */
+const PAGE_GC_MS = 30_000;
+/** Moves a YYYY-MM-DD date by whole days in local time (no UTC drift). */
+const shiftDays = (date: string, days: number) => {
+  const d = new Date(`${date}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return iso(d);
+};
 const toPaise = (value: string) => (value === "" ? null : Math.round(Number(value) * 100));
 const fromPaise = (value: number | null | undefined) =>
   value == null ? "" : (value / 100).toFixed(2).replace(/\.00$/, "");
@@ -98,7 +130,7 @@ interface Usage {
 /**
  * Splits the server's allocation for a date into manual blocks and bookings, using the same
  * rule as the inventory service (an allocation covers from ≤ date < to). Availability itself
- * always comes from the server; this only labels what holds the allocated places.
+ * always comes from the server; this only labels what holds the allocated beds.
  */
 function usageOn(
   unit: InventoryUnit,
@@ -155,6 +187,38 @@ function usageOn(
   };
 }
 
+/** Merges week chunks into one unit list; null until any chunk has loaded. */
+function mergeChunks(chunks: Array<InventoryResponse | undefined>): InventoryUnit[] | null {
+  const loaded = chunks.filter((c): c is InventoryResponse => !!c);
+  if (loaded.length === 0) return null;
+  const byId = new Map<
+    string,
+    {
+      unit: InventoryUnit;
+      cells: Map<string, CalendarCell>;
+      blocks: Map<string, UnitBlock> | null;
+    }
+  >();
+  for (const chunk of loaded)
+    for (const unit of chunk.units) {
+      let entry = byId.get(unit.id);
+      if (!entry) {
+        entry = { unit, cells: new Map(), blocks: unit.blocks ? new Map() : null };
+        byId.set(unit.id, entry);
+      } else if (unit.revision > entry.unit.revision) entry.unit = unit;
+      for (const cell of unit.calendar) entry.cells.set(cell.date, cell);
+      for (const block of unit.blocks ?? []) entry.blocks?.set(block.id, block);
+    }
+  return [...byId.values()].map(({ unit, cells, blocks }) => {
+    const { blocks: _ignored, ...rest } = unit;
+    return {
+      ...rest,
+      ...(blocks ? { blocks: [...blocks.values()] } : {}),
+      calendar: [...cells.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    };
+  });
+}
+
 /**
  * Room/bed configuration and date availability backed by the units and unit_blocks
  * collections. `owner` scope is read-only and limited to the owner's own properties.
@@ -171,7 +235,22 @@ export function InventoryManager({
   canDeleteUnits?: boolean;
 }) {
   const [propertyId, setPropertyId] = useState("");
-  const [from, setFrom] = useState(() => iso(new Date()));
+  // Timeline position, in pages relative to the From date (`from`). `page` is the page
+  // whose first column is at (or just left of) the visible edge.
+  const [from, setAnchor] = useState(() => iso(new Date()));
+  const [page, setPage] = useState(0);
+  const [focusDate, setFocusDate] = useState(from);
+  const setFrom = (anchor: string) => {
+    setAnchor(anchor);
+    setPage(0);
+    setFocusDate(anchor);
+  };
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const [scrollerEl, setScrollerEl] = useState<HTMLDivElement | null>(null);
+  const attachScroller = (el: HTMLDivElement | null) => {
+    scrollerRef.current = el;
+    setScrollerEl(el);
+  };
   const [search, setSearch] = useState("");
   const [accommodation, setAccommodation] = useState("");
   const [state, setState] = useState("");
@@ -183,12 +262,45 @@ export function InventoryManager({
         scope === "owner" ? "/api/owner/properties" : "/api/admin/properties",
       ).then((data) => data.properties),
   });
-  const path = inventoryPath(scope, { propertyId, from, days: DAYS });
-  const inventory = useQuery({
-    queryKey: ["inventory", path],
-    queryFn: () => fetchInventory(path),
+  const offsets = [page - 1, page, page + 1].filter((k) => k >= -RANGE_PAGES && k <= RANGE_PAGES);
+  const chunks = useQueries({
+    queries: offsets.map((k) => {
+      const path = inventoryPath(scope, {
+        propertyId,
+        from: shiftDays(from, k * CHUNK_DAYS),
+        days: CHUNK_DAYS,
+      });
+      return {
+        queryKey: ["inventory", path],
+        queryFn: () => fetchInventory(path),
+        gcTime: PAGE_GC_MS,
+      };
+    }),
   });
-  // In-house guests (checked in, not checked out) distinguish occupied from reserved places.
+  // Loaded pages use the server's dates; pages still loading show their expected dates.
+  const dates = [
+    ...new Set(
+      offsets.flatMap(
+        (k, n) =>
+          chunks[n]?.data?.dates ??
+          Array.from({ length: CHUNK_DAYS }, (_, i) => shiftDays(from, k * CHUNK_DAYS + i)),
+      ),
+    ),
+  ];
+  // Empty columns before and after the rendered pages keep every date at a fixed position.
+  const leadCols = (offsets[0]! + RANGE_PAGES) * CHUNK_DAYS;
+  const trailCols = (RANGE_PAGES - offsets[offsets.length - 1]!) * CHUNK_DAYS;
+  const chunkError = chunks.find((q) => q.isError)?.error ?? null;
+  const fetching = chunks.some((q) => q.isFetching);
+  const refetchAll = () => chunks.forEach((q) => void q.refetch());
+  // Merge the loaded chunks into one unit list. Until a property switch finishes loading,
+  // the previous unit list stays on screen (cells show as loading) instead of a full reload.
+  const lastUnits = useRef<InventoryUnit[] | null>(null);
+  const merged = mergeChunks(chunks.map((q) => q.data));
+  if (merged) lastUnits.current = merged;
+  const units = merged ?? lastUnits.current ?? [];
+  const isPending = !merged && !lastUnits.current && !chunkError;
+  // In-house guests (checked in, not checked out) distinguish occupied from reserved beds.
   // Read-only and optional: without bookings access the split is reported as reserved.
   const bookings = useQuery({
     queryKey: ["inventory-bookings"],
@@ -204,15 +316,40 @@ export function InventoryManager({
       )
     : null;
   const selected = properties.data?.find((p) => p.id === propertyId);
-  const units = inventory.data?.units ?? [];
-  const dates = inventory.data?.dates ?? [];
-  const day0 = dates[0] ?? from;
+  const day0 = dates.includes(focusDate) ? focusDate : from;
   const splitKnown = units.every((u) => u.blocks !== undefined);
 
-  const rows = useMemo(
-    () => units.map((unit) => ({ unit, usage: usageOn(unit, unit.calendar[0], inHouse) })),
-    [inventory.data, bookings.data],
-  );
+  /* ---------- virtual horizontal timeline ---------- */
+  const columnWidth = () =>
+    scrollerRef.current?.querySelector<HTMLElement>("th[data-date]")?.getBoundingClientRect()
+      .width ?? 0;
+  // Put the From date at the visible edge on first render and whenever From changes.
+  useLayoutEffect(() => {
+    const col = columnWidth();
+    if (scrollerEl && col) scrollerEl.scrollLeft = RANGE_PAGES * CHUNK_DAYS * col;
+  }, [scrollerEl, from]);
+  const scrollFrame = useRef(0);
+  const onScroll = () => {
+    cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = requestAnimationFrame(() => {
+      const el = scrollerRef.current;
+      const col = columnWidth();
+      if (!el || !col) return;
+      // Position is pure arithmetic on scrollLeft: no DOM shifting, so no feedback loop.
+      const day = Math.round(el.scrollLeft / col) - RANGE_PAGES * CHUNK_DAYS;
+      setFocusDate(shiftDays(from, day));
+      setPage(Math.max(-RANGE_PAGES, Math.min(RANGE_PAGES, Math.floor(day / CHUNK_DAYS))));
+    });
+  };
+
+  const rows = units.map((unit) => ({
+    unit,
+    usage: usageOn(
+      unit,
+      unit.calendar.find((c) => c.date === day0),
+      inHouse,
+    ),
+  }));
   type Row = (typeof rows)[number];
   const filtered = rows.filter(
     ({ unit }) =>
@@ -271,17 +408,17 @@ export function InventoryManager({
     },
     {
       id: "capacity",
-      label: "Total places",
+      label: "Total beds",
       icon: Users,
       description: "Sum of configured capacity.",
       rows,
-      quantity: qty("Places", "capacity"),
+      quantity: qty("Beds", "capacity"),
     },
     {
       id: "available",
       label: `Available · ${dayLabel}`,
       icon: CircleCheck,
-      description: `Places free to sell on ${dayLabel} (server availability).`,
+      description: `Beds free to sell on ${dayLabel} (server availability).`,
       rows: rows.filter((r) => r.usage.available > 0),
       quantity: qty("Available", "available"),
     },
@@ -291,7 +428,7 @@ export function InventoryManager({
             id: "reserved",
             label: `Reserved · ${dayLabel}`,
             icon: CalendarClock,
-            description: `Places held by confirmed or extended bookings not yet checked in${inHouse ? "" : " (in-house guests cannot be separated without bookings access)"} on ${dayLabel}.`,
+            description: `Beds held by confirmed or extended bookings not yet checked in${inHouse ? "" : " (in-house guests cannot be separated without bookings access)"} on ${dayLabel}.`,
             rows: rows.filter((r) => r.usage.reserved > 0),
             quantity: qty("Reserved", "reserved"),
           },
@@ -301,7 +438,7 @@ export function InventoryManager({
                   id: "occupied",
                   label: `Occupied · ${dayLabel}`,
                   icon: DoorOpen,
-                  description: `Places used by checked-in guests on ${dayLabel}.`,
+                  description: `Beds used by checked-in guests on ${dayLabel}.`,
                   rows: rows.filter((r) => r.usage.occupied > 0),
                   quantity: qty("Occupied", "occupied"),
                 },
@@ -311,7 +448,7 @@ export function InventoryManager({
             id: "blocked",
             label: `Blocked · ${dayLabel}`,
             icon: Lock,
-            description: `Places held by manual blocks (maintenance, offline reservations, closures) on ${dayLabel}.`,
+            description: `Beds held by manual blocks (maintenance, offline reservations, closures) on ${dayLabel}.`,
             rows: rows.filter((r) => r.usage.blocked > 0),
             quantity: qty("Blocked", "blocked"),
           },
@@ -321,7 +458,7 @@ export function InventoryManager({
             id: "allocated",
             label: `Allocated · ${dayLabel}`,
             icon: Lock,
-            description: `Places held by bookings or blocks on ${dayLabel}.`,
+            description: `Beds held by bookings or blocks on ${dayLabel}.`,
             rows: rows.filter((r) => r.usage.allocated > 0),
             quantity: qty("Allocated", "allocated"),
           },
@@ -332,7 +469,7 @@ export function InventoryManager({
       icon: Ban,
       description: "Capacity of inactive rooms or rooms on unpublished/archived properties.",
       rows: rows.filter((r) => r.usage.notForSale > 0),
-      quantity: qty("Places", "notForSale"),
+      quantity: qty("Beds", "notForSale"),
     },
   ];
 
@@ -357,7 +494,7 @@ export function InventoryManager({
         <>
           <KpiGrid kpis={kpis} columns={kpiColumns} rowKey={(r) => r.unit.id} />
           <p className="ops-x-note">
-            {dayLabel}: {sum("capacity")} places = {sum("available")} available
+            {dayLabel}: {sum("capacity")} beds = {sum("available")} available
             {splitKnown
               ? ` + ${sum("reserved")} reserved${inHouse ? ` + ${sum("occupied")} occupied` : ""} + ${sum("blocked")} blocked`
               : ` + ${sum("allocated")} allocated`}
@@ -377,10 +514,10 @@ export function InventoryManager({
           setPropertyId("");
         }}
         onRefresh={() => {
-          void inventory.refetch();
+          refetchAll();
           void bookings.refetch();
         }}
-        refreshing={inventory.isFetching}
+        refreshing={fetching}
         shown={filtered.length}
         total={units.length}
         noun="rooms"
@@ -424,19 +561,14 @@ export function InventoryManager({
         </label>
       </FilterBar>
 
-      {inventory.isPending ? (
+      {isPending ? (
         <p className="ops-x-state" role="status">
           Loading inventory…
         </p>
-      ) : inventory.isError ? (
+      ) : chunkError && units.length === 0 ? (
         <div role="alert" className="ops-x-state ops-x-state-error">
-          <p>Couldn’t load inventory: {inventory.error.message}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-fit"
-            onClick={() => void inventory.refetch()}
-          >
+          <p>Couldn’t load inventory: {chunkError.message}</p>
+          <Button variant="outline" size="sm" className="w-fit" onClick={refetchAll}>
             Try again
           </Button>
         </div>
@@ -447,19 +579,36 @@ export function InventoryManager({
       ) : (
         <>
           <Legend splitKnown={splitKnown} inHouseKnown={!!inHouse} />
+          {chunkError && (
+            <div role="alert" className="ops-x-alert">
+              Some dates couldn’t load: {chunkError.message}{" "}
+              <Button variant="outline" size="sm" onClick={refetchAll}>
+                Try again
+              </Button>
+            </div>
+          )}
           {filtered.length === 0 ? (
             <p className="ops-x-state">No rooms match these filters.</p>
           ) : (
-            <div className="inv-matrix" tabIndex={0} aria-label="Availability calendar">
+            <div
+              ref={attachScroller}
+              className={`inv-matrix${canEditUnits || canEditInventory ? "" : " no-actions"}`}
+              tabIndex={0}
+              aria-label="Availability calendar, scroll sideways for earlier or later dates"
+              onScroll={onScroll}
+            >
               <table>
                 <thead>
                   <tr>
                     <th scope="col" className="inv-room">
                       Room
                     </th>
-                    <th scope="col">Rent</th>
+                    <th scope="col" className="inv-rent">
+                      Rent
+                    </th>
+                    <Spacer cols={leadCols} head />
                     {dates.map((d) => (
-                      <th key={d} scope="col">
+                      <th key={d} scope="col" data-date={d} className="inv-date">
                         {new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", {
                           weekday: "short",
                         })}
@@ -468,6 +617,7 @@ export function InventoryManager({
                         </small>
                       </th>
                     ))}
+                    <Spacer cols={trailCols} head />
                     {(canEditUnits || canEditInventory) && (
                       <th scope="col" className="inv-actions">
                         Actions
@@ -480,10 +630,16 @@ export function InventoryManager({
                     <UnitRow
                       key={unit.id}
                       unit={unit}
+                      dates={dates}
+                      leadCols={leadCols}
+                      trailCols={trailCols}
                       inHouse={inHouse}
                       canEditUnits={canEditUnits}
                       canEditInventory={canEditInventory}
                       canDeleteUnits={canDeleteUnits}
+                      roomOptions={
+                        properties.data?.find((p) => p.id === unit.propertyId)?.roomOptions
+                      }
                     />
                   ))}
                 </tbody>
@@ -542,16 +698,25 @@ function useInvalidateInventory() {
 
 function UnitRow({
   unit,
+  dates,
+  leadCols,
+  trailCols,
   inHouse,
   canEditUnits,
   canEditInventory,
   canDeleteUnits,
+  roomOptions,
 }: {
   unit: InventoryUnit;
+  dates: string[];
+  leadCols: number;
+  trailCols: number;
   inHouse: Booking[] | null;
   canEditUnits: boolean;
   canEditInventory: boolean;
   canDeleteUnits: boolean;
+  /** Accommodation types the room's property offers; undefined until properties load. */
+  roomOptions: RoomOption[] | undefined;
 }) {
   const invalidate = useInvalidateInventory();
   const [editing, setEditing] = useState(false);
@@ -573,32 +738,43 @@ function UnitRow({
   return (
     <tr aria-label={`${unit.name}, ${unit.property.name}`}>
       <th scope="row" className="inv-room">
-        <strong>{unit.name}</strong>
+        <strong className="inv-room-name">
+          {unit.name}
+          <RoomTypeIcon option={unit.roomOption} />
+        </strong>
         <small>
           {unit.property.name} · {unit.property.locality}
         </small>
-        <span className="ops-x-chips">
-          <Chip tone={unit.roomOption === "PRIVATE" ? "info" : "neutral"}>
-            {ROOM_OPTION_LABELS[unit.roomOption]}
-          </Chip>
-          <Chip tone="neutral">
-            {KIND_LABEL[unit.kind]} · {unit.capacity} place{unit.capacity === 1 ? "" : "s"}
-          </Chip>
-          {!unit.sellable && <UnitStateChip unit={unit} />}
-        </span>
+        {!unit.sellable && (
+          <span className="ops-x-chips">
+            <UnitStateChip unit={unit} />
+          </span>
+        )}
         {save.isError && (
           <small role="alert" className="text-destructive">
             {save.error.message}
           </small>
         )}
       </th>
-      <td>
+      <td className="inv-rent">
         <strong>{unit.monthlyRent == null ? "Unknown" : `${inr(unit.monthlyRent)}`}</strong>
         <small className="block text-muted-foreground">
-          {unit.dailyRate == null ? "per month" : `/month · ${inr(unit.dailyRate)}/day`}
+          {unit.dailyRate == null
+            ? "per bed / month"
+            : `per bed / month · ${inr(unit.dailyRate)}/day`}
         </small>
       </td>
-      {unit.calendar.map((cell) => {
+      <Spacer cols={leadCols} />
+      {dates.map((date) => {
+        const cell = unit.calendar.find((c) => c.date === date);
+        if (!cell)
+          return (
+            <td key={date} className="inv-date">
+              <span className="inv-cell inv-cell-loading" title={`${date}: loading`}>
+                …<span className="sr-only"> Loading</span>
+              </span>
+            </td>
+          );
         const u = usageOn(unit, cell, inHouse);
         const parts = unit.blocks
           ? [
@@ -609,7 +785,7 @@ function UnitRow({
           : [u.allocated ? `allocated ${u.allocated}` : ""];
         const detail = parts.filter(Boolean).join(", ");
         return (
-          <td key={cell.date}>
+          <td key={cell.date} className="inv-date">
             <span
               className={`inv-cell ${STATUS_STYLE[cell.status]}`}
               title={`${cell.date}: ${STATUS_LABEL[cell.status]}, ${cell.availableQuantity} of ${cell.capacity} free${detail ? ` (${detail})` : ""}`}
@@ -632,6 +808,7 @@ function UnitRow({
           </td>
         );
       })}
+      <Spacer cols={trailCols} />
       {(canEditUnits || canEditInventory) && (
         <td className="inv-actions">
           <div className="ops-x-actions">
@@ -667,7 +844,13 @@ function UnitRow({
               </IconAction>
             )}
           </div>
-          {editing && <EditUnitDialog unit={unit} onClose={() => setEditing(false)} />}
+          {editing && (
+            <EditUnitDialog
+              unit={unit}
+              roomOptions={roomOptions}
+              onClose={() => setEditing(false)}
+            />
+          )}
           {blocking && <BlocksDialog unit={unit} onClose={() => setBlocking(false)} />}
           {confirmDelete && (
             <DeleteUnitDialog
@@ -868,7 +1051,7 @@ function BulkUnitForm({
           required
         />
       </FormField>
-      <FormField label="Monthly rent (INR)">
+      <FormField label="Monthly rent per bed (INR)">
         <Input
           type="number"
           min="0"
@@ -877,7 +1060,7 @@ function BulkUnitForm({
           placeholder="Unknown"
         />
       </FormField>
-      <FormField label="Daily rate (INR)">
+      <FormField label="Daily rate per bed (INR)">
         <Input type="number" value={daily} readOnly />
       </FormField>
       <GuidanceNotes property={property} outside={outside} />
@@ -993,7 +1176,7 @@ function UnitForm({
           onChange={(e) => setCapacity(e.target.value)}
         />
       </FormField>
-      <FormField label="Monthly rent (INR)">
+      <FormField label="Monthly rent per bed (INR)">
         <Input
           type="number"
           min="0"
@@ -1002,7 +1185,7 @@ function UnitForm({
           placeholder="Unknown"
         />
       </FormField>
-      <FormField label="Daily rate (INR)">
+      <FormField label="Daily rate per bed (INR)">
         <Input type="number" value={dailyRate} readOnly aria-readonly="true" />
       </FormField>
       <GuidanceNotes property={property} outside={outsideRange} />
@@ -1022,7 +1205,15 @@ function UnitForm({
 
 /* ---------- edit / delete ---------- */
 
-function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () => void }) {
+function EditUnitDialog({
+  unit,
+  roomOptions,
+  onClose,
+}: {
+  unit: InventoryUnit;
+  roomOptions: RoomOption[] | undefined;
+  onClose: () => void;
+}) {
   const invalidate = useInvalidateInventory();
   const [name, setName] = useState(unit.name);
   const [roomOption, setRoomOption] = useState(unit.roomOption);
@@ -1042,11 +1233,16 @@ function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () =>
         (unit.property.monthlyMax != null && enteredRent > unit.property.monthlyMax * 100))
     );
   })();
+  // Only the property's accommodation types can be chosen. The room's current type stays
+  // listed even if the property dropped it, so editing other fields still works.
+  const offered = roomOptions ?? [];
+  const allowed = offered.includes(unit.roomOption) ? offered : [unit.roomOption, ...offered];
   const mutation = useMutation({
     mutationFn: () =>
       updateUnit(unit.id, {
         name: name.trim(),
-        roomOption,
+        // Unchanged types are not re-sent, so the server never re-checks a legacy type.
+        ...(roomOption !== unit.roomOption ? { roomOption } : {}),
         kind,
         capacity: Number(capacity),
         monthlyRent: toPaise(monthlyRent),
@@ -1092,9 +1288,12 @@ function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () =>
           label="Accommodation"
           value={roomOption}
           onChange={(v) => setRoomOption(v as RoomOption)}
-          options={(Object.keys(ROOM_OPTION_LABELS) as RoomOption[]).map((o) => ({
+          options={allowed.map((o) => ({
             value: o,
-            label: ROOM_OPTION_LABELS[o],
+            label:
+              o === unit.roomOption && !offered.includes(o)
+                ? `${ROOM_OPTION_LABELS[o]} (no longer offered)`
+                : ROOM_OPTION_LABELS[o],
           }))}
         />
         <OpsSelect
@@ -1116,7 +1315,7 @@ function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () =>
             onChange={(e) => setCapacity(e.target.value)}
           />
         </FormField>
-        <FormField label="Monthly rent (INR)">
+        <FormField label="Monthly rent per bed (INR)">
           <Input
             type="number"
             min={0}
@@ -1125,7 +1324,7 @@ function EditUnitDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () =>
             placeholder="Unknown"
           />
         </FormField>
-        <FormField label="Daily rate (INR)">
+        <FormField label="Daily rate per bed (INR)">
           <Input type="number" value={dailyRate} readOnly aria-readonly="true" />
         </FormField>
         {(unit.property.monthlyMin != null || unit.property.monthlyMax != null) && (
@@ -1202,7 +1401,33 @@ function DeleteUnitDialog({
 function BlocksDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () => void }) {
   const invalidate = useInvalidateInventory();
   const remove = useMutation({ mutationFn: archiveBlock, onSettled: () => void invalidate() });
-  const blocks = (unit.blocks ?? []).filter((b) => !b.archived);
+  const [query, setQuery] = useState("");
+  const { history, statusOf } = useBlockHistory(unit);
+  // Blocks still in effect or starting later, for the whole room (not just visible dates).
+  const all = (history.data ?? []).filter((b) => {
+    const st = statusOf(b);
+    return st === "active" || st === "upcoming";
+  });
+  const sort = useSort<BlockHistoryEntry>(
+    {
+      from: (b) => b.from,
+      to: (b) => b.to,
+      beds: (b) => b.blockedQuantity,
+      reason: (b) => b.reason.toLowerCase(),
+      status: (b) => HISTORY_STATUS[statusOf(b)].label,
+      created: (b) => staffLabel(b.createdBy).toLowerCase(),
+    },
+    { key: "from", dir: "asc" },
+  );
+  const blocks = sort.apply(
+    all.filter((b) =>
+      blockMatches(b, query, [
+        HISTORY_STATUS[statusOf(b)].label,
+        b.createdBy?.name,
+        b.createdBy?.email,
+      ]),
+    ),
+  );
   return (
     <OpsDialog
       open
@@ -1210,7 +1435,7 @@ function BlocksDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () => v
       wide
       icon={CalendarX2 as LucideIcon}
       title={`Block dates · ${unit.name}`}
-      description={`${unit.property.name} · capacity ${unit.capacity}. Blocks reduce sellable places for maintenance, offline reservations or closures.`}
+      description={`${unit.property.name} · capacity ${unit.capacity}. Blocks reduce sellable beds for maintenance, offline reservations or closures.`}
       footer={
         <Button variant="outline" onClick={onClose}>
           Close
@@ -1220,19 +1445,43 @@ function BlocksDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () => v
       <RangeForm unit={unit} />
       <section className="pv-section ops-x-section">
         <h3>
-          <Lock aria-hidden /> Blocks in the visible window
+          <Lock aria-hidden /> Active &amp; upcoming blocks
         </h3>
-        {blocks.length === 0 ? (
-          <p className="admin-kpi-dialog-state">No blocks in the visible dates.</p>
+        {all.length > 0 && (
+          <div className="inv-section-tools">
+            <SearchBox
+              value={query}
+              onChange={setQuery}
+              label="Search active and upcoming blocks"
+            />
+          </div>
+        )}
+        {history.isPending ? (
+          <p className="admin-kpi-dialog-state" role="status">
+            Loading blocks…
+          </p>
+        ) : history.isError ? (
+          <div role="alert" className="admin-kpi-dialog-state">
+            Couldn’t load blocks: {history.error.message}{" "}
+            <Button size="sm" variant="outline" onClick={() => void history.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : all.length === 0 ? (
+          <p className="admin-kpi-dialog-state">No active or upcoming blocks.</p>
+        ) : blocks.length === 0 ? (
+          <p className="admin-kpi-dialog-state">No blocks match “{query.trim()}”.</p>
         ) : (
           <div className="admin-kpi-table-scroll">
             <table className="inv-blocks">
               <thead>
                 <tr>
-                  <th>From</th>
-                  <th>To (checkout)</th>
-                  <th>Places</th>
-                  <th>Reason</th>
+                  <SortTh sort={sort} by="from" label="From" />
+                  <SortTh sort={sort} by="to" label="To" />
+                  <SortTh sort={sort} by="beds" label="Beds" />
+                  <SortTh sort={sort} by="reason" label="Reason" />
+                  <SortTh sort={sort} by="status" label="Status" />
+                  <SortTh sort={sort} by="created" label="Created" />
                   <th>Action</th>
                 </tr>
               </thead>
@@ -1245,6 +1494,14 @@ function BlocksDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () => v
                       {b.state === "CONFIRMED_OPEN" ? "Legacy note (no effect)" : b.blockedQuantity}
                     </td>
                     <td>{b.reason}</td>
+                    <td>
+                      <Chip tone={HISTORY_STATUS[statusOf(b)].tone}>
+                        {HISTORY_STATUS[statusOf(b)].label}
+                      </Chip>
+                    </td>
+                    <td>
+                      <StaffStamp who={b.createdBy} at={b.createdAt} />
+                    </td>
                     <td>
                       <Button
                         size="sm"
@@ -1267,7 +1524,201 @@ function BlocksDialog({ unit, onClose }: { unit: InventoryUnit; onClose: () => v
           </p>
         )}
       </section>
+      <BlockHistory unit={unit} />
     </OpsDialog>
+  );
+}
+
+/** One query for a room's full block list, shared by both dialog sections. */
+function useBlockHistory(unit: InventoryUnit) {
+  // Under the "inventory" key so every inventory invalidation refreshes it too.
+  const history = useQuery({
+    queryKey: ["inventory", "block-history", unit.id],
+    queryFn: () => fetchUnitBlockHistory(unit.id).then((d) => d.blocks),
+  });
+  // Only "unblocked" is stored (the archived flag); the rest is derived from today's date.
+  const today = iso(new Date());
+  const statusOf = (b: UnitBlock): HistoryStatus =>
+    b.archived ? "unblocked" : b.to <= today ? "ended" : b.from > today ? "upcoming" : "active";
+  return { history, statusOf };
+}
+
+type HistoryStatus = "active" | "upcoming" | "ended" | "unblocked";
+const HISTORY_STATUS: Record<HistoryStatus, { label: string; tone: Tone }> = {
+  active: { label: "Active", tone: "warning" },
+  upcoming: { label: "Upcoming", tone: "info" },
+  ended: { label: "Ended", tone: "neutral" },
+  unblocked: { label: "Unblocked", tone: "muted" },
+};
+
+/** Read-only record of this room's ended and unblocked blocks, newest first. */
+function BlockHistory({ unit }: { unit: InventoryUnit }) {
+  const { history, statusOf } = useBlockHistory(unit);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const sort = useSort<BlockHistoryEntry>(
+    {
+      from: (b) => b.from,
+      to: (b) => b.to,
+      beds: (b) => b.blockedQuantity,
+      reason: (b) => b.reason.toLowerCase(),
+      status: (b) => HISTORY_STATUS[statusOf(b)].label,
+      // Sorted by the staff name shown, not the date.
+      created: (b) => staffLabel(b.createdBy).toLowerCase(),
+      unblocked: (b) => (b.unblockedAt ? staffLabel(b.unblockedBy).toLowerCase() : ""),
+    },
+    { key: "from", dir: "desc" },
+  );
+  // Active and upcoming blocks live in the section above; history is only what is over.
+  const all = (history.data ?? []).filter((b) => {
+    const st = statusOf(b);
+    return st === "ended" || st === "unblocked";
+  });
+  const blocks = sort.apply(
+    all.filter(
+      (b) =>
+        (!status || statusOf(b) === status) &&
+        blockMatches(b, query, [
+          HISTORY_STATUS[statusOf(b)].label,
+          b.createdBy?.name,
+          b.createdBy?.email,
+          b.unblockedBy?.name,
+          b.unblockedBy?.email,
+        ]),
+    ),
+  );
+  return (
+    <section className="pv-section ops-x-section">
+      <h3>
+        <History aria-hidden /> Block history
+      </h3>
+      {all.length > 0 && (
+        <div className="inv-section-tools">
+          <SearchBox value={query} onChange={setQuery} label="Search block history" />
+          <OpsSelect
+            label="Status"
+            allLabel="Any status"
+            value={status}
+            onChange={setStatus}
+            options={(["ended", "unblocked"] as const).map((s) => ({
+              value: s,
+              label: HISTORY_STATUS[s].label,
+            }))}
+          />
+        </div>
+      )}
+      {history.isPending ? (
+        <p className="admin-kpi-dialog-state" role="status">
+          Loading history…
+        </p>
+      ) : history.isError ? (
+        <div role="alert" className="admin-kpi-dialog-state">
+          Couldn’t load block history: {history.error.message}{" "}
+          <Button size="sm" variant="outline" onClick={() => void history.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : all.length === 0 ? (
+        <p className="admin-kpi-dialog-state">No ended or unblocked blocks yet.</p>
+      ) : blocks.length === 0 ? (
+        <p className="admin-kpi-dialog-state">No blocks match these filters.</p>
+      ) : (
+        <div className="admin-kpi-table-scroll inv-history">
+          <table className="inv-blocks">
+            <thead>
+              <tr>
+                <SortTh sort={sort} by="from" label="From" />
+                <SortTh sort={sort} by="to" label="To" />
+                <SortTh sort={sort} by="beds" label="Beds" />
+                <SortTh sort={sort} by="reason" label="Reason" />
+                <SortTh sort={sort} by="status" label="Status" />
+                <SortTh sort={sort} by="created" label="Created" />
+                <SortTh sort={sort} by="unblocked" label="Unblocked" />
+              </tr>
+            </thead>
+            <tbody>
+              {blocks.map((b) => {
+                const status = statusOf(b);
+                return (
+                  <tr key={b.id}>
+                    <td>{fmtDate(b.from)}</td>
+                    <td>{fmtDate(b.to)}</td>
+                    <td>
+                      {b.state === "CONFIRMED_OPEN" ? "Legacy note (no effect)" : b.blockedQuantity}
+                    </td>
+                    <td>{b.reason}</td>
+                    <td>
+                      <Chip tone={HISTORY_STATUS[status].tone}>{HISTORY_STATUS[status].label}</Chip>
+                    </td>
+                    <td>
+                      <StaffStamp who={b.createdBy} at={b.createdAt} />
+                    </td>
+                    <td>
+                      {b.unblockedAt ? <StaffStamp who={b.unblockedBy} at={b.unblockedAt} /> : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ---------- sortable table headers ---------- */
+
+type SortDir = "asc" | "desc";
+interface SortState<T> {
+  key: string;
+  dir: SortDir;
+  toggle: (key: string) => void;
+  apply: (rows: T[]) => T[];
+}
+
+/** Click-to-sort state: the first click on a column sorts ascending, the next descending. */
+function useSort<T>(
+  accessors: Record<string, (row: T) => string | number>,
+  initial: { key: string; dir: SortDir },
+): SortState<T> {
+  const [sort, setSort] = useState(initial);
+  const get = accessors[sort.key];
+  return {
+    ...sort,
+    toggle: (key) =>
+      setSort((s) => ({ key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc" })),
+    apply: (rows) => {
+      if (!get) return rows;
+      const sign = sort.dir === "asc" ? 1 : -1;
+      return [...rows].sort((a, b) => {
+        const x = get(a);
+        const y = get(b);
+        const cmp =
+          typeof x === "number" && typeof y === "number"
+            ? x - y
+            : String(x).localeCompare(String(y));
+        return cmp * sign;
+      });
+    },
+  };
+}
+
+function SortTh<T>({ sort, by, label }: { sort: SortState<T>; by: string; label: string }) {
+  const active = sort.key === by;
+  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        className={`inv-sort${active ? " is-active" : ""}`}
+        onClick={() => sort.toggle(by)}
+        title={`Sort by ${label.toLowerCase()}`}
+      >
+        {label}
+        <Icon aria-hidden size={13} />
+      </button>
+    </th>
   );
 }
 
@@ -1282,7 +1733,8 @@ function RangeForm({ unit }: { unit: InventoryUnit }) {
       createBlock({
         unitId: unit.id,
         from,
-        to,
+        // Same From and To blocks that one day: the server treats To as the checkout day.
+        to: to === from ? shiftDays(from, 1) : to,
         blockedQuantity: Number(quantity),
         reason: reason.trim(),
         expectedRevision: unit.revision,
@@ -1305,7 +1757,7 @@ function RangeForm({ unit }: { unit: InventoryUnit }) {
       <FormField label="From">
         <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} required />
       </FormField>
-      <FormField label="To (checkout)">
+      <FormField label="To">
         <Input
           type="date"
           value={to}
@@ -1314,7 +1766,7 @@ function RangeForm({ unit }: { unit: InventoryUnit }) {
           required
         />
       </FormField>
-      <FormField label="Places">
+      <FormField label="Beds">
         <Input
           type="number"
           min={1}
@@ -1348,5 +1800,101 @@ function RangeForm({ unit }: { unit: InventoryUnit }) {
         </p>
       )}
     </form>
+  );
+}
+
+/** Empty columns standing in for unrendered dates, sized in date-column units. */
+function Spacer({ cols, head = false }: { cols: number; head?: boolean }) {
+  if (cols <= 0) return null;
+  const style = { "--inv-span": cols } as CSSProperties;
+  return head ? (
+    <th aria-hidden className="inv-spacer" style={style} />
+  ) : (
+    <td aria-hidden className="inv-spacer" style={style} />
+  );
+}
+
+/** "Name · date" for a staff action; long names are truncated, the full name and email show on hover. */
+function StaffStamp({ who, at }: { who: StaffRef | null; at: string }) {
+  return (
+    <>
+      <strong
+        className="inv-staff-name"
+        title={who?.name ? `${who.name} · ${who.email}` : staffLabel(who)}
+      >
+        {staffLabel(who)}
+      </strong>
+      <small className="block text-muted-foreground">{fmtDate(at.slice(0, 10))}</small>
+    </>
+  );
+}
+
+/** Case-insensitive match on a block's dates (raw and formatted), beds and reason. */
+function blockMatches(b: UnitBlock, query: string, extra: Array<string | null | undefined> = []) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [
+    b.from,
+    b.to,
+    fmtDate(b.from),
+    fmtDate(b.to),
+    String(b.blockedQuantity),
+    b.reason,
+    ...extra,
+  ].some((part) => part?.toLowerCase().includes(q));
+}
+
+function SearchBox({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  return (
+    <label className="inv-search">
+      <Search aria-hidden size={15} />
+      <Input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={
+          label.includes("history") ? "Search dates, reason, staff…" : "Search dates or reason…"
+        }
+        aria-label={label}
+      />
+    </label>
+  );
+}
+
+const staffLabel = (who: StaffRef | null) => (who ? (who.name ?? who.email) : "Unknown");
+
+/** Icon per accommodation type; BHK types add the bedroom count. Hover shows the label. */
+const ROOM_TYPE_ICON: Record<RoomOption, { icon: LucideIcon; count?: number }> = {
+  PRIVATE: { icon: User },
+  SHARED: { icon: Users },
+  PG: { icon: BedSingle },
+  STUDIO: { icon: Sofa },
+  ONE_BHK: { icon: Home, count: 1 },
+  TWO_BHK: { icon: Home, count: 2 },
+  THREE_BHK: { icon: Home, count: 3 },
+  SERVICED_APARTMENT: { icon: ConciergeBell },
+};
+
+function RoomTypeIcon({ option }: { option: RoomOption }) {
+  const label = ROOM_OPTION_LABELS[option] ?? option;
+  const { icon: Icon, count } = ROOM_TYPE_ICON[option] ?? { icon: Hotel };
+  return (
+    <span
+      className={`inv-room-type is-${option.toLowerCase()}`}
+      title={label}
+      aria-label={label}
+      role="img"
+    >
+      <Icon aria-hidden size={14} />
+      {count && <small aria-hidden>{count}</small>}
+    </span>
   );
 }

@@ -49,7 +49,26 @@ adminInventoryRouter.get("/blocks", async (req, res) => {
     orderBy: { from: "asc" },
   });
 
-  res.status(200).json({ blocks });
+  // Attribute each block to staff for the history view. Archiving records the acting user in
+  // updatedById, so for archived blocks that user is reported as the one who unblocked it.
+  const userIds = [
+    ...new Set(blocks.flatMap((b) => [b.createdById, b.updatedById]).filter(Boolean)),
+  ] as string[];
+  const users = userIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, name: true, email: true },
+      })
+    : [];
+  const byId = new Map(users.map((u) => [u.id, u]));
+  res.status(200).json({
+    blocks: blocks.map((b) => ({
+      ...b,
+      createdBy: byId.get(b.createdById) ?? null,
+      unblockedBy: b.archived && b.updatedById ? (byId.get(b.updatedById) ?? null) : null,
+      unblockedAt: b.archived ? b.updatedAt : null,
+    })),
+  });
 });
 
 adminInventoryRouter.post("/blocks", async (req, res) => {

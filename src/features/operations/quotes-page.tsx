@@ -771,7 +771,7 @@ export function QuotesPage() {
                   onChange={(e) => setDraft({ ...draft, guests: +e.target.value })}
                 />
               </FormField>
-              <FormField label="Places (quantity)">
+              <FormField label="Beds (quantity)">
                 <Input
                   type="number"
                   min={1}
@@ -840,7 +840,7 @@ export function QuotesPage() {
                 title="Price breakdown"
                 icon={IndianRupee}
                 rows={[
-                  ["Stay", `${calc.nights} night(s) × ${calc.quantity} place(s)`],
+                  ["Stay", `${calc.nights} night(s) × ${calc.quantity} bed(s)`],
                   ["Daily rate", inr(calc.nightlyPaise)],
                   ["Rent", inr(calc.rentPaise)],
                   ["Discount", `−${inr(draft.discountPaise)}`],
@@ -942,7 +942,7 @@ export function QuotesPage() {
                   ],
                   ["Dates", `${fmtDate(detail.checkIn)} → ${fmtDate(detail.checkOut)}`],
                   ["Nights", detail.pricing.nights],
-                  ["Guests / places", `${detail.guests} / ${detail.quantity}`],
+                  ["Guests / beds", `${detail.guests} / ${detail.quantity}`],
                 ]}
               />
               <DetailSection

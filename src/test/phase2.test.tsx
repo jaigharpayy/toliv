@@ -296,7 +296,7 @@ describe("inventory screens", () => {
     fireEvent.change(screen.getByLabelText("From", { selector: "form input" }), {
       target: { value: "2027-01-01" },
     });
-    fireEvent.change(screen.getByLabelText("To (checkout)"), { target: { value: "2027-01-03" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2027-01-03" } });
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Maintenance" } });
     fireEvent.click(screen.getByRole("button", { name: "Block" }));
     expect(await screen.findByText(/changed by someone else/)).toBeInTheDocument();

@@ -390,7 +390,7 @@ function LivePropertyPreview({
                         </PreviewRow>
                         {rooms.configuredRooms > 0 && (
                           <PreviewRow label="Capacity">
-                            {rooms.totalCapacity} places
+                            {rooms.totalCapacity} beds
                             {rooms.availableCapacity !== null
                               ? ` · ${rooms.availableCapacity} available tonight`
                               : " · not sellable"}

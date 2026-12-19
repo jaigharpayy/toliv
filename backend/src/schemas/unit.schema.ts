@@ -90,7 +90,7 @@ const quantitySchema = z
   .min(0, "Blocked quantity cannot be negative")
   .max(50, "Blocked quantity must be at most 50");
 
-/** Every block takes at least one place. */
+/** Every block takes at least one bed. */
 export function validateBlockQuantity(quantity: number | undefined, ctx: z.RefinementCtx) {
   if (quantity === undefined || quantity < 1) {
     ctx.addIssue({

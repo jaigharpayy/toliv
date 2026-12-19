@@ -186,7 +186,7 @@ const TOTAL_ICONS: Record<DashboardValueKind, Icon> = {
 const TOTAL_LABELS: Record<DashboardValueKind, string> = {
   count: "Total",
   money: "Total amount",
-  capacity: "Places",
+  capacity: "Beds",
   percent: "Rate",
 };
 
