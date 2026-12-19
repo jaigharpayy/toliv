@@ -83,6 +83,9 @@ export function emptyDraft(): PropertyDraft {
 }
 
 export function toDraft(p: AdminProperty): PropertyDraft {
+  // A list row has no photos; saving a draft built from it would erase the real ones.
+  if (p.photosOmitted)
+    throw new Error("Load the full property (getAdminProperty) before editing it.");
   return {
     id: p.id,
     slug: p.slug,

@@ -1,6 +1,8 @@
 /**
  * Imports the former hardcoded customer catalogue (prisma/seed-data/catalogue.json) into the
- * `properties` collection as PUBLISHED records. Existing slugs are left untouched, so the
+ * `properties` collection as PUBLISHED records. Photos are read from prisma/seed-data/images
+ * and stored inline in MongoDB as base64 data URLs; existing records that still point at
+ * /images/properties/... have those pointers converted to inline data. Existing slugs are left untouched, so the
  * script is safe to re-run and never overwrites edits made in the portals.
  *
  * Local databases only by default. Importing into any other host (for example Atlas) is a
@@ -13,6 +15,7 @@ import "dotenv/config";
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { PrismaClient, PropertyStatus, Role, type RoomOption } from "@prisma/client";
+import { buildThumbnail, optimizePhotos } from "../src/services/thumbnail.js";
 
 interface SeedProperty {
   slug: string;
@@ -23,8 +26,21 @@ interface SeedProperty {
   monthlyMax: number;
   highlights: string[];
   roomOptions: RoomOption[];
-  photos: { url: string; alt: string; order: number }[];
+  photos: { file: string; alt: string; order: number }[];
 }
+
+const IMAGE_DIR = new URL("./seed-data/images/", import.meta.url);
+const MIME: Record<string, string> = { jpg: "jpeg", jpeg: "jpeg", png: "png", webp: "webp" };
+
+/** Property photos live in MongoDB as base64 data URLs, never as served files. */
+function toDataUrl(file: string): string {
+  const mime = MIME[file.split(".").pop()?.toLowerCase() ?? ""];
+  if (!mime) throw new Error(`Unsupported image type: ${file}`);
+  return `data:image/${mime};base64,${readFileSync(new URL(file, IMAGE_DIR)).toString("base64")}`;
+}
+
+// Legacy records pointed at /images/properties/<file>; those files now live only in seed-data.
+const LEGACY_PREFIX = "/images/properties/";
 
 // The source catalogue records no zone, and no field may be invented: the zone is the
 // published locality itself. Amenities and descriptions were never published per property,
@@ -73,19 +89,39 @@ async function main() {
     }
 
     let created = 0;
+    let migrated = 0;
     for (const record of records) {
       const missingPhotos = record.photos.filter(
-        (photo) => !existsSync(new URL(`../../public${photo.url}`, import.meta.url)),
+        (photo) => !existsSync(new URL(photo.file, IMAGE_DIR)),
       );
       if (missingPhotos.length)
         throw new Error(
-          `${record.slug}: missing image files ${missingPhotos.map((p) => p.url).join(", ")}`,
+          `${record.slug}: missing image files ${missingPhotos.map((p) => p.file).join(", ")}`,
         );
       const exists = await prisma.property.findUnique({
         where: { slug: record.slug },
-        select: { id: true, name: true },
+        select: { id: true, name: true, photos: true },
       });
       if (exists) {
+        // Convert legacy file pointers on this record into inline data; other fields untouched.
+        const isLegacy = (p: { data: string; url: string | null }) =>
+          !p.data && Boolean(p.url?.startsWith(LEGACY_PREFIX));
+        const legacy = exists.photos.filter(isLegacy);
+        if (legacy.length) {
+          if (DRY_RUN) console.log(`inline ${record.slug}: ${legacy.length} photo pointers`);
+          else
+            await prisma.property.update({
+              where: { id: exists.id },
+              data: {
+                photos: exists.photos.map((p) =>
+                  isLegacy(p)
+                    ? { ...p, data: toDataUrl(p.url!.slice(LEGACY_PREFIX.length)), url: null }
+                    : p,
+                ),
+              },
+            });
+          migrated += 1;
+        }
         console.log(
           `skip   ${record.slug} (already present${exists.name !== record.name ? `, different name "${exists.name}"` : ""})`,
         );
@@ -98,6 +134,15 @@ async function main() {
         created += 1;
         continue;
       }
+      const photos = await optimizePhotos(
+        record.photos.map((photo) => ({
+        id: randomUUID(),
+        data: toDataUrl(photo.file),
+        url: null,
+        alt: photo.alt,
+        order: photo.order,
+      })),
+      );
       await prisma.property.create({
         data: {
           slug: record.slug,
@@ -109,7 +154,8 @@ async function main() {
           monthlyTier: record.monthlyTier,
           monthlyMin: record.monthlyMin,
           monthlyMax: record.monthlyMax,
-          photos: record.photos.map((photo) => ({ id: randomUUID(), data: "", ...photo })),
+          photos,
+          thumbnail: await buildThumbnail(photos),
           status: PropertyStatus.PUBLISHED,
           // Only names that say "Coed" evidence the co-living policy; anything else carries the
           // schema default and is flagged for an admin to verify.
@@ -122,7 +168,7 @@ async function main() {
       created += 1;
     }
     console.log(
-      `Catalogue import${DRY_RUN ? " (dry run, nothing written)" : ""}: ${created} ${DRY_RUN ? "would be created" : "created"}, ${records.length - created} already present.`,
+      `Catalogue import${DRY_RUN ? " (dry run, nothing written)" : ""}: ${created} ${DRY_RUN ? "would be created" : "created"}, ${records.length - created} already present, ${migrated} with file pointers ${DRY_RUN ? "to inline" : "inlined"}.`,
     );
     console.log(`Database properties after: ${await prisma.property.count()}`);
   } finally {

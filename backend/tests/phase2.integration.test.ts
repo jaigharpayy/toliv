@@ -94,7 +94,10 @@ suite("Phase 2: properties, inventory and enquiries (real MongoDB)", () => {
       locality: "Bellandur",
       zone: "East",
       roomOptions: ["SHARED", "PRIVATE"],
-      photos: [{ url: "/images/properties/catalogue-1.jpg", alt: "Front" }],
+      photos: [
+        { url: "/images/properties/catalogue-1.jpg", alt: "Front" },
+        { data: "data:image/png;base64,iVBORw0KGgo=", alt: "Room" },
+      ],
       ownerId: ids["ownerA"],
     });
     expect(created.status).toBe(201);
@@ -119,9 +122,13 @@ suite("Phase 2: properties, inventory and enquiries (real MongoDB)", () => {
     const list = await request(app).get("/api/properties?locality=Bellandur");
     expect(list.body.properties.map((p: { id: string }) => p.id)).toEqual([ids["propA"]]);
     expect(list.body.properties[0].ownerId).toBeUndefined();
+    // Lists carry only the cover photo; the detail response carries the whole gallery.
+    expect(list.body.properties[0].photos).toHaveLength(1);
+    expect(list.body.properties[0].photos[0].alt).toBe("Front");
     const detail = await request(app).get(`/api/properties/${list.body.properties[0].slug}`);
     expect(detail.status).toBe(200);
     expect(detail.body.property.photos[0].url).toBe("/images/properties/catalogue-1.jpg");
+    expect(detail.body.property.photos).toHaveLength(2);
 
     const other = await admin.post("/api/admin/properties").send({
       name: "Owner B House",

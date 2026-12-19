@@ -1400,214 +1400,6 @@ select:focus-visible {
 .mobile-stay-action {
   display: none;
 }
-/* Premium property photo viewer: clean light theme, edge-to-edge photo stage, floating controls. */
-.gallery-dialog {
-  max-width: min(920px, calc(100vw - 32px));
-  padding: 0;
-  gap: 0;
-  border: none;
-  border-radius: 18px;
-  overflow: hidden;
-  background: #ffffff;
-  color: var(--foreground);
-  box-shadow: 0 24px 60px rgba(17, 24, 39, 0.28);
-}
-/* Shared DialogContent's close button, restyled into a circular floating control. */
-.gallery-dialog > button {
-  position: absolute;
-  top: 6px;
-  right: 12px;
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #f3f4f6;
-  color: #1f2937;
-  opacity: 1;
-  z-index: 4;
-}
-/* Keep a 44px touch target without enlarging the visual 36px circle. */
-.gallery-dialog > button::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-}
-.gallery-dialog > button:hover {
-  background: #e5e7eb;
-}
-.gallery-dialog > button svg {
-  width: 18px;
-  height: 18px;
-}
-/* Compact three-column header: decorative icon · centred title · balancing spacer that mirrors
-   the absolutely-positioned close button, so the title stays genuinely centred. */
-.gallery-head {
-  display: grid;
-  grid-template-columns: 36px 1fr 36px;
-  align-items: center;
-  align-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 5px 12px;
-  text-align: center;
-}
-.gallery-head-icon {
-  width: 34px;
-  height: 34px;
-  margin: 0;
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: var(--brand-soft);
-  color: var(--primary);
-}
-.gallery-head-icon svg {
-  width: 18px;
-  height: 18px;
-}
-.gallery-head-spacer {
-  width: 34px;
-  height: 34px;
-  margin: 0;
-  align-self: center;
-}
-.gallery-dialog [data-slot="dialog-title"],
-.gallery-head h2 {
-  min-width: 0;
-  margin: 0;
-  align-self: center;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--foreground);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.gallery-stage {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #f3f4f6;
-  overflow: hidden;
-  touch-action: pan-y;
-  user-select: none;
-}
-.gallery-dialog .lightbox-image {
-  display: block;
-  width: 100%;
-  height: min(68vh, 560px);
-  object-fit: contain;
-  background: #f3f4f6;
-  transition: opacity 0.2s ease;
-}
-.gallery-stage .no-photo {
-  height: min(68vh, 560px);
-  width: 100%;
-  color: var(--muted-foreground);
-}
-/* Desktop/tablet: the popup width is derived from each photograph's natural aspect ratio (measured
-   on load; contained within a max viewport box in JS, so no hardcoded dimensions) and applied as
-   --gallery-w. Portrait photos get a narrow popup, landscape a wide one — eliminating the side
-   whitespace. The <img> persists across photos (no remount), so only its box resizes: no collapse. */
-@media (min-width: 768px) {
-  .gallery-dialog {
-    width: var(--gallery-w, auto);
-    max-width: min(960px, calc(100vw - 48px));
-  }
-  .gallery-dialog .lightbox-image {
-    width: 100%;
-    height: auto;
-    aspect-ratio: var(--ratio, 4 / 3);
-    max-height: min(78vh, 680px);
-    object-fit: contain;
-  }
-}
-.gallery-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 44px;
-  height: 44px;
-  border: none;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.92);
-  color: #111827;
-  cursor: pointer;
-  z-index: 2;
-  box-shadow: 0 2px 10px rgba(17, 24, 39, 0.22);
-  backdrop-filter: blur(4px);
-  transition: background 0.18s ease, transform 0.12s ease;
-}
-.gallery-nav:hover {
-  background: #ffffff;
-}
-.gallery-nav:active {
-  transform: translateY(-50%) scale(0.92);
-}
-.gallery-nav:focus-visible,
-.gallery-dot:focus-visible,
-.gallery-dialog > button:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-.gallery-nav svg {
-  width: 22px;
-  height: 22px;
-}
-.gallery-prev { left: 12px; }
-.gallery-next { right: 12px; }
-.gallery-counter {
-  position: absolute;
-  bottom: 12px;
-  right: 14px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #111827;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  z-index: 2;
-  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.18);
-  backdrop-filter: blur(4px);
-}
-.gallery-dots {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 7px;
-  padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
-  background: #ffffff;
-}
-.gallery-dot {
-  width: 7px;
-  height: 7px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: #d1d5db;
-  cursor: pointer;
-  transition: background 0.18s ease, transform 0.18s ease;
-}
-.gallery-dot.is-active {
-  background: var(--primary);
-  transform: scale(1.3);
-}
-@media (prefers-reduced-motion: reduce) {
-  .gallery-dialog .lightbox-image { transition: none; }
-  .gallery-nav, .gallery-dot { transition: none; }
-}
 .booking-page {
   padding: 25px 0 60px;
 }
@@ -3938,9 +3730,6 @@ select:focus-visible {
   }
   .gallery-open {
     min-height: 44px;
-  }
-  .gallery-dialog {
-    max-width: calc(100% - 24px);
   }
   .booking-panel {
     scroll-margin-top: calc(var(--header-height) + 20px);
@@ -7133,27 +6922,6 @@ td {
     height: 24px;
   }
 }
-/* Short landscape screens: keep the photo stage and controls inside the visible viewport. */
-@media (max-height: 500px) {
-  .gallery-dialog .lightbox-image,
-  .gallery-stage .no-photo {
-    height: calc(100dvh - 128px);
-  }
-  .gallery-head {
-    min-height: 44px;
-    padding: 3px 12px;
-  }
-  .gallery-dialog > button {
-    top: 4px;
-  }
-  .gallery-head h2 {
-    font-size: 15px;
-    line-height: 1.2;
-  }
-  .gallery-dots {
-    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-  }
-}
 /* Short landscape: a pinned search panel would cover most of the viewport, so let it scroll with the page. */
 @media (max-height: 560px) {
   .sticky-search {
@@ -8730,7 +8498,7 @@ html[data-filter-open] .site-header {
 }
 
 /* B8: reserve room for the absolutely-positioned close button so the title never sits under
-   the "×". The gallery header reserves its own room via .gallery-head; the "When" sheet
+   the "×". The "When" sheet
    header's default pr-10 is a touch short at 320px. */
 .date-sheet-head {
   padding-right: 52px;
@@ -9204,3 +8972,195 @@ html[data-filter-open] .site-header {
 .inv-room-type { display: inline-flex; align-items: center; gap: .1rem; padding: .15rem .3rem; border-radius: .35rem; background: var(--muted); color: var(--muted-foreground); cursor: help; line-height: 1; }
 .inv-room-type small { font-size: .62rem; font-weight: 700; }
 .inv-room-type.is-private { background: #e0ecff; color: #1d4ed8; }
+
+/* Full-screen property photo viewer: see-through dark backdrop, no card. Clicking anything that
+   is not the photo or a control closes it (handled in photo-viewer.tsx). */
+.photo-viewer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(8, 9, 12, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: #fff;
+  outline: none;
+  touch-action: pan-y;
+  user-select: none;
+}
+.photo-viewer-backdrop[data-state="open"],
+.photo-viewer[data-state="open"] {
+  animation: photo-viewer-in 0.18s ease-out;
+}
+@keyframes photo-viewer-in {
+  from { opacity: 0; }
+}
+.photo-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px clamp(16px, 2.5vw, 32px);
+  min-width: 0;
+}
+.photo-viewer-count {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.photo-viewer-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.photo-viewer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(20, 20, 24, 0.72);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.photo-viewer-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.photo-viewer-btn:focus-visible,
+.photo-viewer-thumb:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.photo-viewer-btn svg {
+  width: 22px;
+  height: 22px;
+}
+/* Fixed stage: the frame never changes size; each photo is contained within it. */
+.photo-viewer-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 clamp(12px, 8vw, 120px);
+}
+.photo-viewer-image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 14px;
+  animation: photo-viewer-in 0.2s ease-out;
+}
+.photo-viewer-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.photo-viewer-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 52px;
+  height: 52px;
+}
+.photo-viewer-prev {
+  left: clamp(8px, 2.5vw, 48px);
+}
+.photo-viewer-next {
+  right: clamp(8px, 2.5vw, 48px);
+}
+.photo-viewer-thumbs {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.photo-viewer-thumb {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+.photo-viewer-thumb:hover {
+  opacity: 0.9;
+}
+.photo-viewer-thumb.is-active {
+  border-color: var(--primary);
+  opacity: 1;
+}
+.photo-viewer-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+@media (max-width: 640px) {
+  .photo-viewer-stage {
+    padding: 0 8px;
+  }
+  .photo-viewer-nav {
+    width: 40px;
+    height: 40px;
+    top: auto;
+    bottom: calc(110px + env(safe-area-inset-bottom));
+    transform: none;
+  }
+  .photo-viewer-thumb {
+    width: 56px;
+    height: 56px;
+  }
+}
+@media (max-height: 500px) {
+  .photo-viewer-head {
+    padding-block: 8px;
+  }
+  .photo-viewer-thumbs {
+    display: none;
+  }
+  .photo-viewer-nav {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-viewer-backdrop[data-state="open"],
+  .photo-viewer[data-state="open"],
+  .photo-viewer-image {
+    animation: none;
+  }
+  .photo-viewer-btn,
+  .photo-viewer-thumb {
+    transition: none;
+  }
+}

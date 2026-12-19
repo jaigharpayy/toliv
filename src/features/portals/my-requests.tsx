@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { ROOM_OPTION_LABELS } from "@/features/admin/properties-api";
-import { fetchMyEnquiries, STAGE_LABELS } from "@/features/enquiries/api";
+import { enquiryReference, fetchMyEnquiries, STAGE_LABELS } from "@/features/enquiries/api";
 
 /** The signed-in customer's own stored stay requests (the API returns nothing else). */
 export function MyRequests() {
@@ -33,7 +33,7 @@ export function MyRequests() {
                 <span className="eyebrow">{STAGE_LABELS[enquiry.stage]}</span>
               </div>
               <p className="fine-print">
-                Reference {enquiry.id.slice(-6).toUpperCase()} · submitted{" "}
+                Reference {enquiryReference(enquiry)} · submitted{" "}
                 {new Date(enquiry.createdAt).toLocaleDateString("en-IN")}
                 {enquiry.checkIn && enquiry.checkOut
                   ? ` · ${enquiry.checkIn} → ${enquiry.checkOut}`

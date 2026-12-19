@@ -65,6 +65,8 @@ export interface PublicEnquiryPayload {
 /** What a customer can see about their own request. */
 export interface CustomerEnquiry {
   id: string;
+  /** Server-generated unique reference (TLV-XXXXXXXX); null only for un-backfilled legacy rows. */
+  reference: string | null;
   preferredArea: string | null;
   roomOption: RoomOption | null;
   checkIn: string | null;
@@ -105,4 +107,9 @@ export function submitEnquiry(payload: PublicEnquiryPayload) {
 
 export function fetchMyEnquiries() {
   return apiJson<{ enquiries: CustomerEnquiry[] }>("/api/enquiries/mine");
+}
+
+/** The reference shown to customers and staff; legacy rows fall back to the record id. */
+export function enquiryReference(enquiry: { id: string; reference?: string | null }) {
+  return enquiry.reference ?? enquiry.id.slice(-6).toUpperCase();
 }

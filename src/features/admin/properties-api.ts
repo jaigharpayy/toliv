@@ -102,6 +102,10 @@ export interface AdminProperty {
   updatedAt: string;
   actualMonthlyMinPaise?: number | null;
   actualMonthlyMaxPaise?: number | null;
+  /** List rows only: the cover thumbnail, sent instead of the full photos. */
+  thumbnail?: PropertyPhoto | null;
+  /** List rows only: `photos` is empty here; load getAdminProperty(id) for the real photos. */
+  photosOmitted?: boolean;
 }
 
 export interface AdminPropertyFilters {
@@ -178,6 +182,14 @@ export async function listAdminProperties(
     `/api/admin/properties${query ? `?${query}` : ""}`,
   );
   return data.properties;
+}
+
+/** One property with all its photos; required before viewing the gallery or editing. */
+export async function getAdminProperty(id: string): Promise<AdminProperty> {
+  const data = await apiJson<{ property: AdminProperty }>(
+    `/api/admin/properties/${encodeURIComponent(id)}`,
+  );
+  return data.property;
 }
 
 export async function createAdminProperty(input: PropertyUpsertInput): Promise<AdminProperty> {

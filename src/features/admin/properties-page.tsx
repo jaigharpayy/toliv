@@ -40,6 +40,7 @@ import {
   archiveAdminProperty,
   createAdminAmenity,
   createAdminProperty,
+  getAdminProperty,
   GENDER_POLICY_LABELS,
   listAdminAmenities,
   listAdminProperties,
@@ -270,11 +271,14 @@ const rupees = (paise: number) =>
 
 function LivePropertyPreview({
   property: p,
+  photosState = "ready",
   onClose,
   ownerName,
   rooms,
 }: {
   property: AdminProperty | null;
+  /** The list row has no photos; the gallery waits for the full property to load. */
+  photosState?: "loading" | "error" | "ready";
   onClose: () => void;
   /** Resolved owner display name, when the caller has it. */
   ownerName?: string | null | undefined;
@@ -300,7 +304,12 @@ function LivePropertyPreview({
             </DialogHeader>
 
             <div className="pv-body">
-              {p.photos.length > 0 ? (
+              {photosState !== "ready" ? (
+                <div className="pv-no-photos" role="status">
+                  <ImageOff aria-hidden />
+                  {photosState === "loading" ? "Loading photos…" : "Could not load photos"}
+                </div>
+              ) : p.photos.length > 0 ? (
                 <div className="pv-gallery">
                   {p.photos.map((photo) => (
                     <figure key={photo.id}>
@@ -513,12 +522,41 @@ export function PropertiesPage({
   const [notice, setNotice] = useState("");
   const [archiveTarget, setArchiveTarget] = useState<AdminProperty | null>(null);
   const [previewTarget, setPreviewTarget] = useState<AdminProperty | null>(null);
+  const [openingEditId, setOpeningEditId] = useState<string | null>(null);
   const [amenitiesModalOpen, setAmenitiesModalOpen] = useState(false);
 
   const propertiesQuery = useQuery({
     queryKey: ["admin", "properties", filters],
     queryFn: () => listAdminProperties(filters),
   });
+
+  // List rows carry only a thumbnail; the preview loads the full property for its gallery.
+  const previewQuery = useQuery({
+    queryKey: ["admin", "properties", "detail", previewTarget?.id],
+    queryFn: () => getAdminProperty(previewTarget!.id),
+    enabled: Boolean(previewTarget),
+  });
+
+  // Editing always starts from the full property (with photos), never from a list row.
+  const openEdit = async (p: AdminProperty) => {
+    setFormError("");
+    setNotice("");
+    setOpeningEditId(p.id);
+    try {
+      const full = await queryClient.fetchQuery({
+        queryKey: ["admin", "properties", "detail", p.id],
+        queryFn: () => getAdminProperty(p.id),
+        staleTime: 0,
+      });
+      setDraft(toDraft(full));
+    } catch (err) {
+      setNotice(
+        `Could not open "${p.name}" for editing: ${err instanceof Error ? err.message : "load failed"}.`,
+      );
+    } finally {
+      setOpeningEditId(null);
+    }
+  };
 
   const overviewQuery = usePropertyOverview(operationalView);
   const overviewById = new Map((overviewQuery.data?.properties ?? []).map((o) => [o.id, o]));
@@ -830,10 +868,8 @@ export function PropertiesPage({
                       {canWrite && (
                         <ActionIcon
                           title={`Edit ${p.name}`}
-                          onClick={() => {
-                            setFormError("");
-                            setDraft(toDraft(p));
-                          }}
+                          disabled={openingEditId !== null}
+                          onClick={() => void openEdit(p)}
                         >
                           <Pencil />
                         </ActionIcon>
@@ -906,10 +942,8 @@ export function PropertiesPage({
                   {canWrite && (
                     <ActionIcon
                       title={`Edit ${p.name}`}
-                      onClick={() => {
-                        setFormError("");
-                        setDraft(toDraft(p));
-                      }}
+                      disabled={openingEditId !== null}
+                      onClick={() => void openEdit(p)}
                     >
                       <Pencil />
                     </ActionIcon>
@@ -1075,7 +1109,10 @@ export function PropertiesPage({
       </Dialog>
 
       <LivePropertyPreview
-        property={previewTarget}
+        property={previewQuery.data ?? previewTarget}
+        photosState={
+          previewQuery.data ? "ready" : previewQuery.isError ? "error" : "loading"
+        }
         onClose={() => setPreviewTarget(null)}
         ownerName={previewTarget ? overviewById.get(previewTarget.id)?.owner : undefined}
         rooms={previewTarget ? overviewById.get(previewTarget.id) : undefined}

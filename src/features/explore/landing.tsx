@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -14,32 +14,23 @@ import {
   Sofa,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { searchDefaults, type Stay } from "./inventory";
-import { useCatalogue } from "./catalogue";
+import { searchDefaults } from "./inventory";
 
 /**
  * Brand landing page mounted at `/`, visually distinct from the discovery
  * homepage (which stays unchanged at `/explore`). It introduces TOLIV as a
  * product and service — not a property catalogue: no featured listings, property
- * names, localities, prices or stay-detail links. Real catalogue photographs are
- * used only as decorative imagery (empty alt). All wording is reused verbatim
+ * names, localities, prices or stay-detail links. Photographs are static decorative files
+ * in public/images/landing (empty alt), never fetched from the backend. All wording is reused verbatim
  * from the existing customer-facing source and every CTA label already exists.
  * Scoped entirely under `.tl-landing` so no shared styling is affected.
  */
 
-function collectImageUrls(properties: readonly Stay[]): string[] {
-  const seen = new Set<string>();
-  const urls: string[] = [];
-  for (const property of properties) {
-    for (const image of property.images) {
-      const url = image.url.trim();
-      if (!url || seen.has(url)) continue;
-      seen.add(url);
-      urls.push(url);
-    }
-  }
-  return urls;
-}
+// Static landing imagery: served as files, so the page needs no catalogue request.
+const LANDING_IMAGES = Array.from(
+  { length: 12 },
+  (_, i) => `/images/landing/landing-${String(i + 1).padStart(2, "0")}.jpg`,
+);
 
 const HERO_LINE_ONE = "A place to live.";
 const HERO_LINE_TWO = "For as long as you need.";
@@ -181,8 +172,7 @@ function HeroStackSlider({ urls, interval = 4000 }: { urls: string[]; interval?:
 }
 
 export function LandingPage() {
-  const catalogue = useCatalogue();
-  const urls = useMemo(() => collectImageUrls(catalogue.properties), [catalogue.properties]);
+  const urls = LANDING_IMAGES;
   const decor = urls.slice(1);
 
   return (

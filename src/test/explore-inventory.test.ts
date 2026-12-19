@@ -75,7 +75,7 @@ describe("sourced catalogue truthfulness", () => {
           i.sourceUrl === "" &&
           i.matchedHeading.startsWith("BELLAVENT COED") &&
           i.verifiedAt === "2026-12-05" &&
-          i.url.startsWith("/images/properties/catalogue-bellavent-coed-"),
+          i.url === `data:image/jpeg;base64,${btoa(`catalogue-bellavent-coed-${s.images.indexOf(i)}.jpg`)}`,
       ),
     ).toBe(true);
   });

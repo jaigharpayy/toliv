@@ -53,7 +53,7 @@ describe("public catalogue from the property API", () => {
       publishedStayMonths: null,
     });
     expect(
-      state.properties[0]!.images.every((i) => i.url.startsWith("/images/") && i.sourceUrl === ""),
+      state.properties[0]!.images.every((i) => i.url.startsWith("data:image/") && i.sourceUrl === ""),
     ).toBe(true);
   });
 
@@ -159,7 +159,7 @@ describe("customer enquiries are stored before any WhatsApp handoff", () => {
     fireEvent.change(within(dialog).getByLabelText("Phone (WhatsApp)"), {
       target: { value: "+91 98765 43210" },
     });
-    fireEvent.click(within(dialog).getByRole("checkbox"));
+    expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Submit request" }));
     expect(await within(dialog).findByText("ABC123")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -189,7 +189,7 @@ describe("customer enquiries are stored before any WhatsApp handoff", () => {
     fireEvent.change(within(dialog).getByLabelText("Phone (WhatsApp)"), {
       target: { value: "+919876543210" },
     });
-    fireEvent.click(within(dialog).getByRole("checkbox"));
+    expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Submit request" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("wasn’t saved");
     expect(within(dialog).queryByRole("link", { name: /WhatsApp/ })).not.toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,7 +9,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { contactErrors, newSubmissionKey, submitEnquiry } from "@/features/enquiries/api";
+import {
+  contactErrors,
+  enquiryReference,
+  newSubmissionKey,
+  submitEnquiry,
+} from "@/features/enquiries/api";
+import { fetchSession } from "@/features/auth/api";
 import { stayEnquiryPayload } from "./request-payload";
 import { contactLink, type SearchValues, type Stay } from "./inventory";
 
@@ -52,7 +58,7 @@ export function RequestAction({
   allowance?: number;
 }) {
   const [open, setOpen] = useState(false);
-  const [contact, setContact] = useState({ name: "", phone: "", consent: false });
+  const [contact, setContact] = useState({ name: "", phone: "", consent: true });
   const [attempted, setAttempted] = useState(false);
   const [save, setSave] = useState<{
     status: "idle" | "saving" | "saved" | "error";
@@ -61,17 +67,35 @@ export function RequestAction({
   }>({ status: "idle", reference: "", error: "" });
   const key = useRef("");
   const problems = contactErrors(contact);
+  // Signed-in users request with their account details so enquiries never
+  // diverge from the profile; fields the account lacks stay editable.
+  const [account, setAccount] = useState<{ name: string; phone: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void fetchSession().then((s) => {
+      if (!live || s.status !== "authenticated") return;
+      setAccount({ name: s.user.name?.trim() ?? "", phone: s.user.phone?.trim() ?? "" });
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const accountComplete =
+    account !== null &&
+    Object.keys(contactErrors({ ...account, consent: true })).length === 0;
+  const [inline, setInline] = useState(false);
 
-  const submit = async () => {
+  const submit = async (override?: { name: string; phone: string; consent: boolean }) => {
+    const details = override ?? contact;
     setAttempted(true);
-    if (Object.keys(problems).length || save.status === "saving") return;
+    if (Object.keys(contactErrors(details)).length || save.status === "saving") return;
     if (!key.current) key.current = newSubmissionKey();
     setSave({ status: "saving", reference: "", error: "" });
     try {
       const { enquiry } = await submitEnquiry(
-        stayEnquiryPayload(stay, search, contact, key.current, purpose),
+        stayEnquiryPayload(stay, search, details, key.current, purpose),
       );
-      setSave({ status: "saved", reference: enquiry.id.slice(-6).toUpperCase(), error: "" });
+      setSave({ status: "saved", reference: enquiryReference(enquiry), error: "" });
     } catch (err) {
       setSave({
         status: "error",
@@ -101,11 +125,50 @@ export function RequestAction({
             onInvalid?.();
             return;
           }
+          if (accountComplete && account) {
+            if (save.status === "saved") {
+              key.current = "";
+            }
+            setInline(true);
+            void submit({ ...account, consent: true });
+            return;
+          }
+          if (account) {
+            setContact((c) => ({
+              ...c,
+              name: account.name || c.name,
+              phone: account.phone || c.phone,
+            }));
+          }
           setOpen(true);
         }}
+        disabled={inline && save.status === "saving"}
       >
-        Request this stay <WhatsAppMark />
+        {inline && save.status === "saving" ? "Submitting…" : "Request this stay"}{" "}
+        <WhatsAppMark />
       </Button>
+      {inline && save.status === "saved" && (
+        <div className="grid gap-2 pt-2">
+          <p role="status" className="flex items-center gap-2 text-sm">
+            <Check aria-hidden className="h-4 w-4" />
+            Request received · reference <strong>{save.reference}</strong>
+          </p>
+          <Button variant="outline" asChild>
+            <a
+              href={contactLink(stay, search, purpose, funding, allowance)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Continue on WhatsApp (optional) <ArrowRight />
+            </a>
+          </Button>
+        </div>
+      )}
+      {inline && save.status === "error" && (
+        <p role="alert" className="validation-error pt-2">
+          Your request wasn’t saved: {save.error} Please try again.
+        </p>
+      )}
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
@@ -133,60 +196,59 @@ export function RequestAction({
             </div>
           ) : (
             <form
-              className="grid gap-2"
+              className="grid gap-4 pt-1"
               onSubmit={(event) => {
                 event.preventDefault();
                 void submit();
               }}
               noValidate
             >
-              <label className="field-label" htmlFor="request-name">
-                Your name
-              </label>
-              <Input
-                id="request-name"
-                autoComplete="name"
-                value={contact.name}
-                aria-invalid={attempted && Boolean(problems["name"])}
-                onChange={(e) => setContact({ ...contact, name: e.target.value })}
-              />
-              {attempted && problems["name"] && (
-                <p className="validation-error">{problems["name"]}</p>
-              )}
-              <label className="field-label" htmlFor="request-phone">
-                Phone (WhatsApp)
-              </label>
-              <Input
-                id="request-phone"
-                type="tel"
-                autoComplete="tel"
-                value={contact.phone}
-                aria-invalid={attempted && Boolean(problems["phone"])}
-                onChange={(e) => setContact({ ...contact, phone: e.target.value })}
-              />
-              {attempted && problems["phone"] && (
-                <p className="validation-error">{problems["phone"]}</p>
-              )}
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={contact.consent}
-                  onChange={(e) => setContact({ ...contact, consent: e.target.checked })}
+              <div className="grid gap-1.5">
+                <label className="text-sm font-medium leading-none" htmlFor="request-name">
+                  Your name
+                </label>
+                <Input
+                  id="request-name"
+                  autoComplete="name"
+                  value={contact.name}
+                  readOnly={Boolean(account?.name)}
+                  aria-invalid={attempted && Boolean(problems["name"])}
+                  onChange={(e) => setContact({ ...contact, name: e.target.value })}
                 />
-                TOLIV may store this request and contact me about it.
-              </label>
-              {attempted && problems["consent"] && (
-                <p className="validation-error">{problems["consent"]}</p>
-              )}
-              {save.status === "error" && (
-                <p role="alert" className="validation-error">
-                  Your request wasn’t saved: {save.error} Please try again.
+                {attempted && problems["name"] && (
+                  <p className="validation-error">{problems["name"]}</p>
+                )}
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-sm font-medium leading-none" htmlFor="request-phone">
+                  Phone (WhatsApp)
+                </label>
+                <Input
+                  id="request-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={contact.phone}
+                  readOnly={Boolean(account?.phone)}
+                  aria-invalid={attempted && Boolean(problems["phone"])}
+                  onChange={(e) => setContact({ ...contact, phone: e.target.value })}
+                />
+                {attempted && problems["phone"] && (
+                  <p className="validation-error">{problems["phone"]}</p>
+                )}
+              </div>
+              <div className="grid gap-2.5 pt-1">
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  By submitting, TOLIV may store this request and contact you about it.
                 </p>
-              )}
-              <Button type="submit" disabled={save.status === "saving"}>
-                {save.status === "saving" ? "Submitting…" : "Submit request"}
-              </Button>
+                {save.status === "error" && (
+                  <p role="alert" className="validation-error">
+                    Your request wasn’t saved: {save.error} Please try again.
+                  </p>
+                )}
+                <Button type="submit" disabled={save.status === "saving"}>
+                  {save.status === "saving" ? "Submitting…" : "Submit request"}
+                </Button>
+              </div>
             </form>
           )}
         </DialogContent>
