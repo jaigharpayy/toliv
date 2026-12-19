@@ -80,7 +80,8 @@ describe("Admin login and session gate", () => {
 
     renderAt("/admin/login");
 
-    fireEvent.change(await screen.findByLabelText("Login as"), { target: { value: "admin" } });
+    fireEvent.click(await screen.findByRole("combobox", { name: "Login as" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Admin" }));
     const emailInput = screen.getByLabelText("Email");
     const passwordInput = screen.getByLabelText("Password");
 
@@ -117,7 +118,8 @@ describe("Admin login and session gate", () => {
 
     renderAt("/admin/login");
 
-    fireEvent.change(await screen.findByLabelText("Login as"), { target: { value: "admin" } });
+    fireEvent.click(await screen.findByRole("combobox", { name: "Login as" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Admin" }));
     const emailInput = screen.getByLabelText("Email");
     const passwordInput = screen.getByLabelText("Password");
 

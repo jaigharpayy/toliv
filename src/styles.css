@@ -4301,8 +4301,9 @@ select:focus-visible {
   font-size: 12px;
 }
 .ops-admin-nav-wrap .ops-nav-item.active {
-  background: var(--secondary);
-  color: var(--secondary-foreground);
+  background: var(--accent);
+  color: var(--primary);
+  font-weight: 600;
 }
 .ops-admin-nav-wrap .ops-nav-disabled {
   width: auto;
